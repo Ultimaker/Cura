@@ -382,6 +382,9 @@ class PostProcessingPlugin(QObject, Extension):
 
         self.loadAllScripts()
 
+        # The backend is disabled when a file that can't be sliced, such as g-code, was opened.
+        Application.getInstance().getBackend().backendStateChange.connect(self._onBackendStateChanged)
+
         # Create the plugin dialog component
         path = os.path.join(cast(str, PluginRegistry.getInstance().getPluginPath("PostProcessingPlugin")), "SaveAreaButton.qml")
         button = CuraApplication.getInstance().createQmlComponent(path, {"manager": self})
@@ -393,9 +396,6 @@ class PostProcessingPlugin(QObject, Extension):
         CuraApplication.getInstance().addAdditionalComponent("saveButton", button)
 
         button.clicked.connect(self.showPopup)
-
-        # The backend is disabled when a file that can't be sliced, such as g-code, was opened.
-        Application.getInstance().getBackend().backendStateChange.connect(self._onBackendStateChanged)
 
     def _onBackendStateChanged(self, state: BackendState) -> None:
         gcode_file_loaded = state == BackendState.Disabled
