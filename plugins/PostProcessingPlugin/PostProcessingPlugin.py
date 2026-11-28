@@ -12,6 +12,7 @@ from typing import Dict, Type, TYPE_CHECKING, List, Optional, cast
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from UM.Application import Application
+from UM.Backend.Backend import BackendState
 from UM.Extension import Extension
 from UM.Logger import Logger
 from UM.PluginRegistry import PluginRegistry
@@ -47,11 +48,37 @@ class PostProcessingPlugin(QObject, Extension):
         if self._global_container_stack:
             self._global_container_stack.metaDataChanged.connect(self._restoreScriptInforFromMetadata)
 
+        self._apply_scripts_to_gcode_file: bool = False
+        self._gcode_file_loaded: bool = False  # Whether a file that can't be sliced, such as g-code, was opened.
+
         Application.getInstance().getOutputDeviceManager().writeStarted.connect(self.execute)
+        CuraApplication.getInstance().fileCompleted.connect(self._onFileCompleted)
         Application.getInstance().globalContainerStackChanged.connect(self._onGlobalContainerStackChanged)  # When the current printer changes, update the list of scripts.
         CuraApplication.getInstance().mainWindowChanged.connect(self._createSaveAreaButton)  # When the main window is created, create the view so that we can display the post-processing icon if necessary.
 
     selectedIndexChanged = pyqtSignal()
+
+    applyScriptsToGCodeFileChanged = pyqtSignal()
+
+    @pyqtProperty(bool, notify = applyScriptsToGCodeFileChanged)
+    def applyScriptsToGCodeFile(self) -> bool:
+        """Whether the active scripts are applied to an opened g-code file when saving it."""
+
+        return self._apply_scripts_to_gcode_file
+
+    @pyqtSlot(bool)
+    def setApplyScriptsToGCodeFile(self, apply_scripts: bool) -> None:
+        if self._apply_scripts_to_gcode_file != apply_scripts:
+            self._apply_scripts_to_gcode_file = apply_scripts
+            self.applyScriptsToGCodeFileChanged.emit()
+
+    gcodeFileLoadedChanged = pyqtSignal()
+
+    @pyqtProperty(bool, notify = gcodeFileLoadedChanged)
+    def gcodeFileLoaded(self) -> bool:
+        """Whether a g-code file was opened, as opposed to a model that was sliced."""
+
+        return self._gcode_file_loaded
 
     @pyqtProperty(str, notify = selectedIndexChanged)
     def selectedScriptDefinitionId(self) -> Optional[str]:
@@ -69,6 +96,10 @@ class PostProcessingPlugin(QObject, Extension):
 
     def execute(self, output_device) -> None:
         """Execute all post-processing scripts on the gcode."""
+
+        if self.gcodeFileLoaded and not self._apply_scripts_to_gcode_file:
+            Logger.info("Not post-processing the opened g-code file because applying scripts to it wasn't enabled.")
+            return
 
         scene = Application.getInstance().getController().getScene()
         # If the scene does not have a gcode, do nothing
@@ -362,6 +393,20 @@ class PostProcessingPlugin(QObject, Extension):
         CuraApplication.getInstance().addAdditionalComponent("saveButton", button)
 
         button.clicked.connect(self.showPopup)
+
+        # The backend is disabled when a file that can't be sliced, such as g-code, was opened.
+        Application.getInstance().getBackend().backendStateChange.connect(self._onBackendStateChanged)
+
+    def _onBackendStateChanged(self, state: BackendState) -> None:
+        gcode_file_loaded = state == BackendState.Disabled
+        if gcode_file_loaded != self._gcode_file_loaded:
+            self._gcode_file_loaded = gcode_file_loaded
+            self.gcodeFileLoadedChanged.emit()
+
+    def _onFileCompleted(self, _file_name: str) -> None:
+        """Opening a file resets the choice to apply the scripts to a g-code file."""
+
+        self.setApplyScriptsToGCodeFile(False)
 
     def showPopup(self) -> None:
         """Show the (GUI) popup of the post processing plugin."""
