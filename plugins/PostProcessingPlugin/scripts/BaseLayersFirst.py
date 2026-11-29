@@ -4,17 +4,17 @@
                                         by GregValiant (Greg Foresi) November 2026
                                                (original concept by 'EdoFro')
                                      released under the terms of the LGPLv3 or higher.
------------------------------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------------------------------
     Authored By: GregValiant (Greg Foresi) September of 2026
-    ~ This script will take the ';LAYER:0's' (and any raft layers) of each model and group them into a single layer.  That group will be the new ";LAYER:0" and will print completely before each separate print in the normal "One-at-a-Time" mode.
-    ~ Please note:  Layers will be moved around and re-ordered.  That might confuse other post processors that are using the Layer Count.  The layers will also be renumbered so the Cura preview of the Gcode file will be show as One-at-a-Time.
+    This script is strictly for use in 'One-at-a-Time' mode.
+    ~ This script will take the ';LAYER:0's' (and any raft layers) of each model and group them into a new single layer.  That group will become ";LAYER:0" and will print completely before each separate print is completed in the normal "One-at-a-Time" mode.
+    ~ Please note:  Layers will be moved around and re-ordered.  That might confuse other post processors that are using the Layer Count.  The layers will also be renumbered so the Cura Preview of the Gcode file will be correct.
 
     Rules:
-    * You must slice and save the Gcode.  Then open the Gcode file in Cura for the valid preview of how the file will actually print.
+    * Because this is a post-processor; You must slice and save the Gcode.  Then open the Gcode file in Cura for the valid preview of how the file will actually print.
     * This script requires 'Print Sequence' == 'One at a Time'
-    * You are advised to run this script before 'DisplayInfoOnLCD'.
-    * If both 'Raft' and 'Pause at Height' are enabled - the script exits as the layer numbers just don't work out.
-    * There might be conflicts with other post processors.  I did what I could to debug, but there are a lot of options within Cura and you will need to look closely to make sure things work as you expect.
+    * If you have 'DisplayInfoOnLCD' enabled then you are advised to run this script prior to it so that DisplayInfo will catch the elapsed times and the layer numbers correctly.
+    * There might be conflicts with other post processors.  I did what I could to debug, but there are a lot of options within Cura and you will need to look closely to make sure things work as you expect.  Using 'Pause At Height' with 'Rafts' enabled is not allowed.  The layer numbers didn't want to work out.
 """
 
 from UM.Application import Application
@@ -24,6 +24,7 @@ from UM.Message import Message
 from UM.Logger import Logger
 
 class BaseLayersFirst(Script):
+
     def getSettingDataString(self):
         return """{
             "name": "Base Layers First (OneAtATime)",
@@ -47,20 +48,34 @@ class BaseLayersFirst(Script):
         script_is_enabled = bool(self.getSettingValueByKey("base_layers_first_enabled"))
         if not script_is_enabled:
             data[0] += ";  [Base Layers First] Not enabled\n"
-            Logger.info(f"\n[Base Layers First] Not enabled\n")
+            Logger.info(f"\n\n[Base Layers First] Not enabled\n")
             return data
 
         # Exit if the data has already been post-processed, or if it is a Gcode file.
         for layer in data:
             if ";POSTPROCESSED" in layer:
-                Logger.info(f"\n[Base Layers First] already post processed.\n")
+                Logger.info(f"\n\n[Base Layers First] already post processed.\n")
                 return data
             if ";LAYER:" in layer:
                 break
 
-        # Define the stack and extruder.
+        # Define the global_stack and pull the settings from the active extruder.
         self.global_stack = Application.getInstance().getGlobalContainerStack()
+        # Multi-extruder printers may only have a single extruder enabled to use 'One-at-a-Time' print sequence.
         self.extruder = [extruder for extruder in self.global_stack.extruderList if extruder.isEnabled]
+        # Get the extruder count
+        extruder_count = self.global_stack.getProperty("machine_extruder_count", "value")
+        # Find the enabled extruder.
+        for num in range(0, extruder_count):
+            if self.extruder[num].isEnabled:
+                self.active_extruder = num
+                break
+
+        # Find out if the bed adhesion is 'raft'.
+        if self.global_stack.getProperty("adhesion_type", "value") == "raft":
+            self.raft_enabled = True
+        else:
+            self.raft_enabled = False
 
         # Get the Print Sequence from Cura
         if self.global_stack.getProperty("print_sequence", "value") == "one_at_a_time":
@@ -70,19 +85,20 @@ class BaseLayersFirst(Script):
 
         # If "one at a time" is not enabled then leave a message and exit the script.
         if not one_at_a_time:
-            Message(title = "⚠️ [Base Layers First] Did NOT run ⚠️", text = "Print Sequence must be set to 'One at a Time'.").show()
+            Message(title = "​🚫 [Base Layers First] Did NOT run ​🚫", text = "Print Sequence must be set to 'One at a Time'.").show()
             Logger.info("[Base Layers First] Did NOT run. Print Sequence must be set to 'One at a Time'.")
             data[0] += ";  [Base Layers First] Did not run.  Print Sequence must be 'One At A Time'.\n"
             return data
 
         # Define additional variables.
-        self.speed_z_hop = int(self.extruder[0].getProperty("speed_z_hop", "value") * 60)
+        self.speed_z_hop = int(self.extruder[self.active_extruder].getProperty("speed_z_hop", "value") * 60)
+        self.max_accel_z = self.extruder[self.active_extruder].getProperty("machine_max_acceleration_z", "value")
         self.layer_height = str(self.global_stack.getProperty("layer_height", "value"))
         self.layer_height_0 = str(self.global_stack.getProperty("layer_height_0", "value"))
-        self.z_hops_enabled = bool(self.extruder[0].getProperty("retraction_hop_enabled", "value"))
-        self.speed_travel = int(self.extruder[0].getProperty("speed_travel", "value")) * 60
-        self.matl_print_temp_0 = self.extruder[0].getProperty("material_print_temperature_layer_0", "value")
-        self.matl_print_temp = self.extruder[0].getProperty("material_print_temperature", "value")
+        self.speed_travel = int(self.extruder[self.active_extruder].getProperty("speed_travel", "value")) * 60
+        self.accel_print = int(self.extruder[self.active_extruder].getProperty("acceleration_print", "value"))
+        self.matl_print_temp_0 = self.extruder[self.active_extruder].getProperty("material_print_temperature_layer_0", "value")
+        self.matl_print_temp = self.extruder[self.active_extruder].getProperty("material_print_temperature", "value")
         self.matl_bed_temp_0 = self.global_stack.getProperty("material_bed_temperature_layer_0", "value")
         self.matl_bed_temp = self.global_stack.getProperty("material_bed_temperature", "value")
         self.has_heated_bed = self.global_stack.getProperty("machine_heated_bed", "value")
@@ -90,34 +106,28 @@ class BaseLayersFirst(Script):
         self.new_travel_list = []
         absolute_extrusion = not bool(self.global_stack.getProperty("relative_extrusion", "value"))
 
-        # Find out if the bed adhesion is 'raft'.
-        if self.global_stack.getProperty("adhesion_type", "value") == "raft":
-            self.raft_enabled = True
-        else:
-            self.raft_enabled = False
-
         # A check to insure the user knows that 'Raft' combined with 'PauseAtHeight' doesn't work.  The script will exit.
         criteria = "pause_at_height"
         if self.raft_enabled:
             if self._PostProcessorOrderWarning(criteria):
                 Logger.info("\n[Base Layers First] Did NOT run. Both 'Raft' AND 'PauseAtHeight' are enabled.\n")
-                Message(title = "⚠️[Base Layers First]", text = "Cannot be used when both 'Raft' and 'PauseAtHeight' are enabled. The script did not run.").show()
+                Message(title = "🚫[Base Layers First]🚫", text = "Cannot be used when both 'Raft' and 'PauseAtHeight' are enabled. The script did not run.").show()
                 return data
 
         # A warning to insure that the user knows 'Base Layers First' should run before 'DisplayInfoOnLCD'
         criteria = "display_info"
         if self._PostProcessorOrderWarning(criteria):
-            Message(title = "[Base Layers First]", text = "Should run BEFORE 'DisplayInfoOnLCD' to insure the layer numbers (used in the M117 and M118 lines) turn out correctly. Check the preview of the Gcode File to insure it is right.").show()
+            Message(title = "⚠️[Base Layers First]⚠️", text = "Should run BEFORE 'DisplayInfoOnLCD' to insure the layer numbers (used in the M117 and M118 lines) turn out correctly. Check the preview of the Gcode File to insure it is right.").show()
 
         """ Begin the real work """
         # When using Absolute Extrusion - insert 'G92 E' lines at the beginning of each layer to insure the E will stay synced when the layers are shuffled.
         if absolute_extrusion:
             data = self._AdjustELocations(data)
 
-        # If adaptive layers are enabled the Layer:1 Height must be checked implicitly (for each model) to get it right
+        # If adaptive layers are enabled the Layer:1 Height might vary for each model.  This syncs the Z.
         data = self._AdjustLayer1Height(data)
 
-        # Adjust the height line in raft layers as the previous value is now invalid.
+        # If the bed adhesion is set to 'Raft' then the Z needs to be synced.
         if self.raft_enabled:
             data = self._FixHeightOfRaft(data)
 
@@ -125,7 +135,8 @@ class BaseLayersFirst(Script):
         data = self._ExtrudeFromLocation(data)
 
         # If rafts are enabled the travel between prints must be 'XY then Z' so any intervening raft(s) don't get hit.
-        data = self._SplitTravelMove(data)
+        if self.raft_enabled:
+            data = self._SplitTravelMove(data)
 
         # Strip the temperature lines as they get disordered by the layer shuffling (re-insert below with self._SetTemperatures)
         data = self._StripTemperatureLines(data)
@@ -140,6 +151,7 @@ class BaseLayersFirst(Script):
         layer_0_result = self._AssembleLayer0String(data)
         layer_0_str = layer_0_result[0]
         data = layer_0_result[1]
+
         # This goes here because it has to run after the layer_0_str is defined.
         if not self.raft_enabled:
             new_code = self._FixHeightWithoutRaft(layer_0_str, data)
@@ -148,12 +160,14 @@ class BaseLayersFirst(Script):
 
         # Go through the new combined LAYER:0 and remove any extraneous Layer:0 lines.
         new_code = self._FixLayer0String(data, layer_0_str)
-        layer_0_str = new_code[0]
-        data = new_code[1]
+        data = new_code[0]
+        layer_0_str = new_code[1]
+
+        # Fix the elapsed times to sync with the layer re-ordering.
         data = self._FixInitLayerTimes(data, layer_0_str)
 
         # 1. Set the temperatures for Layer:0 to 'Initial Layer Print Temperature' and 'Initial Layer Bed Temperature' and then reset to 'Print/Bed Temps' for Layer:1.
-        # 2. The original LAYER:0 is replaced with the new 'layer_0_str' in this function.
+        # 2. The original LAYER:0 is replaced with the 'layer_0_str' in this function.
         data[2] = self._SetTemperatures(layer_0_str)
 
         # Remove the temporary delta time from the layer:0 elapsed time line
@@ -167,12 +181,13 @@ class BaseLayersFirst(Script):
 
         # Display a message to inform the user of the print_time of the new combined layer_0.
         c_minutes, c_seconds = divmod(self.layer_0_total_time, 60)
-        Message(title = "[Print Base Layers First]", text = f"The new 'Combined Initial Layer' will take {round(c_minutes)}min {round(c_seconds)}sec to print.").show()
+        Message(title = "[Print Base Layers First]", text = f"The new 'Combined Initial LAYER:0' will take {round(c_minutes)}min {round(c_seconds)}sec to print.").show()
         return data
 
     def _PostProcessorOrderWarning(self, criteria):
         # 1. This puts up a reminder message for the user that 'Base Layers First' should really run before 'Display Info On LCD'.
         # 2. Having both 'Raft' and 'PauseAtHeight' enabled is not allowed.
+
         pp_data = ""
         scripts_list = Application.getInstance().getGlobalContainerStack().getMetaDataEntry("post_processing_scripts")
         for script_str in scripts_list.split("\n"):
@@ -258,7 +273,7 @@ class BaseLayersFirst(Script):
                         prev_x = self.getValue(line, "X")
                         prev_y = self.getValue(line, "Y")
                         break
-                new_travel_line = self._FormatString(f"G0 F{self.speed_travel} X{prev_x} Y{prev_y}; BLF Travel")
+                new_travel_line = self._FormatString(f"G0 F{self.speed_travel} X{prev_x} Y{prev_y}; BLF Sync XY")
                 self.new_travel_list.append(new_travel_line)
         return alt_data
 
@@ -273,8 +288,8 @@ class BaseLayersFirst(Script):
                     xy_move = line.split(" Z")[0]
                     z_move = line.split(" Z")[1].split()[0]
                     lines[ddex] = self._FormatString(f"{xy_move}; BLF XY move\nG0 F{self.speed_z_hop} Z{z_move}; BLF Z move")
+                    alt_data[index] = "\n".join(lines)
                     break
-            alt_data[index] = "\n".join(lines)
         return alt_data
 
     def _StripTemperatureLines(self, alt_data):
@@ -379,10 +394,11 @@ class BaseLayersFirst(Script):
             if ";TYPE:" in line and add_z_move:
                 layer_0_list[ldex-1] += "\n" + self._FormatString(f"G1 F{self.speed_z_hop} Z{self.layer_height_0}; BLF Adjust Z to initial layer height")
                 add_z_move = False
+            # Leave the first occurence of a ';LAYER:' line but remove the rest from the 'layer_0_str'.
             if ";LAYER:0" in line or ";LAYER:-" in line:
                 start_now = True
                 add_z_move = True
-        return layer_0_str, alt_data
+        return alt_data, layer_0_str
 
     def _FixInitLayerTimes(self, alt_data, layer_0_str):
         running_time = self.layer_0_total_time
@@ -469,14 +485,15 @@ class BaseLayersFirst(Script):
                 lines = layer.split("\n")
                 for lineindex, line in enumerate(lines):
                     if ";TIME_ELAPSED:" in line:
-                        # Search from the end of the layer back to the Time Elapsed line
-                        for num in range(lineindex + 1, len(lines) - 1):
-                            if re.search(f"G0 F{self.speed_z_hop} Z{self.layer_height_0}", lines[num]) is not None:
-                                lines[num] = self._FormatString(f";{lines[num]}; BLF comment out")
-                                if lines[num-1] == "M204 S100":
-                                    lines[num-1] = self._FormatString(f";{lines[num-1]}; BLF comment out")
-                                alt_data[index] = "\n".join(lines)
-                                break
+                        # Search from the end of the layer back to the Time Elapsed line.  If there is a drop to Initial Layer Height then comment the line out so the nozzle doesn't drop below the top of the raft.
+                        for num in range(len(lines) - 1, lineindex + 1, -1):
+                            if re.search(f"M204 S{self.max_accel_z}\nG0 F{self.speed_z_hop} Z(\d.+)", layer) is not None:
+                                if lines[num-1] == f"M204 S{self.max_accel_z}":
+                                    lines[num] = self._FormatString(f";{lines[num]}; BLF comment")
+                                    if lines[num-1] == f"M204 S{self.max_accel_z}":
+                                        lines[num-1] = self._FormatString(f";{lines[num-1]}; BLF comment")
+                                    alt_data[index] = "\n".join(lines)
+                                    break
         return alt_data
 
     def _FixHeightWithoutRaft(self, layer_0_str, alt_data):
@@ -487,7 +504,7 @@ class BaseLayersFirst(Script):
         posted_hgt = round(float(self.layer_height_0) + float(self.layer_height),2)
         for lineindex, line in enumerate(lines):
             if "MESH:NONMESH" in line:
-                # Search for the Z move to the next layer.
+                # Search for the Z move to the next layer height.
                 for num in range(lineindex + 1, len(lines) - 1):
                     if re.search(f"G0 F{self.speed_z_hop} Z{posted_hgt}", lines[num]) is not None and counter > 0:
                         lines[num] = self._FormatString(f"G0 F{self.speed_z_hop} Z{self.layer_height_0}; BLF Adjust Z")
@@ -505,10 +522,10 @@ class BaseLayersFirst(Script):
                 for lineindex, line in enumerate(lines):
                     if ";MESH:NONMESH" in line:
                         break
-                    if f"G0 F{self.speed_z_hop} Z{self.layer_height_0}" in line:
-                        lines[lineindex] = self._FormatString(f";{line}; BLF comment out")
-                    if "M204 S100" in line:
-                        lines[lineindex] = self._FormatString(f";{line}; BLF comment out")
+                    if f"G0 F{self.speed_z_hop} Z{self.layer_height_0}" in lines[lineindex]:
+                        lines[lineindex] = self._FormatString(f";{line}; BLF comment")
+                        if f"M204 S{self.max_accel_z}" in lines[lineindex+1]:
+                            lines[lineindex+1] = self._FormatString(f";{lines[lineindex+1]}; BLF comment")
                         break
                 lines.reverse()
                 alt_data[index] = "\n".join(lines)
@@ -522,7 +539,7 @@ class BaseLayersFirst(Script):
             if ";" in temp_line and not temp_line.startswith(";"):
                 if gap_len - len(temp_line.split(";")[0]) + 1 < 0:
                     gap_len = len(temp_line.split(";")[0]) + 1
-        if gap_len < 32: gap_len = 32
+        if gap_len < 31: gap_len = 31
         for temp_index, temp_line in enumerate(temp_lines):
             if ";" in temp_line and not temp_line.startswith(";"):
                 temp_lines[temp_index] = temp_line.replace(temp_line.split(";")[0], temp_line.split(";")[0] + str(
