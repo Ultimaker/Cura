@@ -72,7 +72,6 @@ class LayerPolygon:
         self._jump_mask = self.__jump_map[self._types]
         self._jump_count = numpy.sum(self._jump_mask)
         self._mesh_line_count = len(self._types) - self._jump_count
-        self._vertex_count = self._mesh_line_count + numpy.sum(self._types[1:] == self._types[:-1])
 
         # The colors are not computed here: the line types and the print attributes are sent as is to the GPU, where
         # the shader selects the color of each segment in the palette given by getColorPalette()
@@ -90,20 +89,15 @@ class LayerPolygon:
         # Should be generated in better way, not hardcoded.
         self._is_infill_or_skin_type_map = numpy.array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], dtype=bool)
 
-        self._build_cache_line_mesh_mask: Optional[numpy.ndarray] = None
         self._build_cache_needed_points: Optional[numpy.ndarray] = None
 
     def buildCache(self) -> None:
-        # For the line mesh we do not draw Infill or Jumps. Therefore those lines are filtered out.
-        self._build_cache_line_mesh_mask = numpy.ones(self._jump_mask.shape, dtype = bool)
         self._index_begin = 0
-        self._index_end = cast(int, numpy.sum(self._build_cache_line_mesh_mask))
+        self._index_end = len(self._types)
 
         self._build_cache_needed_points = numpy.ones((len(self._types), 2), dtype = bool)
         # Only if the type of line segment changes do we need to add an extra vertex to change colors
         self._build_cache_needed_points[1:, 0][:, numpy.newaxis] = self._types[1:] != self._types[:-1]
-        # Mark points as unneeded if they are of types we don't want in the line mesh according to the calculated mask
-        numpy.logical_and(self._build_cache_needed_points, self._build_cache_line_mesh_mask, self._build_cache_needed_points)
 
         self._vertex_begin = 0
         self._vertex_end = cast(int, numpy.sum(self._build_cache_needed_points))
@@ -126,60 +120,54 @@ class LayerPolygon:
         :param indices: index numpy array to be filled
         """
 
-        if self._build_cache_line_mesh_mask is None or self._build_cache_needed_points is None:
+        if self._build_cache_needed_points is None:
             self.buildCache()
 
-        if self._build_cache_line_mesh_mask is None or self._build_cache_needed_points is None:
+        if self._build_cache_needed_points is None:
             Logger.log("w", "Failed to build cache for layer polygon")
             return
 
-        line_mesh_mask = self._build_cache_line_mesh_mask
         needed_points_list = self._build_cache_needed_points
 
-        # Index to the points we need to represent the line mesh.
-        # This is constructed by generating simple start and end points for each line.
-        # For line segment n, these are points n and n+1. Row n reads [n n+1]
-        # Then the indices for the points we don't need are thrown away based on the pre-calculated list.
-        index_list = (numpy.arange(len(self._types)).reshape((-1, 1)) + numpy.array([[0, 1]])).reshape((-1, 1))[needed_points_list.reshape((-1, 1))]
+        # The vertices that are needed to represent the line mesh: for line segment n, the start point (n) and the end point (n+1)
+        # are at the positions 2n and 2n+1 of the flattened list, and are kept if they are marked as needed.
+        # From these positions, we get for each vertex the line segment it belongs to, and whether it is its start or end point.
+        selected_vertices = numpy.flatnonzero(needed_points_list.ravel())
+        vertex_segments = selected_vertices >> 1
 
         # The relative values of begin and end indices have already been set in buildCache, so we only need to offset them to the parents offset.
         self._vertex_begin += vertex_offset
         self._vertex_end += vertex_offset
 
-        # Points are picked based on the index list to get the vertices needed.
-        vertices[self._vertex_begin:self._vertex_end, :] = self._data[index_list, :]
+        # Points are picked based on the selected vertices (the start point of a segment is the point n, its end point is the point n+1)
+        vertices[self._vertex_begin:self._vertex_end, :] = self._data[vertex_segments + (selected_vertices & 1), :]
 
-        # Create an array with line widths and thicknesses for each vertex.
-        line_dimensions[self._vertex_begin:self._vertex_end, 0] = numpy.tile(self._line_widths, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
-        line_dimensions[self._vertex_begin:self._vertex_end, 1] = numpy.tile(self._line_thicknesses, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
+        # The values per line segment are given to the vertices of the segment (the same index is used for all of them)
+        line_dimensions[self._vertex_begin:self._vertex_end, 0] = self._line_widths[vertex_segments, 0]
+        line_dimensions[self._vertex_begin:self._vertex_end, 1] = self._line_thicknesses[vertex_segments, 0]
 
-        # Create an array with feedrates for each line
-        feedrates[self._vertex_begin:self._vertex_end] = numpy.tile(self._line_feedrates, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
+        feedrates[self._vertex_begin:self._vertex_end] = self._line_feedrates[vertex_segments, 0]
 
         extruders[self._vertex_begin:self._vertex_end] = self._extruder
 
-        # Convert type per vertex to type per line
-        line_types[self._vertex_begin:self._vertex_end] = numpy.tile(self._types, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
+        line_types[self._vertex_begin:self._vertex_end] = self._types[vertex_segments, 0]
 
-
-        # Same for the print attributes (they are not tiled, since they are just a flat array)
         if self._print_attributes is None:
             print_attributes[self._vertex_begin:self._vertex_end] = 0
         else:
-            print_attributes[self._vertex_begin:self._vertex_end] = numpy.repeat(self._print_attributes, 2)[needed_points_list.ravel()]
+            print_attributes[self._vertex_begin:self._vertex_end] = self._print_attributes[vertex_segments]
         # The relative values of begin and end indices have already been set in buildCache,
         # so we only need to offset them to the parents offset.
         self._index_begin += index_offset
         self._index_end += index_offset
 
-        indices[self._index_begin:self._index_end, :] = numpy.arange(self._index_end-self._index_begin, dtype=numpy.int32).reshape((-1, 1))
-        # When the line type changes the index needs to be increased by 2.
-        indices[self._index_begin:self._index_end, :] += numpy.cumsum(needed_points_list[line_mesh_mask.ravel(), 0], dtype = numpy.int32).reshape((-1, 1))
-        # Each line segment goes from it's starting point p to p+1, offset by the vertex index.
-        # The -1 is to compensate for the necessarily True value of needed_points_list[0,0] which causes an unwanted +1 in cumsum above.
-        indices[self._index_begin:self._index_end, :] += numpy.array([self._vertex_begin - 1, self._vertex_begin])
+        # Each line segment goes from its start vertex to its end vertex. The end vertex of a segment is the next one after the
+        # end vertex of the previous segment, plus one more if the segment also has its own start vertex (the type has changed),
+        # and the start vertex is always the one just before the end vertex.
+        end_vertices = numpy.cumsum(1 + needed_points_list[:, 0], dtype = numpy.int32) + (self._vertex_begin - 1)
+        indices[self._index_begin:self._index_end, 0] = end_vertices - 1
+        indices[self._index_begin:self._index_end, 1] = end_vertices
 
-        self._build_cache_line_mesh_mask = None
         self._build_cache_needed_points = None
 
     def mapLineTypeToColor(self, line_types: numpy.ndarray) -> numpy.ndarray:
