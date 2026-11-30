@@ -7,7 +7,6 @@ import sys
 from UM.Job import Job
 from UM.Application import Application
 from UM.Mesh.MeshData import MeshData
-from UM.View.GL.OpenGLContext import OpenGLContext
 
 from UM.Message import Message
 from UM.i18n import i18nCatalog
@@ -15,7 +14,6 @@ from UM.Logger import Logger
 
 from UM.Math.Vector import Vector
 
-from cura.PrintSegmentAttributes import PrintSegmentAttributes
 from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Settings.ExtruderManager import ExtruderManager
@@ -159,7 +157,7 @@ class ProcessSlicedLayersJob(Job):
                 line_feedrates = numpy.fromstring(polygon.line_feedrate, dtype = "f4")  # Convert bytearray to numpy array
                 line_feedrates = line_feedrates.reshape((-1,1))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
 
-                print_attributes = [PrintSegmentAttributes(attributes) for attributes in polygon.attributes]
+                print_attributes = numpy.array(polygon.attributes, dtype = numpy.uint32)  # Flags of PrintSegmentAttributes, converted to colors by the shader
 
                 # Create a new 3D-array, copy the 2D points over and insert the right height.
                 # This uses manual array creation + copy rather than numpy.insert since this is
@@ -217,12 +215,7 @@ class ProcessSlicedLayersJob(Job):
             color = colorCodeToRGBA(color_code)
             material_color_map[0, :] = color
 
-        # We have to scale the colors for compatibility mode
-        if OpenGLContext.isLegacyOpenGL() or bool(Application.getInstance().getPreferences().getValue("view/force_layer_view_compatibility_mode")):
-            line_type_brightness = 0.5  # for compatibility mode
-        else:
-            line_type_brightness = 1.0
-        layer_mesh = layer_data.build(material_color_map, line_type_brightness)
+        layer_mesh = layer_data.build(material_color_map)
 
         if self._abort_requested:
             if self._progress_message:

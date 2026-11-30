@@ -9,7 +9,6 @@ from UM.Qt.Bindings.Theme import Theme
 from UM.Qt.QtApplication import QtApplication
 from UM.Logger import Logger
 
-from cura.PrintSegmentAttributes import PrintSegmentAttributes
 
 
 class LayerPolygon:
@@ -40,7 +39,7 @@ class LayerPolygon:
 
     def __init__(self, extruder: int, line_types: numpy.ndarray, data: numpy.ndarray,
                  line_widths: numpy.ndarray, line_thicknesses: numpy.ndarray, line_feedrates: numpy.ndarray,
-                 print_attributes: Optional[List["PrintSegmentAttributes"]] = None) -> None:
+                 print_attributes: Optional[numpy.ndarray] = None) -> None:
         """LayerPolygon, used in ProcessSlicedLayersJob
 
         :param extruder: The position of the extruder
@@ -49,7 +48,7 @@ class LayerPolygon:
         :param line_widths: array with line widths
         :param line_thicknesses: array with type as index and thickness as value
         :param line_feedrates: array with line feedrates
-        :param print_attributes: array with the print attributes of each segment, e.g. overhanging or bridging. If not set, no segment has any attribute.
+        :param print_attributes: array with the print attributes flags (see PrintSegmentAttributes) of each segment, e.g. overhanging or bridging. If not set, no segment has any attribute.
         """
 
         self._extruder = extruder
@@ -75,27 +74,15 @@ class LayerPolygon:
         self._mesh_line_count = len(self._types) - self._jump_count
         self._vertex_count = self._mesh_line_count + numpy.sum(self._types[1:] == self._types[:-1])
 
-        # Buffering the colors shouldn't be necessary as it is not
-        # re-used and can save a lot of memory usage.
+        # The colors are not computed here: the line types and the print attributes are sent as is to the GPU, where
+        # the shader selects the color of each segment in the palette given by getColorPalette()
         self._color_map = LayerPolygon.getColorMap()
 
-        segment_count = len(self._types) if print_attributes is None else min(len(self._types), len(print_attributes))
-
-        raw_colors = []
-        for idx in range(segment_count):
-            line_type = self._types[idx][0]
-            line_attributes = PrintSegmentAttributes.NoAttribute if print_attributes is None else print_attributes[idx]
-            color_index = 0
-            if line_type == LayerPolygon.Inset0Type or line_type == LayerPolygon.InsetXType:
-                if PrintSegmentAttributes.Bridging in line_attributes:
-                    color_index = 2
-                elif PrintSegmentAttributes.Overhanging in line_attributes:
-                    color_index = 1
-            elif line_type == LayerPolygon.SkinType and PrintSegmentAttributes.Bridging in line_attributes:
-                color_index = 1
-            raw_colors.append(self._color_map[line_type][color_index])
-
-        self._colors: numpy.ndarray = numpy.array(raw_colors)
+        self._print_attributes: Optional[numpy.ndarray] = None
+        if print_attributes is not None:
+            self._print_attributes = numpy.zeros(len(self._types), dtype = numpy.uint32)
+            segment_count = min(len(self._types), len(print_attributes))
+            self._print_attributes[:segment_count] = print_attributes[:segment_count]
 
         # When type is used as index returns true if type == LayerPolygon.InfillType
         # or type == LayerPolygon.SkinType
@@ -122,8 +109,8 @@ class LayerPolygon:
         self._vertex_end = cast(int, numpy.sum(self._build_cache_needed_points))
 
     def build(self, vertex_offset: int, index_offset: int, vertices: numpy.ndarray,
-              colors: numpy.ndarray, line_dimensions: numpy.ndarray, feedrates: numpy.ndarray,
-              extruders: numpy.ndarray, line_types: numpy.ndarray, indices: numpy.ndarray) -> None:
+              line_dimensions: numpy.ndarray, feedrates: numpy.ndarray, extruders: numpy.ndarray,
+              line_types: numpy.ndarray, print_attributes: numpy.ndarray, indices: numpy.ndarray) -> None:
         """Set all the arrays provided by the function caller, representing the LayerPolygon
 
         The arrays are either by vertex or by indices.
@@ -131,11 +118,11 @@ class LayerPolygon:
         :param vertex_offset: determines where to start and end filling the arrays
         :param index_offset: determines where to start and end filling the arrays
         :param vertices: vertex numpy array to be filled
-        :param colors: vertex numpy array to be filled
         :param line_dimensions: vertex numpy array to be filled
         :param feedrates: vertex numpy array to be filled
         :param extruders: vertex numpy array to be filled
         :param line_types: vertex numpy array to be filled
+        :param print_attributes: vertex numpy array to be filled
         :param indices: index numpy array to be filled
         """
 
@@ -162,9 +149,6 @@ class LayerPolygon:
         # Points are picked based on the index list to get the vertices needed.
         vertices[self._vertex_begin:self._vertex_end, :] = self._data[index_list, :]
 
-        # Create an array with colors for each vertex and remove the color data for the points that has been thrown away.
-        colors[self._vertex_begin:self._vertex_end, :] = numpy.tile(self._colors, (1, 2)).reshape((-1, 4))[needed_points_list.ravel()]
-
         # Create an array with line widths and thicknesses for each vertex.
         line_dimensions[self._vertex_begin:self._vertex_end, 0] = numpy.tile(self._line_widths, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
         line_dimensions[self._vertex_begin:self._vertex_end, 1] = numpy.tile(self._line_thicknesses, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
@@ -177,6 +161,12 @@ class LayerPolygon:
         # Convert type per vertex to type per line
         line_types[self._vertex_begin:self._vertex_end] = numpy.tile(self._types, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
 
+
+        # Same for the print attributes (they are not tiled, since they are just a flat array)
+        if self._print_attributes is None:
+            print_attributes[self._vertex_begin:self._vertex_end] = 0
+        else:
+            print_attributes[self._vertex_begin:self._vertex_end] = numpy.repeat(self._print_attributes, 2)[needed_points_list.ravel()]
         # The relative values of begin and end indices have already been set in buildCache,
         # so we only need to offset them to the parents offset.
         self._index_begin += index_offset
@@ -191,9 +181,6 @@ class LayerPolygon:
 
         self._build_cache_line_mesh_mask = None
         self._build_cache_needed_points = None
-
-    def getColors(self):
-        return self._colors
 
     def mapLineTypeToColor(self, line_types: numpy.ndarray) -> numpy.ndarray:
         return self._color_map[line_types][0]
@@ -312,3 +299,27 @@ class LayerPolygon:
             ]
 
         return cls.__color_map
+
+    NumberOfColorVariants = 3  # Maximum number of color variants per line type, see getColorMap()
+
+    @classmethod
+    def getColorPalette(cls, brightness: float = 1.0) -> List[List[float]]:
+        """Gets the colors of all the line types, flattened as a list of [r, g, b, a], to be given to the layer view
+        shader. The color of a line type and color variant is at index `line_type * NumberOfColorVariants + variant`.
+
+        The color variant is selected by the shader, out of the line type and the print attributes of the segment:
+        * Inset0Type and InsetXType: 1 if overhanging, 2 if bridging (bridging takes precedence)
+        * SkinType: 1 if bridging
+        * Others: 0
+        Line types that have fewer variants than NumberOfColorVariants use their default color (variant 0) for the
+        missing ones.
+
+        :param brightness: Factor applied to the red, green and blue components (used by the compatibility mode)
+        """
+
+        palette = []
+        for variants in cls.getColorMap():
+            for variant in range(cls.NumberOfColorVariants):
+                red, green, blue, alpha = variants[variant] if variant < len(variants) else variants[0]
+                palette.append([red * brightness, green * brightness, blue * brightness, alpha])
+        return palette

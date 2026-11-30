@@ -11,7 +11,6 @@ vertex =
     attribute highp float a_extruder;
     attribute highp float a_line_type;
     attribute highp vec4 a_vertex;
-    attribute lowp vec4 a_color;
     attribute lowp vec4 a_material_color;
 
     varying lowp vec4 v_color;
@@ -96,7 +95,6 @@ vertex41core =
     in highp float a_extruder;
     in highp float a_line_type;
     in highp vec4 a_vertex;
-    in lowp vec4 a_color;
     in lowp vec4 a_material_color;
 
     out lowp vec4 v_color;
@@ -175,7 +173,6 @@ u_projectionMatrix = projection_matrix
 
 [attributes]
 a_vertex = vertex
-a_color = color
 a_extruder = extruder
 a_line_type = line_type
 a_material_color = material_color

@@ -62,6 +62,9 @@ class SimulationPass(RenderPass):
             self._layer_shader = OpenGL.getInstance().createShaderProgram(os.path.join(PluginRegistry.getInstance().getPluginPath("SimulationView"), shader_filename))
             self._layer_shadow_shader = OpenGL.getInstance().createShaderProgram(os.path.join(PluginRegistry.getInstance().getPluginPath("SimulationView"), shadow_shader_filename))
             self._current_shader = self._layer_shader
+            # The colors by line type are selected by the shader, out of the line type and print attributes of each segment.
+            # The compatibility mode shows the line type colors darker.
+            self._layer_shader.setUniformValueArray("u_line_type_colors", LayerPolygon.getColorPalette(0.5 if self._compatibility_mode else 1.0))
         # Use extruder 0 if the extruder manager reports extruder index -1 (for single extrusion printers)
         self._layer_shader.setUniformValue("u_active_extruder", float(max(0, self._extruder_manager.activeExtruderIndex)))
         if not self._compatibility_mode:

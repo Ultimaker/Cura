@@ -2,7 +2,6 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 
 from .Layer import Layer
-from .LayerPolygon import LayerPolygon
 from UM.Mesh.MeshBuilder import MeshBuilder
 from .LayerData import LayerData
 
@@ -43,11 +42,13 @@ class LayerDataBuilder(MeshBuilder):
 
         self._layers[layer].setThickness(thickness)
 
-    def build(self, material_color_map, line_type_brightness = 1.0):
+    def build(self, material_color_map):
         """Return the layer data as :py:class:`cura.LayerData.LayerData`.
 
+        The colors by line type are not part of the data, they are computed by the layer view shader out of the line
+        types and print attributes.
+
         :param material_color_map: [r, g, b, a] for each extruder row.
-        :param line_type_brightness: compatibility layer view uses line type brightness of 0.5
         """
 
         vertex_count = 0
@@ -58,21 +59,19 @@ class LayerDataBuilder(MeshBuilder):
 
         vertices = numpy.empty((vertex_count, 3), numpy.float32)
         line_dimensions = numpy.empty((vertex_count, 2), numpy.float32)
-        colors = numpy.empty((vertex_count, 4), numpy.float32)
         indices = numpy.empty((index_count, 2), numpy.int32)
         feedrates = numpy.empty((vertex_count), numpy.float32)
         extruders = numpy.empty((vertex_count), numpy.float32)
         line_types = numpy.empty((vertex_count), numpy.float32)
+        print_attributes = numpy.empty((vertex_count), numpy.float32)
 
         vertex_offset = 0
         index_offset = 0
         for layer, data in sorted(self._layers.items()):
-            vertex_offset, index_offset = data.build(vertex_offset, index_offset, vertices, colors, line_dimensions, feedrates, extruders, line_types, indices)
+            vertex_offset, index_offset = data.build(vertex_offset, index_offset, vertices, line_dimensions, feedrates, extruders, line_types, print_attributes, indices)
             self._element_counts[layer] = data.elementCount
 
         self.addVertices(vertices)
-        colors[:, 0:3] *= line_type_brightness
-        self.addColors(colors)
         self.addIndices(indices.flatten())
 
         # Note: we're using numpy indexing here.
@@ -80,13 +79,7 @@ class LayerDataBuilder(MeshBuilder):
         material_colors = numpy.zeros((line_dimensions.shape[0], 4), dtype=numpy.float32)
         for extruder_nr in range(material_color_map.shape[0]):
             material_colors[extruders == extruder_nr] = material_color_map[extruder_nr]
-        # Set material_colors with indices where line_types (also numpy array) == MoveUnretractedType
-        material_colors[line_types == LayerPolygon.MoveUnretractedType] = colors[line_types == LayerPolygon.MoveUnretractedType]
-        material_colors[line_types == LayerPolygon.MoveRetractedType] = colors[line_types == LayerPolygon.MoveRetractedType]
-        material_colors[line_types == LayerPolygon.MoveWhileRetractingType] = colors[
-            line_types == LayerPolygon.MoveWhileRetractingType]
-        material_colors[line_types == LayerPolygon.MoveWhileUnretractingType] = colors[
-            line_types == LayerPolygon.MoveWhileUnretractingType]
+        # Note: the travel moves have the color of their line type instead of the material one, this is done by the shader.
 
         attributes = {
             "line_dimensions": {
@@ -109,6 +102,11 @@ class LayerDataBuilder(MeshBuilder):
                 "opengl_name": "a_line_type",
                 "opengl_type": "float"
                 },
+            "print_attributes": {
+                "value": print_attributes,
+                "opengl_name": "a_print_attributes",
+                "opengl_type": "float"  # Flags of PrintSegmentAttributes, float for the same reason as the above
+                },
             "feedrates": {
                 "value": feedrates,
                 "opengl_name": "a_feedrate",
@@ -117,6 +115,6 @@ class LayerDataBuilder(MeshBuilder):
             }
 
         return LayerData(vertices=self.getVertices(), normals=self.getNormals(), indices=self.getIndices(),
-                        colors=self.getColors(), uvs=self.getUVCoordinates(), file_name=self.getFileName(),
+                        uvs=self.getUVCoordinates(), file_name=self.getFileName(),
                         center_position=self.getCenterPosition(), layers=self._layers,
                         element_counts=self._element_counts, attributes=attributes)

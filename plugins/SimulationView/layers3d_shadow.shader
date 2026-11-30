@@ -11,7 +11,6 @@ vertex41core =
     uniform highp mat4 u_normalMatrix;
 
     in highp vec4 a_vertex;
-    in lowp vec4 a_color;
     in lowp vec4 a_grayColor;
     in lowp vec4 a_material_color;
     in highp vec4 a_normal;
@@ -302,7 +301,6 @@ u_lightPosition = light_0_position
 
 [attributes]
 a_vertex = vertex
-a_color = color
 a_grayColor = vec4(0.87, 0.12, 0.45, 1.0)
 a_normal = normal
 a_line_dim = line_dim

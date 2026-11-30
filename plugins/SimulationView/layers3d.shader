@@ -24,13 +24,13 @@ vertex41core =
     uniform float u_last_line_ratio;
 
     in highp vec4 a_vertex;
-    in lowp vec4 a_color;
     in lowp vec4 a_material_color;
     in highp vec4 a_normal;
     in highp vec2 a_line_dim;  // line width and thickness
     in highp float a_extruder;
     in highp float a_prev_line_type;
     in highp float a_line_type;
+    in highp float a_print_attributes;
     in highp float a_feedrate;
     in highp float a_thickness;
 
@@ -135,6 +135,34 @@ vertex41core =
         return vec4(red, green, blue, 1.0);
     }
 
+    // Color of the segments, by line type and color variant (see LayerPolygon.getColorPalette(), NumberOfColorVariants is 3)
+    uniform highp vec4 u_line_type_colors[45];
+
+    // 8, 9, 12 and 13 are travel moves (see LayerPolygon)
+    bool isTravelMove(float line_type)
+    {
+        return (line_type == 8.0) || (line_type == 9.0) || (line_type == 12.0) || (line_type == 13.0);
+    }
+
+    // Selects the color of a segment out of its line type and its print attributes (flags of PrintSegmentAttributes: 1 is overhanging, 2 is bridging)
+    // This has to be consistent with LayerPolygon.getColorPalette()
+    vec4 lineTypeColor(float line_type, float print_attributes)
+    {
+        float type_index = min(floor(line_type + 0.5), 14.0);
+        bool overhanging = mod(print_attributes, 2.0) > 0.5;
+        bool bridging = mod(floor(print_attributes * 0.5), 2.0) > 0.5;
+        int variant = 0;
+        if (type_index == 1.0 || type_index == 2.0)  // Inset0Type and InsetXType
+        {
+            variant = bridging ? 2 : (overhanging ? 1 : 0);
+        }
+        else if (type_index == 3.0 && bridging)  // SkinType
+        {
+            variant = 1;
+        }
+        return u_line_type_colors[int(type_index) * 3 + variant];
+    }
+
     void main()
     {
         vec4 v1_vertex = a_vertex;
@@ -149,11 +177,11 @@ vertex41core =
         // shade the color depending on the extruder index stored in the alpha component of the color
 
         switch (u_layer_view_type) {
-            case 0:  // "Material color"
-                v_color = a_material_color;
+            case 0:  // "Material color", except for the travel moves that keep the line type color
+                v_color = isTravelMove(a_line_type) ? lineTypeColor(a_line_type, a_print_attributes) : a_material_color;
                 break;
             case 1:  // "Line type"
-                v_color = a_color;
+                v_color = lineTypeColor(a_line_type, a_print_attributes);
                 break;
             case 2:  // "Speed", or technically 'Feedrate'
                 v_color = feedrateGradientColor(a_feedrate, u_min_feedrate, u_max_feedrate);
@@ -476,7 +504,7 @@ u_lightPosition = light_0_position
 
 [attributes]
 a_vertex = vertex
-a_color = color
+a_print_attributes = print_attributes
 a_normal = normal
 a_line_dim = line_dim
 a_extruder = extruder
