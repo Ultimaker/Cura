@@ -241,7 +241,7 @@ class BaseLayersFirst(Script):
                 break
             if ";LAYER:" in alt_data[index]:
                 lines = layer.split("\n")
-                lines.insert(2, e_list[index])
+                        lines.insert(1, e_list[index])
                 alt_data[index] = "\n".join(lines)
         return alt_data
 
