@@ -30,7 +30,7 @@ from UM.View.GL.ShaderProgram import ShaderProgram
 
 from UM.i18n import i18nCatalog
 from cura.CuraView import CuraView
-from cura.LayerPolygon import LayerPolygon  # To distinguish line types.
+from cura.LineTypes import LineTypes  # To distinguish line types.
 from cura.Scene.ConvexHullNode import ConvexHullNode
 from cura.CuraApplication import CuraApplication
 
@@ -260,25 +260,15 @@ class SimulationView(CuraView):
         if self.getCurrentLayer() != self._cumulative_line_duration_layer:
             #clear cache
             self._cumulative_line_duration = []
-            total_duration = 0.0
-            polylines = self.getLayerData()
-            if polylines is not None:
-                for polyline in polylines.polygons:
-                    for line_index in range(len(polyline.lineLengths)):
-                        line_length = polyline.lineLengths[line_index]
-                        line_feedrate = polyline.lineFeedrates[line_index][0]
-
-                        if line_feedrate > 0.0:
-                            line_duration = line_length / line_feedrate
-                        else:
-                            # Something is wrong with this line, set an arbitrary non-null duration
-                            line_duration = 0.1
-
-                        total_duration += line_duration / SimulationView.SIMULATION_FACTOR
-                        self._cumulative_line_duration.append(total_duration)
-
-                    # for tool change we add an extra tool path
-                    self._cumulative_line_duration.append(total_duration)
+            layer_data = self.getLayerData()
+            if layer_data is not None and layer_data.hasLayer(self.getCurrentLayer()):
+                line_lengths = layer_data.getLayerSegmentLengths(self.getCurrentLayer())
+                line_feedrates = layer_data.getLayerSegmentFeedrates(self.getCurrentLayer())
+                # Something is wrong with the lines without feedrate, set an arbitrary non-null duration
+                line_durations = numpy.full(len(line_lengths), 0.1)
+                moving = line_feedrates > 0.0
+                line_durations[moving] = line_lengths[moving] / line_feedrates[moving]
+                self._cumulative_line_duration = numpy.cumsum(line_durations / SimulationView.SIMULATION_FACTOR).tolist()
             # set current cached layer
             self._cumulative_line_duration_layer = self.getCurrentLayer()
 
@@ -290,7 +280,7 @@ class SimulationView(CuraView):
             layer_data = node.callDecoration("getLayerData")
             if not layer_data:
                 continue
-            return layer_data.getLayer(self.getCurrentLayer())
+            return layer_data
         return None
 
     def _calculateLayerHeightsCache(self) -> None:
@@ -323,21 +313,17 @@ class SimulationView(CuraView):
             
             # Process all layers at once
             for layer_id in layer_data.getLayers():
-                layer = layer_data.getLayer(layer_id)
-                if not layer:
-                    continue
-                
                 # If node has GCodeListDecorator, heights are already in millimeters (from gcode)
                 if has_gcode_decorator:
                     # Special case for layer 0: FlavorParser may get wrong Z coordinate (startup position)
                     # Use thickness instead, which represents the actual layer height
-                    if layer_id == 0 and layer.thickness > 0:
-                        self._layer_heights_cache[layer_id] = layer.thickness
+                    if layer_id == 0 and layer_data.getLayerThickness(layer_id) > 0:
+                        self._layer_heights_cache[layer_id] = layer_data.getLayerThickness(layer_id)
                     else:
-                        self._layer_heights_cache[layer_id] = layer.height
+                        self._layer_heights_cache[layer_id] = layer_data.getLayerHeight(layer_id)
                 # Otherwise, heights are in microns (backend/slicing), convert to mm
                 else:
-                    self._layer_heights_cache[layer_id] = layer.height / 1000.0
+                    self._layer_heights_cache[layer_id] = layer_data.getLayerHeight(layer_id) / 1000.0
             
             # We found layer data and cached it, no need to continue searching
             return
@@ -633,8 +619,8 @@ class SimulationView(CuraView):
             max_layer_number = -sys.maxsize
             for layer_id in layer_data.getLayers():
 
-                # If a layer doesn't contain any polygons, skip it (for infill meshes taller than print objects
-                if len(layer_data.getLayer(layer_id).polygons) < 1:
+                # If a layer doesn't contain any segments, skip it (for infill meshes taller than print objects
+                if layer_data.getLayerSegmentCount(layer_id) < 1:
                     continue
 
                 if max_layer_number < layer_id:
@@ -687,56 +673,45 @@ class SimulationView(CuraView):
         # The colour scheme is only influenced by the visible lines, so filter the lines by if they should be visible.
         visible_line_types = []
         if self.getShowSkin():  # Actually "shell".
-            visible_line_types.append(LayerPolygon.SkinType)
-            visible_line_types.append(LayerPolygon.Inset0Type)
-            visible_line_types.append(LayerPolygon.InsetXType)
+            visible_line_types.append(LineTypes.SkinType)
+            visible_line_types.append(LineTypes.Inset0Type)
+            visible_line_types.append(LineTypes.InsetXType)
         if self.getShowInfill():
-            visible_line_types.append(LayerPolygon.InfillType)
+            visible_line_types.append(LineTypes.InfillType)
         if self.getShowHelpers():
-            visible_line_types.append(LayerPolygon.PrimeTowerType)
-            visible_line_types.append(LayerPolygon.SkirtType)
-            visible_line_types.append(LayerPolygon.SupportType)
-            visible_line_types.append(LayerPolygon.SupportInfillType)
-            visible_line_types.append(LayerPolygon.SupportInterfaceType)
+            visible_line_types.append(LineTypes.PrimeTowerType)
+            visible_line_types.append(LineTypes.SkirtType)
+            visible_line_types.append(LineTypes.SupportType)
+            visible_line_types.append(LineTypes.SupportInfillType)
+            visible_line_types.append(LineTypes.SupportInterfaceType)
         visible_line_types_with_extrusion = visible_line_types.copy()  # Copy before travel moves are added
         if self.getShowTravelMoves():
-            visible_line_types.append(LayerPolygon.MoveUnretractedType)
-            visible_line_types.append(LayerPolygon.MoveRetractedType)
-            visible_line_types.append(LayerPolygon.MoveWhileRetractingType)
-            visible_line_types.append(LayerPolygon.MoveWhileUnretractingType)
+            visible_line_types.append(LineTypes.MoveUnretractedType)
+            visible_line_types.append(LineTypes.MoveRetractedType)
+            visible_line_types.append(LineTypes.MoveWhileRetractingType)
+            visible_line_types.append(LineTypes.MoveWhileUnretractingType)
 
         for node in DepthFirstIterator(self.getController().getScene().getRoot()):
             layer_data = node.callDecoration("getLayerData")
             if not layer_data:
                 continue
 
-            for layer_index in layer_data.getLayers():
-                for polyline in layer_data.getLayer(layer_index).polygons:
-                    is_visible = numpy.isin(polyline.types, visible_line_types)
-                    visible_indices = numpy.where(is_visible)[0]
-                    visible_indicies_with_extrusion = numpy.where(numpy.isin(polyline.types, visible_line_types_with_extrusion))[0]
-                    if visible_indices.size == 0:  # No items to take maximum or minimum of.
-                        continue
-                    visible_feedrates = numpy.take(polyline.lineFeedrates, visible_indices)
-                    visible_feedrates_with_extrusion = numpy.take(polyline.lineFeedrates, visible_indicies_with_extrusion)
-                    visible_linewidths = numpy.take(polyline.lineWidths, visible_indices)
-                    visible_linewidths_with_extrusion = numpy.take(polyline.lineWidths, visible_indicies_with_extrusion)
-                    visible_thicknesses = numpy.take(polyline.lineThicknesses, visible_indices)
-                    visible_thicknesses_with_extrusion = numpy.take(polyline.lineThicknesses, visible_indicies_with_extrusion)
-                    self._max_feedrate = max(float(visible_feedrates.max()), self._max_feedrate)
-                    if visible_feedrates_with_extrusion.size != 0:
-                        flow_rates = visible_feedrates_with_extrusion * visible_linewidths_with_extrusion * visible_thicknesses_with_extrusion
-                        self._min_flow_rate = min(float(flow_rates.min()), self._min_flow_rate)
-                        self._max_flow_rate = max(float(flow_rates.max()), self._max_flow_rate)
-                    self._min_feedrate = min(float(visible_feedrates.min()), self._min_feedrate)
-                    self._max_line_width = max(float(visible_linewidths.max()), self._max_line_width)
-                    self._min_line_width = min(float(visible_linewidths.min()), self._min_line_width)
-                    self._max_thickness = max(float(visible_thicknesses.max()), self._max_thickness)
-                    try:
-                        self._min_thickness = min(float(visible_thicknesses[numpy.nonzero(visible_thicknesses)].min()), self._min_thickness)
-                    except ValueError:
-                        # Sometimes, when importing a GCode the line thicknesses are zero and so the minimum (avoiding the zero) can't be calculated.
-                        Logger.log("w", "Min thickness can't be calculated because all the values are zero")
+            ranges = layer_data.getValueRanges(visible_line_types, visible_line_types_with_extrusion)
+            if ranges is None:  # No visible lines to take maximum or minimum of.
+                continue
+            self._max_feedrate = max(ranges["max_feedrate"], self._max_feedrate)
+            self._min_feedrate = min(ranges["min_feedrate"], self._min_feedrate)
+            self._max_line_width = max(ranges["max_line_width"], self._max_line_width)
+            self._min_line_width = min(ranges["min_line_width"], self._min_line_width)
+            self._max_thickness = max(ranges["max_thickness"], self._max_thickness)
+            if "min_thickness" in ranges:
+                self._min_thickness = min(ranges["min_thickness"], self._min_thickness)
+            else:
+                # Sometimes, when importing a GCode the line thicknesses are zero and so the minimum (avoiding the zero) can't be calculated.
+                Logger.log("w", "Min thickness can't be calculated because all the values are zero")
+            if "min_flow_rate" in ranges:
+                self._min_flow_rate = min(ranges["min_flow_rate"], self._min_flow_rate)
+                self._max_flow_rate = max(ranges["max_flow_rate"], self._max_flow_rate)
 
         if old_min_feedrate != self._min_feedrate or old_max_feedrate != self._max_feedrate \
                 or old_min_linewidth != self._min_line_width or old_max_linewidth != self._max_line_width \
@@ -753,9 +728,8 @@ class SimulationView(CuraView):
             if not layer_data:
                 continue
 
-            layer = layer_data.getLayer(layer_num)
-            if layer is not None:
-                new_max_paths = layer.lineMeshElementCount()
+            if layer_data.hasLayer(layer_num):
+                new_max_paths = layer_data.getLayerSegmentCount(layer_num)
 
         if new_max_paths != self._max_paths:
             self._max_paths = new_max_paths
@@ -1002,7 +976,7 @@ class _CreateTopLayersJob(Job):
                 continue
 
             try:
-                layer = layer_data.getLayer(layer_number).createMesh()
+                layer = layer_data.createLayerMesh(layer_number)
             except Exception:
                 Logger.logException("w", "An exception occurred while creating layer mesh.")
                 return
@@ -1028,7 +1002,7 @@ class _CreateTopLayersJob(Job):
             return
 
         Job.yieldThread()
-        jump_mesh = layer_data.getLayer(self._layer_number).createJumps()
+        jump_mesh = layer_data.createLayerJumps(self._layer_number)
         if not jump_mesh or jump_mesh.getVertices() is None:
             jump_mesh = None
 

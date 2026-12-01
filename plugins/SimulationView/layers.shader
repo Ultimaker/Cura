@@ -17,11 +17,11 @@ vertex =
     varying lowp vec4 v_color;
     varying float v_line_type;
 
-    // Color of the segments, by line type and color variant (see LayerPolygon.getColorPalette(), NumberOfColorVariants is 3)
+    // Color of the segments, by line type and color variant (see LineTypes.getColorPalette(), NumberOfColorVariants is 3)
     uniform highp vec4 u_line_type_colors[45];
 
     // Selects the color of a segment out of its line type and its print attributes (flags of PrintSegmentAttributes: 1 is overhanging, 2 is bridging)
-    // This has to be consistent with LayerPolygon.getColorPalette()
+    // This has to be consistent with LineTypes.getColorPalette()
     vec4 lineTypeColor(float line_type, float print_attributes)
     {
         float type_index = min(floor(line_type + 0.5), 14.0);
@@ -120,11 +120,11 @@ vertex41core =
     out lowp vec4 v_color;
     out float v_line_type;
 
-    // Color of the segments, by line type and color variant (see LayerPolygon.getColorPalette(), NumberOfColorVariants is 3)
+    // Color of the segments, by line type and color variant (see LineTypes.getColorPalette(), NumberOfColorVariants is 3)
     uniform highp vec4 u_line_type_colors[45];
 
     // Selects the color of a segment out of its line type and its print attributes (flags of PrintSegmentAttributes: 1 is overhanging, 2 is bridging)
-    // This has to be consistent with LayerPolygon.getColorPalette()
+    // This has to be consistent with LineTypes.getColorPalette()
     vec4 lineTypeColor(float line_type, float print_attributes)
     {
         float type_index = min(floor(line_type + 0.5), 14.0);

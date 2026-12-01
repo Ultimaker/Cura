@@ -16,12 +16,14 @@ from UM.View.RenderBatch import RenderBatch
 from UM.View.GL.OpenGL import OpenGL
 
 from cura.Settings.ExtruderManager import ExtruderManager
-from cura.LayerPolygon import LayerPolygon
+from cura.LineTypes import LineTypes
 
+import bisect
 import os.path
 import numpy
 
 ## RenderPass used to display g-code paths.
+from .LayerGpuData import LayerGpuData
 from .NozzleNode import NozzleNode
 
 
@@ -29,9 +31,18 @@ class SimulationPass(RenderPass):
     def __init__(self, width, height):
         super().__init__("simulationview", width, height)
 
-        self._layer_shader = None
+        self._layer_shader = None  # The shaders of the compatibility mode
         self._layer_shadow_shader = None
         self._current_shader = None # This shader will be the shadow or the normal depending if the user wants to see the paths or the layers
+        self._shadow = False  # Same for the 3D shaders: draw the layers below the current one as a shadow
+        self._shaders = []
+        self._tube_shader = None  # The shaders of the 3D mode
+        self._joint_shader = None
+        self._tip_shader = None
+        self._start_shader = None
+        self._gpu_data = None  # The LayerGpuData of the layer data that is shown, with this layer data
+        self._gpu_layer_data = None
+        self._compat_cache = None  # The accumulated counts of indices of the layers of a layer data, for the compatibility mode
         self._tool_handle_shader = None
         self._nozzle_shader = None
         self._disabled_shader = None
@@ -53,24 +64,32 @@ class SimulationPass(RenderPass):
 
     def render(self):
         if not self._layer_shader:
+            plugin_path = PluginRegistry.getInstance().getPluginPath("SimulationView")
             if self._compatibility_mode:
-                shader_filename = "layers.shader"
-                shadow_shader_filename = "layers_shadow.shader"
+                self._layer_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers.shader"))
+                self._layer_shadow_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers_shadow.shader"))
+                self._current_shader = self._layer_shader
+                # The colors by line type are selected by the shader, out of the line type and print attributes of each segment.
+                # The compatibility mode shows the line type colors darker.
+                self._layer_shader.setUniformValueArray("u_line_type_colors", LineTypes.getColorPalette(0.5))
+                self._shaders = [self._layer_shader, self._layer_shadow_shader]
             else:
-                shader_filename = "layers3d.shader"
-                shadow_shader_filename = "layers3d_shadow.shader"
-            self._layer_shader = OpenGL.getInstance().createShaderProgram(os.path.join(PluginRegistry.getInstance().getPluginPath("SimulationView"), shader_filename))
-            self._layer_shadow_shader = OpenGL.getInstance().createShaderProgram(os.path.join(PluginRegistry.getInstance().getPluginPath("SimulationView"), shadow_shader_filename))
-            self._current_shader = self._layer_shader
-            # The colors by line type are selected by the shader, out of the line type and print attributes of each segment.
-            # The compatibility mode shows the line type colors darker.
-            self._layer_shader.setUniformValueArray("u_line_type_colors", LayerPolygon.getColorPalette(0.5 if self._compatibility_mode else 1.0))
+                self._tube_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_tube.shader"))
+                self._joint_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_joint.shader"))
+                self._tip_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_tip.shader"))
+                self._start_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_start.shader"))
+                self._shaders = [self._tube_shader, self._joint_shader, self._tip_shader, self._start_shader]
+                self._layer_shader = self._tube_shader
+                for shader in self._shaders:
+                    shader.setUniformValueArray("u_line_type_colors", LineTypes.getColorPalette(1.0))
+                self._joint_shader.setUniformValue("u_straight_dot", LayerGpuData.getStraightTurnDot())
         # Use extruder 0 if the extruder manager reports extruder index -1 (for single extrusion printers)
-        self._layer_shader.setUniformValue("u_active_extruder", float(max(0, self._extruder_manager.activeExtruderIndex)))
-        if not self._compatibility_mode:
-            self._layer_shader.setUniformValue("u_starts_color", Color(*Application.getInstance().getTheme().getColor("layerview_starts").getRgb()))
+        for shader in self._shaders:
+            shader.setUniformValue("u_active_extruder", float(max(0, self._extruder_manager.activeExtruderIndex)))
+            if not self._compatibility_mode:
+                shader.setUniformValue("u_starts_color", Color(*Application.getInstance().getTheme().getColor("layerview_starts").getRgb()))
 
-        for shader in [self._layer_shader, self._layer_shadow_shader]:
+        for shader in self._shaders:
             if self._layer_view:
                 shader.setUniformValue("u_max_feedrate", self._layer_view.getMaxFeedrate())
                 shader.setUniformValue("u_min_feedrate", self._layer_view.getMinFeedrate())
@@ -147,94 +166,30 @@ class SimulationPass(RenderPass):
 
                 # Render all layers below a certain number as line mesh instead of vertices.
                 if self._layer_view.getCurrentLayer() > -1 and ((not self._layer_view._only_show_top_layers) or (not self._layer_view.getCompatibilityMode())):
-                    start = 0
-                    end = 0
-                    vertex_before_head = not_a_vector
-                    vertex_after_head = not_a_vector
-                    vertex_distance_ratio = 0.0
-                    towards_next_vertex = 0
-                    element_counts = layer_data.getElementCounts()
-                    for layer in element_counts.keys():
-                        # In the current layer, we show just the indicated paths
-                        if layer == self._layer_view.getCurrentLayer():
-                            # We look for the position of the head, searching the point of the current path
-                            index = int(self._layer_view.getCurrentPath()) if not math.isnan(
-                                self._layer_view.getCurrentPath()) else 0
-                            for polygon in layer_data.getLayer(layer).polygons:
-                                # The size indicates all values in the two-dimension array, and the second dimension is
-                                # always size 3 because we have 3D points.
-                                if index >= polygon.data.size // 3 :
-                                    index -= polygon.data.size // 3
-                                    continue
-                                # The head position is calculated and translated
-                                ratio = self._layer_view.getCurrentPath() - math.floor(self._layer_view.getCurrentPath())
-                                pos_a = Vector(polygon.data[index][0], polygon.data[index][1],
-                                               polygon.data[index][2])
-                                vertex_before_head = pos_a
-                                vertex_distance_ratio = ratio
-                                if ratio <= 0.0001 or index + 1 == len(polygon.data):
-                                    # in case there multiple polygons and polygon changes, the first point has the same value as the last point in the previous polygon
-                                    head_position = pos_a + node.getWorldPosition()
-                                else:
-                                    pos_b = Vector(polygon.data[index + 1][0],
-                                                   polygon.data[index + 1][1],
-                                                   polygon.data[index + 1][2])
-                                    vec = pos_a * (1.0 - ratio) + pos_b * ratio
-                                    head_position = vec + node.getWorldPosition()
-                                    vertex_after_head = pos_b
-                                    towards_next_vertex = 2  # Add two to the index to print the current and next vertices as an 'unfinished' line (to the nozzle).
-                                break
+                    current_layer = self._layer_view.getCurrentLayer()
+                    current_path = self._layer_view.getCurrentPath()
+                    if math.isnan(current_path):
+                        current_path = 0.0
 
-                        if layer < self._layer_view.getMinimumLayer():
-                            start += element_counts[layer]
+                    # We look for the position of the head, in the current layer
+                    position = layer_data.getHeadPosition(current_layer, current_path) if layer_data.hasLayer(current_layer) else None
+                    if position is not None:
+                        head_position = Vector(float(position[0]), float(position[1]), float(position[2])) + node.getWorldPosition()
 
-                        if layer < self._layer_view.getCurrentLayer():
-                            end += element_counts[layer]
-
-                    # Calculate the range of paths in the last layer
-                    current_layer_start = end
-                    current_layer_end = end + int( self._layer_view.getCurrentPath()) * 2  # Because each point is used twice
-
-                    # This uses glDrawRangeElements internally to only draw a certain range of lines.
                     # All the layers but the current selected layer are rendered first
                     if self._old_current_path != self._layer_view.getCurrentPath():
                         self._current_shader = self._layer_shadow_shader
+                        self._shadow = True
                         self._switching_layers = False
                     if not self._layer_view.isSimulationRunning() and self._old_current_layer != self._layer_view.getCurrentLayer():
                         self._current_shader = self._layer_shader
+                        self._shadow = False
                         self._switching_layers = True
 
-                    # reset 'last vertex'
-                    self._layer_shader.setUniformValue("u_last_vertex", not_a_vector)
-                    self._layer_shader.setUniformValue("u_next_vertex", not_a_vector)
-                    self._layer_shader.setUniformValue("u_last_line_ratio", 1.0)
-
-                    # The first line does not have a previous line: add a MoveUnretractedType in front for start detection
-                    # this way the first start of the layer can also be drawn
-                    prev_line_types = numpy.concatenate([numpy.asarray([LayerPolygon.MoveUnretractedType], dtype = numpy.float32), layer_data._attributes["line_types"]["value"]])
-                    # Remove the last element
-                    prev_line_types = prev_line_types[0:layer_data._attributes["line_types"]["value"].size]
-                    layer_data._attributes["prev_line_types"] =  {'opengl_type': 'float', 'value': prev_line_types, 'opengl_name': 'a_prev_line_type'}
-
-                    layers_batch = RenderBatch(self._current_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (start, end), backface_cull = True)
-                    layers_batch.addItem(node.getWorldTransformation(), layer_data)
-                    layers_batch.render(self._scene.getActiveCamera())
-
-                    # Current selected layer is rendered
-                    current_layer_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (current_layer_start, current_layer_end))
-                    current_layer_batch.addItem(node.getWorldTransformation(), layer_data)
-                    current_layer_batch.render(self._scene.getActiveCamera())
-
-                    # Last line may be partial
-                    if vertex_after_head != not_a_vector and vertex_after_head != not_a_vector:
-                        self._layer_shader.setUniformValue("u_last_vertex", vertex_before_head)
-                        self._layer_shader.setUniformValue("u_next_vertex", vertex_after_head)
-                        self._layer_shader.setUniformValue("u_last_line_ratio", vertex_distance_ratio)
-                        last_line_start = current_layer_end
-                        last_line_end = current_layer_end + towards_next_vertex
-                        last_line_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode=RenderBatch.RenderMode.Lines, range = (last_line_start, last_line_end))
-                        last_line_batch.addItem(node.getWorldTransformation(), layer_data)
-                        last_line_batch.render(self._scene.getActiveCamera())
+                    if self._compatibility_mode:
+                        self._renderCompatibility(node, layer_data, current_layer, current_path)
+                    else:
+                        self._renderLayers(node, layer_data, current_layer, current_path)
 
                     self._old_current_layer = self._layer_view.getCurrentLayer()
                     self._old_current_path = self._layer_view.getCurrentPath()
@@ -242,10 +197,10 @@ class SimulationPass(RenderPass):
                 # Create a new batch that is not range-limited
                 batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid)
 
-                if self._layer_view.getCurrentLayerMesh():
+                if self._compatibility_mode and self._layer_view.getCurrentLayerMesh():
                     batch.addItem(node.getWorldTransformation(), self._layer_view.getCurrentLayerMesh())
 
-                if self._layer_view.getCurrentLayerJumps():
+                if self._compatibility_mode and self._layer_view.getCurrentLayerJumps():
                     batch.addItem(node.getWorldTransformation(), self._layer_view.getCurrentLayerJumps())
 
                 if len(batch.items) > 0:
@@ -269,8 +224,120 @@ class SimulationPass(RenderPass):
 
         self.release()
 
+    def _renderCompatibility(self, node, layer_data, current_layer: int, current_path: float) -> None:
+        if self._compat_cache is None or self._compat_cache[0] is not layer_data:
+            counts = layer_data.getLegacyElementCounts()
+            layers = list(counts.keys())
+            self._compat_cache = (layer_data, layers, numpy.concatenate(([0], numpy.cumsum(list(counts.values())))).astype(numpy.int64))
+        layers, accumulated = self._compat_cache[1], self._compat_cache[2]
+        start = int(accumulated[bisect.bisect_left(layers, self._layer_view.getMinimumLayer())])
+        end = int(accumulated[bisect.bisect_left(layers, current_layer)])
+        # The last segment can be partial, it is shown entirely
+        current_layer_end = end + min(int(math.ceil(current_path)) * 2, int(layer_data.getLayerSegmentCount(current_layer)) * 2)
+
+        mesh = layer_data.getLegacyMeshData()
+        layers_batch = RenderBatch(self._current_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (start, end), backface_cull = True)
+        layers_batch.addItem(node.getWorldTransformation(), mesh)
+        layers_batch.render(self._scene.getActiveCamera())
+
+        current_layer_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (end, current_layer_end))
+        current_layer_batch.addItem(node.getWorldTransformation(), mesh)
+        current_layer_batch.render(self._scene.getActiveCamera())
+
+    def _getGpuData(self, layer_data) -> LayerGpuData:
+        if self._gpu_layer_data is not layer_data:
+            if self._gpu_data is not None:
+                self._gpu_data.destroy()
+            self._gpu_data = LayerGpuData(layer_data)
+            self._gpu_layer_data = layer_data
+        return self._gpu_data
+
+    def _renderLayers(self, node, layer_data, current_layer: int, current_path: float) -> None:
+        gpu_data = self._getGpuData(layer_data)
+        if gpu_data.entry_count == 0:
+            return
+
+        colors = numpy.ones((16, 4), dtype = numpy.float32)
+        material_colors = layer_data.material_colors[:16]
+        colors[:len(material_colors)] = material_colors
+        for shader in self._shaders:
+            shader.setUniformValueArray("u_extruder_colors", colors.tolist())
+            gpu_data.bind(shader)
+
+        layers = layer_data.getLayers()
+        # The layers below the current one
+        first_layer_index = bisect.bisect_left(layers, self._layer_view.getMinimumLayer())
+        last_layer_index = bisect.bisect_left(layers, current_layer) - 1
+        if first_layer_index <= last_layer_index:
+            first = layer_data.getLayerEntryRange(layers[first_layer_index])[0]
+            last = layer_data.getLayerEntryRange(layers[last_layer_index])[1] - 1
+            self._renderRange(node, gpu_data, first, last, -1, 1.0, self._shadow)
+
+        # The current layer, until the head
+        if layer_data.hasLayer(current_layer):
+            first = layer_data.getLayerEntryRange(current_layer)[0]
+            segment_count = layer_data.getLayerSegmentCount(current_layer)
+            done = int(math.floor(current_path))
+            ratio = current_path - done
+            partial_entry = -1
+            if done >= segment_count:
+                done, ratio = segment_count, 0.0
+            if ratio > 0.0001:
+                partial_entry = layer_data.getSegmentEntry(current_layer, done)
+                last = partial_entry
+            elif done > 0:
+                last = layer_data.getSegmentEntry(current_layer, done - 1)
+            else:
+                last = first - 1
+            self._renderRange(node, gpu_data, first, last, partial_entry, ratio, False)
+
+    def _renderRange(self, node, gpu_data: LayerGpuData, first: int, last: int, partial_entry: int, partial_ratio: float, shadow: bool) -> None:
+        """Draw the entries from first to last (both included), the segment of the partial entry being drawn only until the ratio of its length."""
+        last = min(last, gpu_data.entry_count - 1)
+        if last < first:
+            return
+        for shader in self._shaders:
+            shader.setUniformValue("u_first_entry", first)
+            shader.setUniformValue("u_last_entry", last)
+            shader.setUniformValue("u_partial_entry", partial_entry)
+            shader.setUniformValue("u_partial_ratio", partial_ratio)
+            shader.setUniformValue("u_shadow", 1 if shadow else 0)
+        transformation = node.getWorldTransformation()
+        camera = self._scene.getActiveCamera()
+        vertex_count = LayerGpuData.TubeVertexCount
+
+        batch = RenderBatch(self._tube_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip)
+        batch.addProceduralItem(transformation, vertex_count * (last - first + 1), first_vertex = vertex_count * first)
+        batch.render(camera)
+
+        joint_start = int(numpy.searchsorted(gpu_data.joint_entries, first, side = "left"))
+        joint_end = int(numpy.searchsorted(gpu_data.joint_entries, last, side = "left"))
+        if joint_end > joint_start:
+            self._joint_shader.setUniformValue("u_instance_offset", joint_start)
+            batch = RenderBatch(self._joint_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles)
+            batch.addProceduralItem(transformation, 12, instance_count = joint_end - joint_start)
+            batch.render(camera)
+
+        tip_start = int(numpy.searchsorted(gpu_data.tip_entries, first * 2, side = "left"))
+        tip_end = int(numpy.searchsorted(gpu_data.tip_entries, last * 2 + 2, side = "left"))
+        self._tip_shader.setUniformValue("u_instance_offset", tip_start)
+        self._tip_shader.setUniformValue("u_static_tips", tip_end - tip_start)
+        batch = RenderBatch(self._tip_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles)
+        batch.addProceduralItem(transformation, 12, instance_count = tip_end - tip_start + 2)  # Two more for the ends of the range
+        batch.render(camera)
+
+        if not shadow:
+            start_start = int(numpy.searchsorted(gpu_data.start_entries, first, side = "left"))
+            start_end = int(numpy.searchsorted(gpu_data.start_entries, last, side = "right"))
+            if start_end > start_start:
+                self._start_shader.setUniformValue("u_instance_offset", start_start)
+                batch = RenderBatch(self._start_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip)
+                batch.addProceduralItem(transformation, 14, instance_count = start_end - start_start)
+                batch.render(camera)
+
     def _onSceneChanged(self, changed_object: SceneNode):
         if changed_object.callDecoration("getLayerData"):  # Any layer data has changed.
             self._switching_layers = True
+            self._shadow = False
             self._old_current_layer = 0
             self._old_current_path = 0.0
