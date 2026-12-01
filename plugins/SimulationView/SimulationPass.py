@@ -306,7 +306,7 @@ class SimulationPass(RenderPass):
         camera = self._scene.getActiveCamera()
         vertex_count = LayerGpuData.TubeVertexCount
 
-        batch = RenderBatch(self._tube_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip)
+        batch = RenderBatch(self._tube_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip, backface_cull = True)
         batch.addProceduralItem(transformation, vertex_count * (last - first + 1), first_vertex = vertex_count * first)
         batch.render(camera)
 
@@ -314,7 +314,7 @@ class SimulationPass(RenderPass):
         joint_end = int(numpy.searchsorted(gpu_data.joint_entries, last, side = "left"))
         if joint_end > joint_start:
             self._joint_shader.setUniformValue("u_instance_offset", joint_start)
-            batch = RenderBatch(self._joint_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles)
+            batch = RenderBatch(self._joint_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles, backface_cull = True)
             batch.addProceduralItem(transformation, 12, instance_count = joint_end - joint_start)
             batch.render(camera)
 
@@ -322,7 +322,7 @@ class SimulationPass(RenderPass):
         tip_end = int(numpy.searchsorted(gpu_data.tip_entries, last * 2 + 2, side = "left"))
         self._tip_shader.setUniformValue("u_instance_offset", tip_start)
         self._tip_shader.setUniformValue("u_static_tips", tip_end - tip_start)
-        batch = RenderBatch(self._tip_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles)
+        batch = RenderBatch(self._tip_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles, backface_cull = True)
         batch.addProceduralItem(transformation, 12, instance_count = tip_end - tip_start + 2)  # Two more for the ends of the range
         batch.render(camera)
 
@@ -331,7 +331,7 @@ class SimulationPass(RenderPass):
             start_end = int(numpy.searchsorted(gpu_data.start_entries, last, side = "right"))
             if start_end > start_start:
                 self._start_shader.setUniformValue("u_instance_offset", start_start)
-                batch = RenderBatch(self._start_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip)
+                batch = RenderBatch(self._start_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip, backface_cull = True)
                 batch.addProceduralItem(transformation, 14, instance_count = start_end - start_start)
                 batch.render(camera)
 
