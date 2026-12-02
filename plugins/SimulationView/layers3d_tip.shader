@@ -66,22 +66,17 @@ u_positions = 0
 u_dimensions = 1
 u_meta = 2
 u_tips = 3
-u_joints = 4
-u_starts = 5
 
 u_layer_view_type = 1
 u_shadow_last_entry = -1
 u_extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
 
-u_ambientColor = [0.3, 0.3, 0.3, 0.0]
 u_minimumAlbedo = [0.1, 0.1, 0.1, 1.0]
-u_starts_color = [1.0, 1.0, 1.0, 1.0]
 
 u_show_travel_moves = 0
 u_show_helpers = 1
 u_show_skin = 1
 u_show_infill = 1
-u_show_starts = 1
 
 u_min_feedrate = 0
 u_max_feedrate = 1
@@ -94,7 +89,6 @@ u_max_flow_rate = 1
 
 u_instance_offset = 0
 u_static_tips = 0
-u_straight_dot = 0.999
 u_first_entry = 0
 u_last_entry = -1
 u_partial_entry = -1

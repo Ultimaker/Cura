@@ -88,10 +88,6 @@ class LayerData:
         """The total number of entries, the points of all the paths."""
         return len(self.points)
 
-    def getSegmentCount(self) -> int:
-        """The total number of line segments."""
-        return int(self._layer_segment_counts.sum())
-
     # --- layers
 
     def getLayers(self) -> List[int]:
@@ -118,10 +114,6 @@ class LayerData:
         """The number of line segments of a layer."""
         index = self._layer_indices.get(layer_number)
         return 0 if index is None else int(self._layer_segment_counts[index])
-
-    def getLayerEntryEnd(self, layer_number: int) -> int:
-        """The index of the first entry after the layer (0 if the layer does not exist)"""
-        return self.getLayerEntryRange(layer_number)[1] if layer_number in self._layer_indices else 0
 
     # --- segments
 
@@ -186,7 +178,6 @@ class LayerData:
 
     # The statistics of the segments of each line type, in this order: minimum and maximum feedrate, minimum and maximum width, maximum thickness,
     # minimum of the non-zero thicknesses, minimum and maximum flow rate.
-    __statistics_count = 8
     __statistics_chunk_size = 1 << 22
 
     def _calculateTypeStatistics(self) -> Dict[int, numpy.ndarray]:
@@ -260,8 +251,7 @@ class LayerData:
     # --- the data that is calculated to render the layer view
 
     def getRenderData(self) -> LayerRenderData:
-        """The data calculated to render the layer view. It is created the first time, and it can take a few seconds for a big model: call it from
-        a thread as soon as the layer data exists, so that it is ready when the view needs it."""
+        """The data calculated to render the layer view. It is created the first time it is asked for, which can take a second for a big model."""
         with self._render_data_lock:
             if self._render_data is None:
                 self._render_data = LayerRenderData.create(self)

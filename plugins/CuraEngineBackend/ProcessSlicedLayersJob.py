@@ -18,7 +18,6 @@ from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura import LayerDataBuilder
-from cura.LayerData import LayerData
 from cura import LayerDataDecorator
 
 import numpy

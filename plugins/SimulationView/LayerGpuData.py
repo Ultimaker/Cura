@@ -2,15 +2,12 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 
 import numpy
-from typing import List
 
 from UM.Logger import Logger
 from UM.View.GL.BufferTexture import BufferTexture
-from UM.View.GL.OpenGL import OpenGL
 from UM.View.GL.ShaderProgram import ShaderProgram
 
 from cura.LayerData import LayerData
-from cura.LayerRenderData import LayerRenderData
 
 
 class LayerGpuData:
@@ -23,14 +20,16 @@ class LayerGpuData:
     The other ones are lists of the places where something has to be added to the tubes of the segments, that depend only on the
     toolpaths: the tips of the ends of the paths, the joints of the turns and the cubes that mark some starts of paths (R32UI).
 
-    All of this is calculated by :py:class:`cura.LayerRenderData.LayerRenderData`, that can be done by a thread without OpenGL: this class
-    only uploads the data.
+    All of this is calculated by :py:class:`cura.LayerRenderData.LayerRenderData`: this class only uploads the data.
 
     There is a limit to the size of a buffer texture: when the data is too big, only the first layers that fit are uploaded.
     """
 
-    # Number of vertices that are drawn for each entry (the strip that makes a tube), see layers3d_tube.shader.
+    # The number of vertices that are drawn for each entry (the strip that makes a tube), and for each joint, tip and start cube (see layers3d_*.shader)
     TubeVertexCount = 14
+    JointVertexCount = 6
+    TipVertexCount = 12
+    StartVertexCount = 14
 
     TextureUnitPositions = 0
     TextureUnitDimensions = 1
@@ -39,15 +38,11 @@ class LayerGpuData:
     TextureUnitJoints = 4
     TextureUnitStarts = 5
 
-    @classmethod
-    def getStraightTurnDot(cls) -> float:
-        return LayerRenderData.getStraightTurnDot()
-
     def __init__(self, layer_data: LayerData) -> None:
         """Upload the layer data. An OpenGL context has to be current."""
 
         self.entry_count = self._getUploadedEntryCount(layer_data)
-        self._textures = []  # type: List[BufferTexture]
+        self._textures: list[BufferTexture] = []
 
         n = self.entry_count
         if n == 0:
@@ -55,7 +50,7 @@ class LayerGpuData:
             self.tip_count = self.joint_count = self.start_count = 0
             return
 
-        render_data = layer_data.getRenderData()  # Already calculated if it was asked for when the layer data was created
+        render_data = layer_data.getRenderData()
         self.positions = self._createTexture(layer_data.points[:n], BufferTexture.Format.RGB32F)
         self.dimensions = self._createTexture(render_data.dimensions[:n], BufferTexture.Format.RGBA16F)
         self.meta = self._createTexture(render_data.meta[:n], BufferTexture.Format.RGBA8UI)

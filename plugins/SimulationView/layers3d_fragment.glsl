@@ -4,7 +4,6 @@ in lowp vec3 f_vertex;
 
 out vec4 frag_color;
 
-uniform mediump vec4 u_ambientColor;
 uniform mediump vec4 u_minimumAlbedo;
 uniform highp vec3 u_lightPosition;
 
