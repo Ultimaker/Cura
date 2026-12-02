@@ -79,7 +79,7 @@ class LayerDataBuilder:
                 line_widths[offset:end] = widths.ravel()
                 line_thicknesses[offset:end] = thicknesses.ravel()
                 line_feedrates[offset:end] = feedrates.ravel()
-                if attributes is not None:
+                if attributes is not None and len(attributes) > 0:  # One value for all the segments, or one for each one
                     print_attributes[offset:end] = attributes
                 path_starts.append(offset)
                 path_extruders.append(extruder)

@@ -2,11 +2,15 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 
 import numpy
+import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from UM.Mesh.MeshBuilder import MeshBuilder
 from UM.Mesh.MeshData import MeshData
 
+from cura.LayerRenderData import LayerRenderData
 from cura.LineTypes import LineTypes
 
 
@@ -76,6 +80,9 @@ class LayerData:
 
         self._segment_entries_cache = None  # type: Optional[Tuple[int, numpy.ndarray, numpy.ndarray]]
         self._legacy_mesh_data = None  # type: Optional[MeshData]
+        self._render_data = None  # type: Optional[LayerRenderData]
+        self._render_data_lock = threading.Lock()
+        self._type_statistics = self._calculateTypeStatistics()
 
     def getEntryCount(self) -> int:
         """The total number of entries, the points of all the paths."""
@@ -177,6 +184,49 @@ class LayerData:
         start = self.points[entry]
         return start + (self.points[entry + 1] - start) * ratio
 
+    # The statistics of the segments of each line type, in this order: minimum and maximum feedrate, minimum and maximum width, maximum thickness,
+    # minimum of the non-zero thicknesses, minimum and maximum flow rate.
+    __statistics_count = 8
+    __statistics_chunk_size = 1 << 22
+
+    def _calculateTypeStatistics(self) -> Dict[int, numpy.ndarray]:
+        """Calculate the statistics of the segments of each line type once, so that the ranges of values of the visible ones can be found quickly."""
+
+        def chunk_statistics(begin: int) -> Dict[int, numpy.ndarray]:
+            end = min(begin + self.__statistics_chunk_size, len(self.points))
+            is_segment = (self.flags[begin:end] & self.FlagEndPoint) == 0
+            types = self.line_types[begin:end]
+            result = {}
+            for line_type in numpy.unique(types[is_segment]):
+                selected = is_segment & (types == line_type)
+                feedrates = self.line_feedrates[begin:end][selected]
+                widths = self.line_widths[begin:end][selected]
+                thicknesses = self.line_thicknesses[begin:end][selected]
+                flow_rates = feedrates * widths * thicknesses
+                non_zero_thicknesses = thicknesses[thicknesses != 0]
+                result[int(line_type)] = numpy.array([
+                    feedrates.min(), feedrates.max(), widths.min(), widths.max(), thicknesses.max(),
+                    non_zero_thicknesses.min() if non_zero_thicknesses.size > 0 else numpy.inf, flow_rates.min(), flow_rates.max()], dtype = numpy.float64)
+            return result
+
+        begins = list(range(0, len(self.points), self.__statistics_chunk_size))
+        if len(begins) <= 1:
+            chunk_results = [chunk_statistics(begin) for begin in begins]
+        else:
+            with ThreadPoolExecutor(max_workers = min(len(begins), os.cpu_count() or 1, 8)) as executor:  # numpy releases the GIL on the big arrays
+                chunk_results = list(executor.map(chunk_statistics, begins))
+
+        statistics = {}  # type: Dict[int, numpy.ndarray]
+        for chunk_result in chunk_results:
+            for line_type, values in chunk_result.items():
+                if line_type not in statistics:
+                    statistics[line_type] = values
+                else:
+                    merged = statistics[line_type]
+                    merged[[0, 2, 5, 6]] = numpy.minimum(merged[[0, 2, 5, 6]], values[[0, 2, 5, 6]])
+                    merged[[1, 3, 4, 7]] = numpy.maximum(merged[[1, 3, 4, 7]], values[[1, 3, 4, 7]])
+        return statistics
+
     def getValueRanges(self, visible_line_types: Sequence[int], extrusion_line_types: Sequence[int]) -> Optional[Dict[str, float]]:
         """The ranges of the values of the segments that are visible, to scale the color schemes.
 
@@ -186,28 +236,45 @@ class LayerData:
                  "flow_rate" (only of the extrusions), or None if no segment is visible. The values that cannot be calculated
                  are not in the dictionary.
         """
-        is_segment = (self.flags & self.FlagEndPoint) == 0
-        visible = is_segment & numpy.isin(self.line_types, visible_line_types)
-        if not visible.any():
+        visible = [self._type_statistics[line_type] for line_type in set(int(t) for t in visible_line_types) if line_type in self._type_statistics]
+        if not visible:
             return None
-        result = {}
-        feedrates = self.line_feedrates[visible]
-        widths = self.line_widths[visible]
-        thicknesses = self.line_thicknesses[visible]
-        result["max_feedrate"] = float(feedrates.max())
-        result["min_feedrate"] = float(feedrates.min())
-        result["max_line_width"] = float(widths.max())
-        result["min_line_width"] = float(widths.min())
-        result["max_thickness"] = float(thicknesses.max())
-        non_zero_thicknesses = thicknesses[thicknesses != 0]
-        if non_zero_thicknesses.size > 0:
-            result["min_thickness"] = float(non_zero_thicknesses.min())
-        extrusions = is_segment & numpy.isin(self.line_types, extrusion_line_types)
-        if extrusions.any():
-            flow_rates = self.line_feedrates[extrusions] * self.line_widths[extrusions] * self.line_thicknesses[extrusions]
-            result["min_flow_rate"] = float(flow_rates.min())
-            result["max_flow_rate"] = float(flow_rates.max())
+        statistics = numpy.stack(visible)
+        result = {
+            "min_feedrate": float(statistics[:, 0].min()),
+            "max_feedrate": float(statistics[:, 1].max()),
+            "min_line_width": float(statistics[:, 2].min()),
+            "max_line_width": float(statistics[:, 3].max()),
+            "max_thickness": float(statistics[:, 4].max())
+        }
+        min_thickness = float(statistics[:, 5].min())
+        if min_thickness != numpy.inf:
+            result["min_thickness"] = min_thickness
+        extrusions = [self._type_statistics[line_type] for line_type in set(int(t) for t in extrusion_line_types) if line_type in self._type_statistics]
+        if extrusions:
+            extrusion_statistics = numpy.stack(extrusions)
+            result["min_flow_rate"] = float(extrusion_statistics[:, 6].min())
+            result["max_flow_rate"] = float(extrusion_statistics[:, 7].max())
         return result
+
+    # --- the data that is calculated to render the layer view
+
+    def getRenderData(self) -> LayerRenderData:
+        """The data calculated to render the layer view. It is created the first time, and it can take a few seconds for a big model: call it from
+        a thread as soon as the layer data exists, so that it is ready when the view needs it."""
+        with self._render_data_lock:
+            if self._render_data is None:
+                self._render_data = LayerRenderData.create(self)
+            elif self._render_data.dimensions is None or self._render_data.meta is None:
+                self._render_data.dimensions, self._render_data.meta = LayerRenderData.pack(self)
+            return self._render_data
+
+    def releaseRenderData(self) -> None:
+        """Free the memory of the big arrays of the render data (they are calculated again if needed), for example once they are uploaded to the GPU."""
+        with self._render_data_lock:
+            if self._render_data is not None:
+                self._render_data.dimensions = None
+                self._render_data.meta = None
 
     # --- the representation for the compatibility mode: lines that do not share their vertices, and meshes
 

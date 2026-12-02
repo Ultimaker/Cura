@@ -18,6 +18,7 @@ from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura import LayerDataBuilder
+from cura.LayerData import LayerData
 from cura import LayerDataDecorator
 
 import numpy
@@ -155,7 +156,7 @@ class ProcessSlicedLayersJob(Job):
                 line_feedrates = numpy.frombuffer(polygon.line_feedrate, dtype = "f4")  # Convert bytearray to numpy array
                 line_feedrates = line_feedrates.reshape((-1,1))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
 
-                print_attributes = numpy.array(polygon.attributes, dtype = numpy.uint32)  # Flags of PrintSegmentAttributes
+                print_attributes = numpy.frombuffer(polygon.attributes, dtype = "u1")  # Flags of PrintSegmentAttributes, one byte for each segment (or only one for all of them)
 
                 # Create a new 3D-array, copy the 2D points over and insert the right height.
                 # This uses manual array creation + copy rather than numpy.insert since this is
