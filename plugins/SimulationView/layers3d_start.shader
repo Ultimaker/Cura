@@ -15,7 +15,7 @@ vertex41core =
     void main()
     {
         int entry = int(texelFetch(u_starts, gl_InstanceID + u_instance_offset).x);
-        if (u_show_starts == 0 || u_shadow != 0 || entry < u_first_entry || entry > u_last_entry || !segmentVisible(entry))
+        if (u_show_starts == 0 || entry <= u_shadow_last_entry || entry < u_first_entry || entry > u_last_entry || !segmentVisible(entry))
         {
             discardVertex();
             return;
@@ -46,7 +46,7 @@ u_joints = 4
 u_starts = 5
 
 u_layer_view_type = 1
-u_shadow = 0
+u_shadow_last_entry = -1
 u_extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
 
 u_ambientColor = [0.3, 0.3, 0.3, 0.0]

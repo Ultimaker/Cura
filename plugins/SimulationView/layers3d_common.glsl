@@ -23,7 +23,7 @@ uniform int u_show_travel_moves;
 uniform int u_show_helpers;
 uniform int u_show_skin;
 uniform int u_show_infill;
-uniform int u_shadow;  // 1 to draw everything as a shadow, for the layers that are not the current one while the path is animated
+uniform int u_shadow_last_entry;  // The entries up to this one are drawn as a shadow (the layers that are not the current one while the path is animated), -1 for none
 
 uniform highp vec4 u_line_type_colors[45];  // The colors by line type and variant, see LineTypes.getColorPalette()
 uniform highp vec4 u_extruder_colors[16];  // The material colors of the extruders
@@ -226,7 +226,7 @@ bool connected(int entry, bool at_end)
 
 vec4 segmentColor(int entry)
 {
-    if (u_shadow != 0)
+    if (entry <= u_shadow_last_entry)
     {
         return vec4(0.4, 0.4, 0.4, 0.9);
     }

@@ -6,11 +6,12 @@ vertex41core =
     // The joint on the outer side of a turn between two segments of a path: both segments are tubes that have their exact width, they
     // just cross each other on the inner side of the turn. On the outer side there is a gap, that is filled by 4 triangles that go
     // to an extremity placed like it would be with a spherical joint, and that have the colors of both segments.
+    // The 4 triangles are drawn as a fan of 6 vertices around the extremity.
     uniform usamplerBuffer u_joints;  // R32UI: the entry of the first segment of each joint, the second segment is the next one
     uniform float u_straight_dot;  // The turns that are smaller than this (dot product of the normals) do not have a gap to fill
 
-    // The triangles, with the ids: 0 top, 1 bottom, 2 outer corner of the first tube, 3 outer corner of the second tube, 4 extremity
-    const int JOINT[12] = int[12](0, 2, 4, 0, 4, 3, 1, 3, 4, 1, 4, 2);
+    // The vertices of the fan, with the ids: 0 top, 1 bottom, 2 outer corner of the first tube, 3 outer corner of the second tube, 4 extremity
+    const int JOINT[6] = int[6](4, 0, 2, 1, 3, 0);
 
     void main()
     {
@@ -42,13 +43,11 @@ vertex41core =
         vec3 top = end + up * size_y_joint;
         vec3 bottom = end - up * size_y_joint;
         bool flip = dot(cross(corner1 - top, extremity - top), outer + up) < 0.0;  // Keep the triangles facing outwards
-        int k = gl_VertexID;
-        int j = k - (k / 3) * 3;
-        if (flip && j > 0)
+        int id = JOINT[gl_VertexID];
+        if (flip && (id == 2 || id == 3))
         {
-            k = (k / 3) * 3 + 3 - j;
+            id = 5 - id;  // Reverses the winding of the triangles
         }
-        int id = JOINT[k];
         vec3 position;
         vec3 vertex_normal;
         vec4 color;
@@ -79,7 +78,7 @@ u_joints = 4
 u_starts = 5
 
 u_layer_view_type = 1
-u_shadow = 0
+u_shadow_last_entry = -1
 u_extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
 
 u_ambientColor = [0.3, 0.3, 0.3, 0.0]

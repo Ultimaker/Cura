@@ -49,7 +49,7 @@ u_joints = 4
 u_starts = 5
 
 u_layer_view_type = 1
-u_shadow = 0
+u_shadow_last_entry = -1
 u_extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
 
 u_ambientColor = [0.3, 0.3, 0.3, 0.0]

@@ -265,21 +265,29 @@ class SimulationPass(RenderPass):
             gpu_data.bind(shader)
 
         layers = layer_data.getLayers()
-        # The layers below the current one
+        # The layers are one after the other in the entries, so the layers below the current one and the current layer until the
+        # head make a single range. The lower layers are drawn as a shadow if needed, the shaders do that for the entries up to shadow_last.
+        first = -1
+        last = -1
+        shadow_last = -1
         first_layer_index = bisect.bisect_left(layers, self._layer_view.getMinimumLayer())
         last_layer_index = bisect.bisect_left(layers, current_layer) - 1
         if first_layer_index <= last_layer_index:
             first = layer_data.getLayerEntryRange(layers[first_layer_index])[0]
             last = layer_data.getLayerEntryRange(layers[last_layer_index])[1] - 1
-            self._renderRange(node, gpu_data, first, last, -1, 1.0, self._shadow)
+            if self._shadow:
+                shadow_last = last
 
         # The current layer, until the head
+        partial_entry = -1
+        ratio = 1.0
         if layer_data.hasLayer(current_layer):
-            first = layer_data.getLayerEntryRange(current_layer)[0]
+            current_first = layer_data.getLayerEntryRange(current_layer)[0]
+            if first < 0:
+                first = current_first
             segment_count = layer_data.getLayerSegmentCount(current_layer)
             done = int(math.floor(current_path))
             ratio = current_path - done
-            partial_entry = -1
             if done >= segment_count:
                 done, ratio = segment_count, 0.0
             if ratio > 0.0001:
@@ -288,20 +296,24 @@ class SimulationPass(RenderPass):
             elif done > 0:
                 last = layer_data.getSegmentEntry(current_layer, done - 1)
             else:
-                last = first - 1
-            self._renderRange(node, gpu_data, first, last, partial_entry, ratio, False)
+                last = current_first - 1
+            if ratio <= 0.0001:
+                ratio = 1.0
+        self._renderRange(node, gpu_data, first, last, partial_entry, ratio, shadow_last)
 
-    def _renderRange(self, node, gpu_data: LayerGpuData, first: int, last: int, partial_entry: int, partial_ratio: float, shadow: bool) -> None:
-        """Draw the entries from first to last (both included), the segment of the partial entry being drawn only until the ratio of its length."""
+    def _renderRange(self, node, gpu_data: LayerGpuData, first: int, last: int, partial_entry: int, partial_ratio: float, shadow_last: int) -> None:
+        """Draw the entries from first to last (both included), the segment of the partial entry being drawn only until the ratio of its length.
+
+        The entries up to shadow_last are drawn as a shadow."""
         last = min(last, gpu_data.entry_count - 1)
-        if last < first:
+        if first < 0 or last < first:
             return
         for shader in self._shaders:
             shader.setUniformValue("u_first_entry", first)
             shader.setUniformValue("u_last_entry", last)
             shader.setUniformValue("u_partial_entry", partial_entry)
             shader.setUniformValue("u_partial_ratio", partial_ratio)
-            shader.setUniformValue("u_shadow", 1 if shadow else 0)
+            shader.setUniformValue("u_shadow_last_entry", shadow_last)
         transformation = node.getWorldTransformation()
         camera = self._scene.getActiveCamera()
         vertex_count = LayerGpuData.TubeVertexCount
@@ -314,8 +326,8 @@ class SimulationPass(RenderPass):
         joint_end = int(numpy.searchsorted(gpu_data.joint_entries, last, side = "left"))
         if joint_end > joint_start:
             self._joint_shader.setUniformValue("u_instance_offset", joint_start)
-            batch = RenderBatch(self._joint_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Triangles, backface_cull = True)
-            batch.addProceduralItem(transformation, 12, instance_count = joint_end - joint_start)
+            batch = RenderBatch(self._joint_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleFan, backface_cull = True)
+            batch.addProceduralItem(transformation, 6, instance_count = joint_end - joint_start)
             batch.render(camera)
 
         tip_start = int(numpy.searchsorted(gpu_data.tip_entries, first * 2, side = "left"))
@@ -326,14 +338,13 @@ class SimulationPass(RenderPass):
         batch.addProceduralItem(transformation, 12, instance_count = tip_end - tip_start + 2)  # Two more for the ends of the range
         batch.render(camera)
 
-        if not shadow:
-            start_start = int(numpy.searchsorted(gpu_data.start_entries, first, side = "left"))
-            start_end = int(numpy.searchsorted(gpu_data.start_entries, last, side = "right"))
-            if start_end > start_start:
-                self._start_shader.setUniformValue("u_instance_offset", start_start)
-                batch = RenderBatch(self._start_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip, backface_cull = True)
-                batch.addProceduralItem(transformation, 14, instance_count = start_end - start_start)
-                batch.render(camera)
+        start_start = int(numpy.searchsorted(gpu_data.start_entries, first, side = "left"))
+        start_end = int(numpy.searchsorted(gpu_data.start_entries, last, side = "right"))
+        if start_end > start_start:
+            self._start_shader.setUniformValue("u_instance_offset", start_start)
+            batch = RenderBatch(self._start_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.TriangleStrip, backface_cull = True)
+            batch.addProceduralItem(transformation, 14, instance_count = start_end - start_start)
+            batch.render(camera)
 
     def _onSceneChanged(self, changed_object: SceneNode):
         if changed_object.callDecoration("getLayerData"):  # Any layer data has changed.
