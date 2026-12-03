@@ -4,7 +4,7 @@ description: How to run a full headless Cura + CuraEngine slice round-trip (gRPC
 ---
 # Headless Cura slice round-trip
 
-The goal is to start Cura without any GUI, let it load a model and slice it with CuraEngine through the real communication layer, read the timings from its log, and kill it, without touching the user's configuration. The model or project to slice is always provided by the user (developer or agent, depending on the context); small models slice in under a second, so use one that is heavy enough for what is measured.
+The goal is to start Cura without any GUI, let it load a model and slice it with CuraEngine through the real communication layer, read the timings from its log, and kill it, without touching the user's configuration. The model or project to slice is always provided by the user (developer or agent, depending on the context); small models slice in under a second, so use one that is heavy enough for what is measured. Prefer a **3MF project** when the scene matters: a model file given on the command line is loaded as is, whereas opening it from the GUI may scale it up to fit the build volume, so the two can differ a lot in size.
 
 The workspace is the folder that contains the `Cura`, `Uranium` and `CuraEngine` checkouts. The round-trip runs the **checked-out branches of those repositories**, so check which branches they are on, and rebuild CuraEngine if its sources changed (it is a separate binary, an outdated one is silently used otherwise).
 
@@ -31,15 +31,19 @@ The temporary configuration must be **seeded once by copying the user's real fol
 
 If the real folders do not exist, the user has to start Cura once with a printer configured. After a Cura version bump, seed again.
 
-In the **temporary** `cura.cfg` (in the version folder of the config, an INI file), make sure these two preferences are set **before every start** (Cura rewrites this file while running and drops the values it considers default, so they cannot be set once and forgotten):
+In the **temporary** `cura.cfg` (in the version folder of the config, an INI file), make sure these preferences are set **before every start** (Cura rewrites this file while running and drops the values it considers default, so they cannot be set once and forgotten):
 ```ini
 [general]
 auto_slice = True
 
 [backend]
 location = <absolute path of the CuraEngine executable to use>
+
+[cura]
+choice_on_open_project = open_as_project
 ```
 * `auto_slice` is `False` by default; when it is enabled, Cura slices the build plate on its own once the model is loaded, nothing has to be triggered.
+* `choice_on_open_project` is `always_ask` by default: opening a 3MF file then shows a popup asking whether to open it as a project or to import its models, which blocks a headless run forever. With `open_as_project`, a 3MF is always loaded as a project (its model placement/scale, printer and settings), without any dialog (checked with a 75 MB project). Set it even if the model to slice is not a 3MF, so that the run does not depend on the file type.
 * `location` makes sure the wanted engine is used. Without it, Cura looks for `CuraEngine` relatively to the current directory (`Unable to find backend executable: <cwd>/CuraEngine` in the log), which fails unless Cura is started from the engine's folder.
 Use a short script or an in-place edit (`sed`, PowerShell, `configparser`) to set them, keeping the other lines of the file.
 
@@ -81,7 +85,7 @@ From the Cura log:
 ## Pitfalls and limits
 * Run each scenario several times and compare medians, single runs are noisy.
 * Only the slicing is covered: the layer view is not active, so `ProcessSlicedLayersJob` (turning the layers into the 3D preview) does **not** run. Measuring it needs the Simulation view to be active, which headless auto-slicing does not do.
-* A model bigger than the build volume may be scaled or rejected, depending on the preferences.
+* A model bigger than the build volume may be scaled or rejected, depending on the preferences; a model file loaded from the command line is **not** scaled up like the GUI does, so a small-looking result usually means the model was loaded at its native size.
 * Another running Cura or engine takes the communication port; Cura then tries the next ones, but a leftover from a previous run can still disturb a measurement.
 * To compare with another version of the code (e.g. `main`), use separate checkouts or worktrees of the three repositories and run the same steps from there.
 * macOS is not covered (the storage locations cannot be redirected with environment variables alone).
