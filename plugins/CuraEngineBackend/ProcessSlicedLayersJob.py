@@ -7,7 +7,6 @@ import sys
 from UM.Job import Job
 from UM.Application import Application
 from UM.Mesh.MeshData import MeshData
-from UM.View.GL.OpenGLContext import OpenGLContext
 
 from UM.Message import Message
 from UM.i18n import i18nCatalog
@@ -20,7 +19,6 @@ from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura import LayerDataBuilder
 from cura import LayerDataDecorator
-from cura import LayerPolygon
 
 import numpy
 from time import time
@@ -175,7 +173,6 @@ class ProcessSlicedLayersJob(Job):
                 abs_layer_number += (min_layer_number + negative_layers)
 
             layer_data.addLayer(abs_layer_number)
-            this_layer = layer_data.getLayer(abs_layer_number)
             layer_data.setLayerHeight(abs_layer_number, layer.height)
             layer_data.setLayerThickness(abs_layer_number, layer.thickness)
 
@@ -201,10 +198,7 @@ class ProcessSlicedLayersJob(Job):
 
                 print_attributes = numpy.frombuffer(polygon.attributes, dtype = "u1")  # Flags of PrintSegmentAttributes, one byte for each segment
 
-                this_poly = LayerPolygon.LayerPolygon(extruder, line_types, layer_points[path_index], line_widths, line_thicknesses, line_feedrates, print_attributes)
-                this_poly.buildCache()
-
-                this_layer.polygons.append(this_poly)
+                layer_data.addPath(abs_layer_number, extruder, layer_points[path_index], line_types, line_widths, line_thicknesses, line_feedrates, print_attributes)
 
                 path_count += 1
                 if path_count % self._PATHS_PER_UI_UPDATE == 0:
@@ -246,12 +240,7 @@ class ProcessSlicedLayersJob(Job):
             color = colorCodeToRGBA(color_code)
             material_color_map[0, :] = color
 
-        # We have to scale the colors for compatibility mode
-        if OpenGLContext.isLegacyOpenGL() or bool(Application.getInstance().getPreferences().getValue("view/force_layer_view_compatibility_mode")):
-            line_type_brightness = 0.5  # for compatibility mode
-        else:
-            line_type_brightness = 1.0
-        layer_mesh = layer_data.build(material_color_map, line_type_brightness)
+        layer_mesh = layer_data.build(material_color_map)
 
         if self._abort_requested:
             if self._progress_message:
