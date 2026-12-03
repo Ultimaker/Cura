@@ -43,6 +43,8 @@ def colorCodeToRGBA(color_code):
 
 
 class ProcessSlicedLayersJob(Job):
+    _PATHS_PER_UI_UPDATE = 100  # Number of paths processed between two yields to let the UI update
+
     def __init__(self, layers):
         super().__init__()
         self._layers = layers
@@ -50,6 +52,47 @@ class ProcessSlicedLayersJob(Job):
         self._progress_message = Message(catalog.i18nc("@info:status", "Processing Layers"), 0, False, -1)
         self._abort_requested = False
         self._build_plate_number = None
+
+    @staticmethod
+    def _getLayerPoints(layer) -> list:
+        """Get the points of all the paths of a layer, as 3D points in the front-end coordinates system.
+
+        The points of the 3D paths are converted all at once, which is much faster than doing it path by path.
+
+        :param layer: The layer message sent by the engine.
+        :return: One array of points for each path of the layer.
+        """
+
+        layer_points = [None] * len(layer.path_segment)
+        points_3d = []
+        for path_index, polygon in enumerate(layer.path_segment):
+            points = numpy.frombuffer(polygon.points, dtype = "f4")  # Convert bytearray to numpy array
+            if polygon.point_type == 0:  # Point2D
+                points = points.reshape((-1, 2))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
+
+                # Create a new 3D-array, copy the 2D points over and insert the right height.
+                # This uses manual array creation + copy rather than numpy.insert since this is
+                # faster.
+                new_points = numpy.empty((len(points), 3), numpy.float32)
+                new_points[:, 0] = points[:, 0]
+                new_points[:, 1] = layer.height / 1000  # layer height value is in backend representation
+                new_points[:, 2] = -points[:, 1]
+                layer_points[path_index] = new_points
+            else:  # Point3D
+                points_3d.append((path_index, points.reshape((-1, 3))))
+
+        if points_3d:
+            all_points = numpy.concatenate([points for _, points in points_3d])
+            original_y = all_points[:, 1].copy()
+            all_points[:, 1] = all_points[:, 2]
+            all_points[:, 2] = -original_y
+
+            offset = 0
+            for path_index, points in points_3d:
+                layer_points[path_index] = all_points[offset:offset + len(points)]
+                offset += len(points)
+
+        return layer_points
 
     def abort(self):
         """Aborts the processing of layers.
@@ -114,6 +157,7 @@ class ProcessSlicedLayersJob(Job):
                     negative_layers += 1
 
         current_layer = 0
+        path_count = 0
 
         for layer in self._layers:
             # If the layer is below the minimum, it means that there is no data, so that we don't create a layer
@@ -132,19 +176,16 @@ class ProcessSlicedLayersJob(Job):
             layer_data.setLayerHeight(abs_layer_number, layer.height)
             layer_data.setLayerThickness(abs_layer_number, layer.thickness)
 
-            for polygon in layer.path_segment:
+            layer_points = self._getLayerPoints(layer)
+
+            for path_index, polygon in enumerate(layer.path_segment):
 
                 extruder = polygon.extruder
 
+                # The arrays are read-only views of the received data, they are not copied
                 line_types = numpy.frombuffer(polygon.line_type, dtype = "u1")  # Convert bytearray to numpy array
 
                 line_types = line_types.reshape((-1,1))
-
-                points = numpy.frombuffer(polygon.points, dtype = "f4")  # Convert bytearray to numpy array
-                if polygon.point_type == 0: # Point2D
-                    points = points.reshape((-1,2))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
-                else:  # Point3D
-                    points = points.reshape((-1,3))
 
                 line_widths = numpy.frombuffer(polygon.line_width, dtype = "f4")  # Convert bytearray to numpy array
                 line_widths = line_widths.reshape((-1,1))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
@@ -155,24 +196,13 @@ class ProcessSlicedLayersJob(Job):
                 line_feedrates = numpy.frombuffer(polygon.line_feedrate, dtype = "f4")  # Convert bytearray to numpy array
                 line_feedrates = line_feedrates.reshape((-1,1))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
 
-                print_attributes = numpy.frombuffer(polygon.attributes, dtype = "u1")  # Flags of PrintSegmentAttributes, one byte for each segment (or only one for all of them)
+                print_attributes = numpy.frombuffer(polygon.attributes, dtype = "u1")  # Flags of PrintSegmentAttributes, one byte for each segment
 
-                # Create a new 3D-array, copy the 2D points over and insert the right height.
-                # This uses manual array creation + copy rather than numpy.insert since this is
-                # faster.
-                new_points = numpy.empty((len(points), 3), numpy.float32)
-                if polygon.point_type == 0:  # Point2D
-                    new_points[:, 0] = points[:, 0]
-                    new_points[:, 1] = layer.height / 1000  # layer height value is in backend representation
-                    new_points[:, 2] = -points[:, 1]
-                else: # Point3D
-                    new_points[:, 0] = points[:, 0]
-                    new_points[:, 1] = points[:, 2]
-                    new_points[:, 2] = -points[:, 1]
+                layer_data.addPath(abs_layer_number, extruder, layer_points[path_index], line_types, line_widths, line_thicknesses, line_feedrates, print_attributes)
 
-                layer_data.addPath(abs_layer_number, extruder, new_points, line_types, line_widths, line_thicknesses, line_feedrates, print_attributes)
-
-                Job.yieldThread()
+                path_count += 1
+                if path_count % self._PATHS_PER_UI_UPDATE == 0:
+                    Job.yieldThread()
             Job.yieldThread()
             current_layer += 1
             progress = (current_layer / layer_count) * 99

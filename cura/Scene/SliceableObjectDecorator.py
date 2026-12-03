@@ -149,7 +149,7 @@ class SliceableObjectDecorator(SceneNodeDecorator):
             self._paint_texture.setImage(image)
             self.paintTextureChanged.emit()
 
-    def packTexture(self) -> Optional[bytearray]:
+    def packTexture(self) -> Optional[bytes]:
         if self._paint_texture is None:
             return None
 
@@ -163,7 +163,7 @@ class SliceableObjectDecorator(SceneNodeDecorator):
         image_writer.setText("Description", json.dumps(self._texture_data_mapping))
         image_writer.write(texture_image)
 
-        return texture_buffer.data().data() # First call retrieves the QByteArray, second retrieves it as a Python bytearray
+        return texture_buffer.data().data()  # First call retrieves the QByteArray, second copies it once into Python bytes, which is what protobuf expects
 
     def isAssignedToDisabledExtruder(self) -> bool:
         return self._is_assigned_to_disabled_extruder
