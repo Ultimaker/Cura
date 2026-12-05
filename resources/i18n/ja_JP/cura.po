@@ -208,7 +208,7 @@ msgstr "<b>%1</b>カスタムプロファイルが一部の設定を上書き中
 
 msgctxt "@label"
 msgid "<b>Enable auto-support</b>"
-msgstr ""
+msgstr "<b>自動サポートを有効にする</b>"
 
 msgctxt "@label %i will be replaced with a profile name"
 msgid "<b>Only user changed settings will be saved in the custom profile.</b><br/>For materials that support it, the new custom profile will inherit properties from <b>%1</b>."
@@ -256,11 +256,11 @@ msgstr "<p><b>申し訳ありません。UltiMaker Cura で何らかの不具合
 
 msgctxt "@info:status"
 msgid "<p>One or more 3D models may not print optimally due to the model shape and missing support:</p><p>{model_names}</p><p>Enable auto-support or paint on support for better print quality and reliability.</p><p><a href=\"https://support.ultimaker.com/s/article/1667417606331\">View support settings guide</a></p>"
-msgstr ""
+msgstr "<p>モデルの形状とサポート不足により、1つ以上の3Dモデルが最適に印刷できない可能性があります:</p><p>{model_names}</p><p>印刷品質と信頼性を高めるには、自動サポートを有効にするか、サポートをペイントしてください。</p><p><a href=\"https://support.ultimaker.com/s/article/1667417606331\">サポート設定ガイドを見る</a></p>"
 
 msgctxt "@info:status"
 msgid "<p>One or more 3D models may not print optimally due to the model size and material configuration:</p><p>{model_names}</p><p>Find out how to ensure the best possible print quality and reliability.</p><p><a href=\"https://support.ultimaker.com/s/article/1667337573434\">View print quality guide</a></p>"
-msgstr ""
+msgstr "<p>モデルのサイズと材料設定により、1つ以上の3Dモデルが最適に印刷できない可能性があります:</p><p>{model_names}</p><p>可能な限り最高の印刷品質と信頼性を確保する方法を確認してください。</p><p><a href=\"https://support.ultimaker.com/s/article/1667337573434\">印刷品質ガイドを見る</a></p>"
 
 msgctxt "@label"
 msgid "A USB print is in progress, closing Cura will stop this print. Are you sure?"
@@ -429,7 +429,7 @@ msgstr "手動でプリンターを追加"
 
 msgctxt "@action:menu"
 msgid "Add to visible settings"
-msgstr ""
+msgstr "ビジブル設定に追加"
 
 msgctxt "info:status Filled in with printer name and printer model."
 msgid "Adding printer {name} ({model}) from your account"
@@ -513,7 +513,7 @@ msgstr "常に変更した設定を新しいプロファイルに送信する"
 
 msgctxt "@option:check"
 msgid "Always use the same default locations for opening and saving files"
-msgstr ""
+msgstr "ファイルを開く・保存する際は常に同じデフォルトの場所を使用する"
 
 msgctxt "@info:tooltip"
 msgid "An model may appear extremely small if its unit is for example in meters rather than millimeters. Should these models be scaled up?"
@@ -521,7 +521,7 @@ msgstr "単位がミリメートルではなくメートルの場合、モデル
 
 msgctxt "@label"
 msgid "Angle Threshold"
-msgstr ""
+msgstr "角度のしきい値"
 
 msgctxt "annealing intent label"
 msgid "Annealing"
@@ -605,7 +605,7 @@ msgstr "質問をする"
 
 msgctxt "@menuitem"
 msgid "Auto"
-msgstr ""
+msgstr "自動"
 
 msgctxt "@checkbox:description"
 msgid "Auto Backup"
@@ -613,11 +613,11 @@ msgstr "自動バックアップ"
 
 msgctxt "@label"
 msgid "Auto-Support"
-msgstr ""
+msgstr "自動サポート"
 
 msgctxt "@label"
 msgid "Auto-Support Overhang"
-msgstr ""
+msgstr "自動サポートのオーバーハング"
 
 msgctxt "@checkbox:description"
 msgid "Automatically create a backup each day that Cura is started."
@@ -705,7 +705,7 @@ msgstr "ブランド"
 
 msgctxt "@action:button"
 msgid "Browse"
-msgstr ""
+msgstr "参照"
 
 msgctxt "@label"
 msgid "Brush Shape"
@@ -833,7 +833,7 @@ msgstr "プリントコア%1を%2から%3に変更します。"
 
 msgctxt "@label:category menu label"
 msgid "Changed settings"
-msgstr ""
+msgstr "変更された設定"
 
 msgctxt "@info:title"
 msgid "Changes detected from your UltiMaker account"
@@ -997,7 +997,7 @@ msgstr "表示項目設定..."
 
 msgctxt "@action:menu"
 msgid "Configure visible settings..."
-msgstr ""
+msgstr "ビジブル設定を構成..."
 
 msgctxt "@title:window"
 msgid "Confirm Diameter Change"
@@ -1341,11 +1341,11 @@ msgstr "プロジェクトファイル読み込み時のデフォルト動作: "
 
 msgctxt "@window:text"
 msgid "Default file load location:"
-msgstr ""
+msgstr "デフォルトのファイル読み込み場所:"
 
 msgctxt "@window:text"
 msgid "Default file save location:"
-msgstr ""
+msgstr "デフォルトのファイル保存場所:"
 
 msgctxt "@action:button"
 msgid "Defaults"
@@ -1525,7 +1525,7 @@ msgstr "有効にする"
 
 msgctxt "@button"
 msgid "Enable Auto-Support"
-msgstr ""
+msgstr "自動サポートを有効にする"
 
 msgctxt "@action:inmenu"
 msgid "Enable Extruder"
@@ -1693,7 +1693,7 @@ msgstr "エクストルーダーを無効にしました"
 
 msgctxt "@action:button"
 msgid "Face"
-msgstr ""
+msgstr "面"
 
 msgctxt "@label:status"
 msgid "Failed"
@@ -1781,7 +1781,7 @@ msgstr "すでに存在するファイルです"
 
 msgctxt "@info:title"
 msgid "File Not Found"
-msgstr ""
+msgstr "ファイルが見つかりません"
 
 msgctxt "@info:title"
 msgid "File Saved"
@@ -2160,15 +2160,15 @@ msgstr "インナーウォール"
 
 msgctxt "@label"
 msgid "Inner wall"
-msgstr ""
+msgstr "インナーウォール"
 
 msgctxt "@label"
 msgid "Inner wall - Bridging"
-msgstr ""
+msgstr "インナーウォール - ブリッジング"
 
 msgctxt "@label"
 msgid "Inner wall - Overhanging"
-msgstr ""
+msgstr "インナーウォール - オーバーハング"
 
 msgctxt "@text"
 msgid "Insert the USB stick into your printer and launch the procedure to load new material profiles."
@@ -2818,7 +2818,7 @@ msgstr "現在のフィルターでは、結果が見つかりません"
 
 msgctxt "@info:status"
 msgid "No settings have been changed from the active profile defaults."
-msgstr ""
+msgstr "アクティブなプロファイルのデフォルトから変更された設定はありません。"
 
 msgctxt "@label"
 msgid "No specific value has been set"
@@ -3037,15 +3037,15 @@ msgstr "アウターウォール"
 
 msgctxt "@label"
 msgid "Outer wall"
-msgstr ""
+msgstr "アウターウォール"
 
 msgctxt "@label"
 msgid "Outer wall - Bridging"
-msgstr ""
+msgstr "アウターウォール - ブリッジング"
 
 msgctxt "@label"
 msgid "Outer wall - Overhanging"
-msgstr ""
+msgstr "アウターウォール - オーバーハング"
 
 msgctxt "@label"
 msgid "Overlaps with this model are not supported."
@@ -3066,7 +3066,7 @@ msgstr[0] "%1個の設定を上書きします。"
 
 msgctxt "@label:category menu label"
 msgid "Overview"
-msgstr ""
+msgstr "概要"
 
 msgctxt "@title:menu menubar:toplevel"
 msgid "P&references"
@@ -3102,7 +3102,7 @@ msgstr "ペイントビュー"
 
 msgctxt "@label"
 msgid "Painting is not available on this device. Your graphics card or drivers do not fully support it. Updating your graphics drivers may enable this feature."
-msgstr ""
+msgstr "このデバイスではペイントを利用できません。グラフィックカードまたはドライバーが完全に対応していません。グラフィックドライバーを更新すると、この機能が有効になる場合があります。"
 
 msgctxt "@info:status"
 msgid "Parsing G-code"
@@ -3324,7 +3324,7 @@ msgstr "プライムタワー"
 
 msgctxt "@label"
 msgid "Prime tower"
-msgstr ""
+msgstr "プライムタワー"
 
 msgctxt "@label"
 msgid "Priming"
@@ -3726,7 +3726,7 @@ msgstr "推奨設定(<b>%1</b>)が変更されました。"
 
 msgctxt "@action:button"
 msgid "Redo Stroke (Ctrl+Shift+L)"
-msgstr ""
+msgstr "描画のやり直し (Ctrl+Shift+L)"
 
 msgctxt "@tooltip"
 msgid "Refine seam placement by defining preferred/avoidance areas"
@@ -3782,7 +3782,7 @@ msgstr "削除"
 
 msgctxt "@action:menu"
 msgid "Remove from visible settings"
-msgstr ""
+msgstr "ビジブル設定から削除"
 
 msgctxt "@action:button"
 msgid "Remove printers"
@@ -3998,11 +3998,11 @@ msgstr "全モデルを選択"
 
 msgctxt "@title:window"
 msgid "Select Default Load Folder"
-msgstr ""
+msgstr "デフォルトの読み込みフォルダーを選択"
 
 msgctxt "@title:window"
 msgid "Select Default Save Folder"
-msgstr ""
+msgstr "デフォルトの保存フォルダーを選択"
 
 msgctxt "@title:window"
 msgid "Select Printer"
@@ -4034,7 +4034,7 @@ msgstr "ロード後にモデルを選択"
 
 msgctxt "@tooltip"
 msgid "Select neighboring faces whose angle differs by no more than this value."
-msgstr ""
+msgstr "角度の差がこの値以下である隣接する面を選択します。"
 
 msgctxt "@action:button"
 msgid "Select settings"
@@ -4042,7 +4042,7 @@ msgstr "設定を選択する"
 
 msgctxt "@tooltip"
 msgid "Select the size of the brush for painting."
-msgstr ""
+msgstr "ペイント用ブラシの大きさを選択します。"
 
 msgctxt "@action"
 msgid "Select upgrades"
@@ -4234,7 +4234,7 @@ msgstr "カスタム表示"
 
 msgctxt "@action:inmenu"
 msgid "Show File Location"
-msgstr ""
+msgstr "ファイルの場所を表示"
 
 msgctxt "@action:inmenu menubar:help"
 msgid "Show Online &Documentation"
@@ -4326,7 +4326,7 @@ msgstr "スカート"
 
 msgctxt "@label"
 msgid "Skirt / Brim"
-msgstr ""
+msgstr "スカート / ブリム"
 
 msgctxt "@button"
 msgid "Slice"
@@ -4412,7 +4412,7 @@ msgstr "問題が発生しました..."
 
 msgctxt "@option:check"
 msgid "Sort by installed"
-msgstr ""
+msgstr "インストール済み順に並べ替え"
 
 msgctxt "@label:listbox"
 msgid "Speed"
@@ -4544,11 +4544,11 @@ msgstr "サポート構造"
 
 msgctxt "@label"
 msgid "Support for the model is currently off, turn auto-support on."
-msgstr ""
+msgstr "モデルのサポートは現在オフになっています。自動サポートをオンにしてください。"
 
 msgctxt "@label"
 msgid "Support interface"
-msgstr ""
+msgstr "サポート境界面"
 
 msgctxt "@action:button"
 msgid "Sync"
@@ -4661,11 +4661,11 @@ msgstr "このホットエンドの現在の温度です。"
 
 msgctxt "@info:tooltip"
 msgid "The default folder to open when loading files."
-msgstr ""
+msgstr "ファイル読み込み時に開くデフォルトのフォルダーです。"
 
 msgctxt "@info:tooltip"
 msgid "The default folder to open when saving files."
-msgstr ""
+msgstr "ファイル保存時に開くデフォルトのフォルダーです。"
 
 msgctxt "@info:tooltip"
 msgid "The depth in millimeters on the build plate"
@@ -4802,7 +4802,7 @@ msgstr "プリントジョブ送信処理が中断されました。もう一度
 
 msgctxt "@info:status"
 msgid "The source file could not be found. It may have been moved or deleted."
-msgstr ""
+msgstr "ソースファイルが見つかりませんでした。移動または削除された可能性があります。"
 
 msgctxt "@tooltip"
 msgid "The target temperature of the heated bed. The bed will heat up or cool down towards this temperature. If this is 0, the bed heating is turned off."
@@ -5014,7 +5014,7 @@ msgstr "トップ/ボトム"
 
 msgctxt "@label"
 msgid "Top / Bottom - Bridging"
-msgstr ""
+msgstr "トップ/ボトム - ブリッジング"
 
 msgctxt "@action:inmenu menubar:view"
 msgid "Top View"
@@ -5216,7 +5216,7 @@ msgstr "利用できないプリンター"
 
 msgctxt "@action:button"
 msgid "Undo Stroke (Ctrl+L)"
-msgstr ""
+msgstr "描画を元に戻す (Ctrl+L)"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Ungroup Models"
@@ -5296,19 +5296,19 @@ msgstr "ファームウェアアップデート"
 
 msgctxt "@button"
 msgid "Update all"
-msgstr ""
+msgstr "すべて更新"
 
 msgctxt "@label"
 msgid "Update all the Materials: %1 materials have a new version available."
-msgstr ""
+msgstr "すべての材料を更新: %1件の材料に新しいバージョンがあります。"
 
 msgctxt "@label"
 msgid "Update all the Plugins: %1 plugins have a new version available."
-msgstr ""
+msgstr "すべてのプラグインを更新: %1件のプラグインに新しいバージョンがあります。"
 
 msgctxt "@label"
 msgid "Update all the packages: %1 packages have a new version available."
-msgstr ""
+msgstr "すべてのパッケージを更新: %1件のパッケージに新しいバージョンがあります。"
 
 msgctxt "@action:ComboBox Update/override existing profile"
 msgid "Update existing"
@@ -5436,7 +5436,7 @@ msgstr "Cura 5.11からCura5.12に構成をアップグレードします"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.12 to Cura 5.13"
-msgstr ""
+msgstr "Cura 5.12からCura 5.13へ構成をアップグレードします"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.2 to Cura 5.3."
@@ -5588,7 +5588,7 @@ msgstr "バージョン5.11から5.12へのアップグレード"
 
 msgctxt "name"
 msgid "Version Upgrade 5.12 to 5.13"
-msgstr ""
+msgstr "バージョンアップグレード 5.12から5.13"
 
 msgctxt "name"
 msgid "Version Upgrade 5.2 to 5.3"
@@ -5720,7 +5720,7 @@ msgstr "アップデートを確認する際に、安定版リリースのみを
 
 msgctxt "@info:tooltip"
 msgid "When enabled, file open and save dialogs will always start at the specified locations below. When disabled, dialogs remember the last folder you navigated to."
-msgstr ""
+msgstr "有効にすると、ファイルを開く・保存するダイアログは常に下で指定した場所から開始します。無効にすると、ダイアログは最後に移動したフォルダーを記憶します。"
 
 msgctxt "@info:tooltip"
 msgid "When you have made changes to a profile and switched to a different one, a dialog will be shown asking whether you want to keep your modifications or not, or you can choose a default behaviour and never show that dialog again."
