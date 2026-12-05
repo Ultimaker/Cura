@@ -954,7 +954,6 @@
                             "maximum_value_warning": "3 * machine_nozzle_size",
                             "default_value": 0.4,
                             "type": "float",
-                            "enabled": "(support_enable or support_meshes_present)",
                             "value": "line_width",
                             "limit_to_extruder": "support_infill_extruder_nr",
                             "settable_per_mesh": false,
@@ -970,7 +969,7 @@
                             "minimum_value_warning": "0.1 + 0.4 * machine_nozzle_size",
                             "maximum_value_warning": "2 * machine_nozzle_size",
                             "type": "float",
-                            "enabled": "(support_enable or support_meshes_present) and support_interface_enable",
+                            "enabled": "support_interface_enable",
                             "limit_to_extruder": "support_interface_extruder_nr",
                             "value": "line_width",
                             "settable_per_mesh": false,
@@ -987,7 +986,7 @@
                                     "minimum_value_warning": "0.4 * machine_nozzle_size",
                                     "maximum_value_warning": "2 * machine_nozzle_size",
                                     "type": "float",
-                                    "enabled": "(support_enable or support_meshes_present) and support_roof_enable",
+                                    "enabled": "support_roof_enable",
                                     "limit_to_extruder": "support_roof_extruder_nr",
                                     "value": "extruderValue(support_roof_extruder_nr, 'support_interface_line_width')",
                                     "settable_per_mesh": false,
@@ -1003,7 +1002,7 @@
                                     "minimum_value_warning": "0.4 * machine_nozzle_size",
                                     "maximum_value_warning": "2 * machine_nozzle_size",
                                     "type": "float",
-                                    "enabled": "(support_enable or support_meshes_present) and support_bottom_enable",
+                                    "enabled": "support_bottom_enable",
                                     "limit_to_extruder": "support_bottom_extruder_nr",
                                     "value": "extruderValue(support_bottom_extruder_nr, 'support_interface_line_width')",
                                     "settable_per_mesh": false,
@@ -1205,6 +1204,20 @@
                     "value": "(machine_nozzle_size - wall_line_width_0) / 2 if (wall_line_width_0 < machine_nozzle_size and inset_direction != \"outside_in\") else 0",
                     "minimum_value_warning": "0",
                     "maximum_value_warning": "machine_nozzle_size",
+                    "limit_to_extruder": "wall_0_extruder_nr",
+                    "settable_per_mesh": true
+                },
+                "wall_x_inset":
+                {
+                    "label": "Inner Wall Inset",
+                    "description": "Inset applied to the path of the inner wall(s). The infill will move along with the new boundary set by the innermost inner wall",
+                    "unit": "mm",
+                    "type": "float",
+                    "default_value": 0.0,
+                    "minimum_value": "-wall_line_width_0 + wall_0_inset",
+                    "minimum_value_warning": "(-wall_line_width_0 + wall_0_inset) / 2",
+                    "maximum_value": "wall_line_width_x * 2",
+                    "maximum_value_warning": "wall_line_width_x",
                     "limit_to_extruder": "wall_0_extruder_nr",
                     "settable_per_mesh": true
                 },
@@ -1703,7 +1716,7 @@
                             "unit": "mm",
                             "default_value": 0.8,
                             "minimum_value": "0",
-                            "minimum_value_warning": "0.2 + resolveOrValue('layer_height')",
+                            "minimum_value_warning": "(resolveOrValue('layer_height') * 2)",
                             "maximum_value": "machine_height",
                             "type": "float",
                             "value": "top_bottom_thickness",
@@ -1734,7 +1747,7 @@
                             "unit": "mm",
                             "default_value": 0.6,
                             "minimum_value": "0",
-                            "minimum_value_warning": "0.2 + resolveOrValue('layer_height')",
+                            "minimum_value_warning": "min((resolveOrValue('layer_height') + layer_height_0), (resolveOrValue('layer_height') * 2))",
                             "type": "float",
                             "value": "top_bottom_thickness",
                             "maximum_value": "machine_height",
@@ -1764,7 +1777,7 @@
                                     "maximum_value": "999999",
                                     "default_value": 6,
                                     "type": "int",
-                                    "value": "bottom_layers",
+                                    "value": "max(0, int(round((bottom_thickness - layer_height_0) / resolveOrValue('layer_height'), 4) + 1))",
                                     "limit_to_extruder": "top_bottom_extruder_nr",
                                     "settable_per_mesh": true
                                 }
@@ -1804,6 +1817,19 @@
                     "value": "top_bottom_pattern",
                     "limit_to_extruder": "top_bottom_extruder_nr",
                     "settable_per_mesh": true
+                },
+                "top_bottom_skin_merge_distance":
+                {
+                    "label": "Top/Bottom/Skin Merge Distance",
+                    "description": "On sloped areas especially, top/bottom can become very small or narrow, while skin is nearby. This will sometimes cause walls not to print well. Merge top/bottom into skin when areas become too thin, where 'too thin' is defined by the merge distance (any thinner is merged into a neighbouring area if present).",
+                    "type": "float",
+                    "unit": "mm",
+                    "default_value": 1.2,
+                    "minimum_value": "0.0",
+                    "value": "line_width * 3.0",
+                    "maximum_value_warning": "min(machine_depth, machine_width)/2.0",
+                    "settable_per_mesh": true,
+                    "settable_per_extruder": false
                 },
                 "connect_skin_polygons":
                 {
@@ -2386,7 +2412,7 @@
                     "default_value": 0.1,
                     "minimum_value": "resolveOrValue('layer_height') / 2 if infill_line_distance > 0 else -999999",
                     "maximum_value_warning": "0.75 * machine_nozzle_size",
-                    "maximum_value": "resolveOrValue('layer_height') * 8 if infill_line_distance > 0 else 999999",
+                    "maximum_value": "(resolveOrValue('layer_height') if (infill_pattern == 'concentric') else (resolveOrValue('layer_height') * 8) if infill_line_distance > 0 else 999999)",
                     "value": "resolveOrValue('layer_height')",
                     "enabled": "infill_sparse_density > 0",
                     "limit_to_extruder": "infill_extruder_nr",
@@ -2468,7 +2494,7 @@
                     "description": "Print a solid infill pattern just below skin to avoid printing the skin over air.",
                     "type": "bool",
                     "default_value": true,
-                    "value": "infill_sparse_density < 40",
+                    "value": "infill_sparse_density < 40 and gradual_infill_steps == 0 and infill_sparse_thickness == layer_height",
                     "enabled": "infill_sparse_density > 0 and top_layers > 0",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
@@ -2483,7 +2509,7 @@
                     "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                     "maximum_value_warning": "300",
                     "default_value": 15,
-                    "value": "bridge_skin_speed",
+                    "value": "bridge_skin_speed if (bridge_settings_enabled) else (speed_infill / 2)",
                     "enabled": "skin_support",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
@@ -2494,7 +2520,7 @@
                     "description": "When printing skin support regions, the amount of material extruded is multiplied by this value.",
                     "unit": "%",
                     "default_value": 60,
-                    "value": "bridge_skin_material_flow",
+                    "value": "bridge_skin_material_flow if (bridge_settings_enabled) else infill_material_flow",
                     "type": "float",
                     "minimum_value": "5",
                     "minimum_value_warning": "50",
@@ -2509,7 +2535,7 @@
                     "description": "The density of the skin support layer. Values less than 100 will increase the gaps between the lines.",
                     "unit": "%",
                     "default_value": 100,
-                    "value": "bridge_skin_density",
+                    "value": "bridge_skin_density if (bridge_settings_enabled) else 50",
                     "type": "float",
                     "minimum_value": "5",
                     "minimum_value_warning": "20",
@@ -2526,9 +2552,9 @@
                     "minimum_value": "0",
                     "maximum_value": "100",
                     "default_value": 100,
-                    "value": "bridge_fan_speed",
+                    "value": "bridge_fan_speed if (bridge_settings_enabled) else (100 if (cool_fan_enabled) else 0)",
                     "type": "float",
-                    "enabled": "skin_support",
+                    "enabled": "skin_support and cool_fan_enabled",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -2537,7 +2563,7 @@
                     "label": "Interlace Skin Support Lines",
                     "description": "When enabled, skin support lines will be printed interlaced, i.e. in 2 monotonic passes so that adjacent lines won't be printed just after each other. The lines of the first pass then have more time to cool down and are stronger when the second pass is added.",
                     "default_value": false,
-                    "value": "bridge_interlace_lines",
+                    "value": "bridge_interlace_lines if (bridge_settings_enabled) else False",
                     "type": "bool",
                     "enabled": "skin_support",
                     "settable_per_mesh": true,
@@ -3287,7 +3313,6 @@
                             "minimum_value": "0.0001",
                             "minimum_value_warning": "50",
                             "maximum_value_warning": "150",
-                            "enabled": "support_enable or support_meshes_present",
                             "limit_to_extruder": "support_infill_extruder_nr",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
@@ -3303,7 +3328,7 @@
                             "minimum_value": "0.0001",
                             "minimum_value_warning": "50",
                             "maximum_value_warning": "150",
-                            "enabled": "(support_enable or support_meshes_present) and support_interface_enable",
+                            "enabled": "support_interface_enable",
                             "limit_to_extruder": "support_interface_extruder_nr",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
@@ -3320,7 +3345,7 @@
                                     "minimum_value": "0.0001",
                                     "minimum_value_warning": "50",
                                     "maximum_value_warning": "150",
-                                    "enabled": "(support_enable or support_meshes_present) and support_roof_enable",
+                                    "enabled": "support_roof_enable",
                                     "limit_to_extruder": "support_roof_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
@@ -3336,7 +3361,7 @@
                                     "minimum_value": "0.0001",
                                     "minimum_value_warning": "50",
                                     "maximum_value_warning": "150",
-                                    "enabled": "(support_enable or support_meshes_present) and support_bottom_enable",
+                                    "enabled": "support_bottom_enable",
                                     "limit_to_extruder": "support_bottom_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
@@ -3718,7 +3743,6 @@
                             "maximum_value_warning": "150",
                             "default_value": 60,
                             "value": "speed_print",
-                            "enabled": "support_enable or support_meshes_present",
                             "settable_per_mesh": false,
                             "limit_to_extruder": "support_extruder_nr",
                             "settable_per_extruder": true,
@@ -3735,7 +3759,6 @@
                                     "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                                     "maximum_value_warning": "150",
                                     "value": "speed_support",
-                                    "enabled": "support_enable or support_meshes_present",
                                     "limit_to_extruder": "support_infill_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
@@ -3750,7 +3773,7 @@
                                     "minimum_value": "0.1",
                                     "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                                     "maximum_value_warning": "150",
-                                    "enabled": "support_interface_enable and (support_enable or support_meshes_present)",
+                                    "enabled": "support_interface_enable",
                                     "limit_to_extruder": "support_interface_extruder_nr",
                                     "value": "speed_support / 1.5",
                                     "settable_per_mesh": false,
@@ -3767,7 +3790,7 @@
                                             "minimum_value": "0.1",
                                             "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                                             "maximum_value_warning": "150",
-                                            "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                                            "enabled": "support_roof_enable",
                                             "limit_to_extruder": "support_roof_extruder_nr",
                                             "value": "extruderValue(support_roof_extruder_nr, 'speed_support_interface')",
                                             "settable_per_mesh": false,
@@ -3783,7 +3806,7 @@
                                             "minimum_value": "0.1",
                                             "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                                             "maximum_value_warning": "150",
-                                            "enabled": "support_bottom_enable and (support_enable or support_meshes_present)",
+                                            "enabled": "support_bottom_enable",
                                             "limit_to_extruder": "support_bottom_extruder_nr",
                                             "value": "extruderValue(support_bottom_extruder_nr, 'speed_support_interface')",
                                             "settable_per_mesh": false,
@@ -3832,7 +3855,7 @@
                     "type": "float",
                     "enabled": "speed_slowdown_layers > 0",
                     "default_value": 30,
-                    "value": "speed_print * 30 / 60",
+                    "value": "speed_print / 2",
                     "minimum_value": "0.1",
                     "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                     "maximum_value_warning": "300",
@@ -4136,7 +4159,7 @@
                             "maximum_value_warning": "10000",
                             "default_value": 3000,
                             "value": "acceleration_print",
-                            "enabled": "resolveOrValue('acceleration_enabled') and (support_enable or support_meshes_present)",
+                            "enabled": "resolveOrValue('acceleration_enabled')",
                             "settable_per_mesh": false,
                             "limit_to_extruder": "support_extruder_nr",
                             "settable_per_extruder": true,
@@ -4153,7 +4176,7 @@
                                     "minimum_value": "0.1",
                                     "minimum_value_warning": "100",
                                     "maximum_value_warning": "10000",
-                                    "enabled": "resolveOrValue('acceleration_enabled') and (support_enable or support_meshes_present)",
+                                    "enabled": "resolveOrValue('acceleration_enabled')",
                                     "limit_to_extruder": "support_infill_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
@@ -4169,7 +4192,7 @@
                                     "minimum_value": "0.1",
                                     "minimum_value_warning": "100",
                                     "maximum_value_warning": "10000",
-                                    "enabled": "resolveOrValue('acceleration_enabled') and support_interface_enable and (support_enable or support_meshes_present)",
+                                    "enabled": "resolveOrValue('acceleration_enabled') and support_interface_enable",
                                     "limit_to_extruder": "support_interface_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true,
@@ -4186,7 +4209,7 @@
                                             "minimum_value": "0.1",
                                             "minimum_value_warning": "100",
                                             "maximum_value_warning": "10000",
-                                            "enabled": "acceleration_enabled and support_roof_enable and (support_enable or support_meshes_present)",
+                                            "enabled": "acceleration_enabled and support_roof_enable",
                                             "limit_to_extruder": "support_roof_extruder_nr",
                                             "settable_per_mesh": false,
                                             "settable_per_extruder": true
@@ -4202,7 +4225,7 @@
                                             "minimum_value": "0.1",
                                             "minimum_value_warning": "100",
                                             "maximum_value_warning": "10000",
-                                            "enabled": "acceleration_enabled and support_bottom_enable and (support_enable or support_meshes_present)",
+                                            "enabled": "acceleration_enabled and support_bottom_enable",
                                             "limit_to_extruder": "support_bottom_extruder_nr",
                                             "settable_per_mesh": false,
                                             "settable_per_extruder": true
@@ -4502,7 +4525,7 @@
                             "maximum_value_warning": "50",
                             "default_value": 20,
                             "value": "jerk_print",
-                            "enabled": "resolveOrValue('jerk_enabled') and (support_enable or support_meshes_present)",
+                            "enabled": "resolveOrValue('jerk_enabled')",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
                             "limit_to_extruder": "support_extruder_nr",
@@ -4518,7 +4541,7 @@
                                     "value": "jerk_support",
                                     "minimum_value": "0",
                                     "maximum_value_warning": "50",
-                                    "enabled": "resolveOrValue('jerk_enabled') and (support_enable or support_meshes_present)",
+                                    "enabled": "resolveOrValue('jerk_enabled')",
                                     "limit_to_extruder": "support_infill_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
@@ -4533,7 +4556,7 @@
                                     "value": "jerk_support",
                                     "minimum_value": "0",
                                     "maximum_value_warning": "50",
-                                    "enabled": "resolveOrValue('jerk_enabled') and support_interface_enable and (support_enable or support_meshes_present)",
+                                    "enabled": "resolveOrValue('jerk_enabled') and support_interface_enable",
                                     "limit_to_extruder": "support_interface_extruder_nr",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true,
@@ -4549,7 +4572,7 @@
                                             "value": "extruderValue(support_roof_extruder_nr, 'jerk_support_interface')",
                                             "minimum_value": "0",
                                             "maximum_value_warning": "50",
-                                            "enabled": "resolveOrValue('jerk_enabled') and support_roof_enable and (support_enable or support_meshes_present)",
+                                            "enabled": "resolveOrValue('jerk_enabled') and support_roof_enable",
                                             "limit_to_extruder": "support_roof_extruder_nr",
                                             "settable_per_mesh": false,
                                             "settable_per_extruder": true
@@ -4564,7 +4587,7 @@
                                             "value": "extruderValue(support_roof_extruder_nr, 'jerk_support_interface')",
                                             "minimum_value": "0",
                                             "maximum_value_warning": "50",
-                                            "enabled": "resolveOrValue('jerk_enabled') and support_bottom_enable and (support_enable or support_meshes_present)",
+                                            "enabled": "resolveOrValue('jerk_enabled') and support_bottom_enable",
                                             "limit_to_extruder": "support_bottom_extruder_nr",
                                             "settable_per_mesh": false,
                                             "settable_per_extruder": true
@@ -5124,6 +5147,7 @@
                     "unit": "s",
                     "type": "float",
                     "default_value": 10,
+                    "enabled": "cool_fan_enabled",
                     "maximum_value_warning": "600",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -5153,6 +5177,7 @@
                     "maximum_value_warning": "10.0",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
+                    "enabled": "cool_fan_enabled",
                     "children":
                     {
                         "cool_fan_full_layer":
@@ -5161,6 +5186,7 @@
                             "description": "The layer at which the fans spin on regular fan speed. If regular fan speed at height is set, this value is calculated and rounded to a whole number.",
                             "type": "int",
                             "default_value": 2,
+                            "enabled": "cool_fan_enabled",
                             "minimum_value": "1",
                             "maximum_value_warning": "10 / resolveOrValue('layer_height')",
                             "value": "max(1, int(math.floor((cool_fan_full_at_height - resolveOrValue('layer_height_0')) / resolveOrValue('layer_height')) + 2))",
@@ -5261,7 +5287,7 @@
                     "description": "The extruder train to use for printing the support. This is used in multi-extrusion.",
                     "type": "extruder",
                     "default_value": "0",
-                    "enabled": "(support_enable or support_meshes_present) and extruders_enabled_count > 1",
+                    "enabled": "extruders_enabled_count > 1",
                     "value": "int(anyExtruderWithMaterial('material_is_support_material'))",
                     "settable_per_mesh": false,
                     "settable_per_extruder": false,
@@ -5274,7 +5300,7 @@
                             "type": "extruder",
                             "default_value": "0",
                             "value": "support_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and extruders_enabled_count > 1",
+                            "enabled": "extruders_enabled_count > 1",
                             "settable_per_mesh": false,
                             "settable_per_extruder": false
                         },
@@ -5285,7 +5311,7 @@
                             "type": "extruder",
                             "default_value": "0",
                             "value": "support_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and extruders_enabled_count > 1",
+                            "enabled": "extruders_enabled_count > 1",
                             "settable_per_mesh": false,
                             "settable_per_extruder": false
                         },
@@ -5296,7 +5322,7 @@
                             "type": "extruder",
                             "default_value": "0",
                             "value": "support_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and extruders_enabled_count > 1 and support_interface_enable",
+                            "enabled": "extruders_enabled_count > 1 and support_interface_enable",
                             "resolve": "max(extruderValues('support_interface_extruder_nr'))",
                             "settable_per_mesh": false,
                             "settable_per_extruder": false,
@@ -5309,7 +5335,7 @@
                                     "type": "extruder",
                                     "default_value": "0",
                                     "value": "support_interface_extruder_nr",
-                                    "enabled": "(support_enable or support_meshes_present) and extruders_enabled_count > 1 and support_roof_enable",
+                                    "enabled": "extruders_enabled_count > 1 and support_roof_enable",
                                     "resolve": "max(extruderValues('support_roof_extruder_nr'))",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": false
@@ -5321,7 +5347,7 @@
                                     "type": "extruder",
                                     "default_value": "0",
                                     "value": "support_interface_extruder_nr",
-                                    "enabled": "(support_enable or support_meshes_present) and extruders_enabled_count > 1 and support_bottom_enable",
+                                    "enabled": "extruders_enabled_count > 1 and support_bottom_enable",
                                     "resolve": "max(extruderValues('support_bottom_extruder_nr'))",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": false
@@ -5340,7 +5366,6 @@
                         "normal": "Normal",
                         "tree": "Tree"
                     },
-                    "enabled": "support_enable",
                     "default_value": "normal",
                     "resolve": "extruderValue(support_extruder_nr, 'support_structure')",
                     "settable_per_mesh": false,
@@ -5359,7 +5384,7 @@
                     "default_value": 60,
                     "value": "max(min(support_angle, 85), 20)",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5373,7 +5398,7 @@
                     "minimum_value_warning": "support_line_width * 2",
                     "default_value": 5,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5387,7 +5412,7 @@
                     "minimum_value_warning": "support_line_width * 5",
                     "default_value": 25,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
@@ -5402,8 +5427,22 @@
                     "maximum_value_warning": "15",
                     "default_value": 7,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true,
+                    "settable_per_extruder": true
+                },
+                "support_tree_smooth_layers":
+                {
+                    "label": "Branch Smoothing Layers",
+                    "description": "The positions of the tree support branches will be adjusted to smooth them over the specified number of layers using a rolling window average. This improves inter-layer adhesion and sturdiness, but an excessively high value may cause the structure to bend too close to the model or compromise its integrity.",
+                    "type": "int",
+                    "minimum_value": "0",
+                    "maximum_value": "200",
+                    "maximum_value_warning": "15",
+                    "default_value": 0,
+                    "limit_to_extruder": "support_infill_extruder_nr",
+                    "enabled": "support_structure=='tree'",
+                    "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
                 "support_z_seam_away_from_model":
@@ -5412,7 +5451,6 @@
                     "description": "Manage the spatial relationship between the z seam of the support structure and the actual 3D model. This control is crucial as it allows users to ensure the seamless removal of support structures post-printing, without inflicting damage or leaving marks on the printed model.",
                     "type": "bool",
                     "default_value": true,
-                    "enabled": "support_enable",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "settable_per_meshgroup": false,
@@ -5428,7 +5466,7 @@
                             "default_value": 0.8,
                             "maximum_value_warning": "line_width * 4",
                             "type": "float",
-                            "enabled": "support_z_seam_away_from_model and support_enable",
+                            "enabled": "support_z_seam_away_from_model",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         }
@@ -5446,7 +5484,6 @@
                     },
                     "default_value": "everywhere",
                     "resolve": "'everywhere' if 'everywhere' in extruderValues('support_type') else 'buildplate'",
-                    "enabled": "support_enable",
                     "settable_per_mesh": false,
                     "settable_per_extruder": false
                 },
@@ -5463,7 +5500,7 @@
                     "default_value": 50,
                     "value": "support_tree_angle * 2 / 3",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5476,7 +5513,7 @@
                     "minimum_value": "0",
                     "default_value": 1,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree' and resolveOrValue('support_type') == 'everywhere' ",
+                    "enabled": "support_structure=='tree' and resolveOrValue('support_type') == 'everywhere' ",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5490,7 +5527,7 @@
                     "maximum_value_warning": "5",
                     "default_value": 3,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree' and resolveOrValue('support_type') == 'everywhere' ",
+                    "enabled": "support_structure=='tree' and resolveOrValue('support_type') == 'everywhere' ",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5504,7 +5541,7 @@
                     "maximum_value_warning": "20",
                     "default_value": 7.5,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5519,7 +5556,7 @@
                     "maximum_value_warning": "35",
                     "default_value": 15,
                     "value": "30 if support_roof_enable else 10",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
@@ -5535,7 +5572,7 @@
                     "default_value": 0.4,
                     "value": "support_line_width * 2",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
                 },
@@ -5545,7 +5582,7 @@
                     "description": "Limit how far each branch should travel from the point it supports. This can make the support more sturdy, but will increase the amount of branches (and because of that material usage/print time)",
                     "type": "bool",
                     "default_value": true,
-                    "enabled": "support_enable and support_structure=='tree'",
+                    "enabled": "support_structure=='tree'",
                     "settable_per_mesh": true
                 },
                 "support_tree_branch_reach_limit":
@@ -5557,7 +5594,7 @@
                     "minimum_value": "1",
                     "minimum_value_warning": "10",
                     "default_value": 30,
-                    "enabled": "support_enable and support_tree_limit_branch_reach and support_structure=='tree'",
+                    "enabled": "support_tree_limit_branch_reach and support_structure=='tree'",
                     "settable_per_mesh": true
                 },
                 "support_tree_rest_preference":
@@ -5573,7 +5610,7 @@
                     "default_value": "buildplate",
                     "value": "'buildplate' if support_type == 'buildplate' else 'graceful'",
                     "resolve": "'buildplate' if 'buildplate' in extruderValues('support_tree_rest_preference') else 'graceful'",
-                    "enabled": "support_enable and support_structure=='tree' and support_type == 'everywhere'",
+                    "enabled": "support_structure=='tree' and support_type == 'everywhere'",
                     "settable_per_mesh": true
                 },
                 "support_angle":
@@ -5609,7 +5646,7 @@
                         "octagon": "Octagon"
                     },
                     "default_value": "zigzag",
-                    "enabled": "(support_enable or support_meshes_present) and support_infill_rate > 0",
+                    "enabled": "support_infill_rate > 0",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -5624,8 +5661,80 @@
                     "maximum_value_warning": "0 if (support_skip_some_zags and support_pattern == 'zigzag') else 3",
                     "maximum_value": "999999",
                     "type": "int",
-                    "value": "1 if support_enable and support_structure == 'tree' else (1 if (support_pattern == 'grid' or support_pattern == 'triangles' or support_pattern == 'concentric') else 0)",
-                    "enabled": "support_enable or support_meshes_present",
+                    "value": "1 if support_structure == 'tree' else (1 if (support_pattern == 'grid' or support_pattern == 'triangles' or support_pattern == 'concentric') else 0)",
+                    "limit_to_extruder": "support_infill_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true,
+                    "children":
+                    {
+                        "support_wall_thickness":
+                        {
+                            "label": "Support Wall Thickness",
+                            "description": "The thickness the walls with which to surround support infill. Adding a wall can make support print more reliably and can support overhangs better, but increases print time and material used.",
+                            "default_value": 0.4,
+                            "minimum_value": "0",
+                            "minimum_value_warning": "line_width",
+                            "maximum_value_warning": "10 * line_width",
+                            "maximum_value": "999999 * line_width",
+                            "type": "float",
+                            "unit": "mm",
+                            "value": "support_wall_count * support_line_width",
+                            "limit_to_extruder": "support_infill_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        }
+                    }
+                },
+                "support_enlarged_wall_thickness":
+                {
+                    "label": "Support Enlarged Wall Thickness",
+                    "description": "The thickness of the walls with which to surround the support infill, when adhesion with the above/below layer is very low. Using larger or extra walls in this case will improve adhesion and make the branch sturdier.",
+                    "default_value": 0.4,
+                    "minimum_value": "support_wall_thickness",
+                    "maximum_value_warning": "10 * line_width",
+                    "maximum_value": "999999 * line_width",
+                    "type": "float",
+                    "unit": "mm",
+                    "value": "support_wall_thickness",
+                    "limit_to_extruder": "support_infill_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true
+                },
+                "support_wall_thickness_bottom_layers":
+                {
+                    "label": "Support Wall Unenlarged Bottom Layers",
+                    "description": "Number of layers, counted from the build-plate, where support-walls will use the non-enlarged support wall thickness (not accounting for line-width smoothing).",
+                    "default_value": 40,
+                    "minimum_value": "0",
+                    "maximum_value": "999999",
+                    "type": "int",
+                    "enabled": "support_structure == 'tree'",
+                    "limit_to_extruder": "support_infill_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true
+                },
+                "support_wall_thickness_top_layers":
+                {
+                    "label": "Support Wall Unenlarged Top Layers",
+                    "description": "Number of layers, counted from the closest tip of the branches downwards, where support-walls will use the non-enlarged support wall thickness (not accounting for line-width smoothing).",
+                    "default_value": 40,
+                    "minimum_value": "0",
+                    "maximum_value": "999999",
+                    "type": "int",
+                    "enabled": "support_structure == 'tree'",
+                    "limit_to_extruder": "support_infill_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true
+                },
+                "support_wall_thickness_layer_smooth":
+                {
+                    "label": "Support Wall Smooth Layer Width",
+                    "description": "Number of layers where the support wall line width transition is smoothed out over. (This may still create jumps when one area splits off from the other though.)",
+                    "default_value": 15,
+                    "minimum_value": "0",
+                    "maximum_value": "min(support_wall_thickness_bottom_layers, support_wall_thickness_top_layers)",
+                    "type": "int",
+                    "enabled": "support_structure == 'tree'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -5639,9 +5748,9 @@
                     "maximum_value": "999999",
                     "minimum_value": "1",
                     "maximum_value_warning": "support_line_distance / support_line_width",
-                    "enabled": "(support_enable or support_meshes_present) and support_line_distance > 0 and support_pattern != 'zigzag'",
+                    "enabled": "support_line_distance > 0 and support_pattern != 'zigzag'",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "settable_per_mesh": true
+                    "settable_per_mesh": false
                 },
                 "support_interface_wall_count":
                 {
@@ -5654,7 +5763,7 @@
                     "maximum_value": "999999",
                     "type": "int",
                     "value": "1 if (support_interface_pattern == 'zigzag') else 0",
-                    "enabled": "(support_enable and support_interface_enable) or support_meshes_present",
+                    "enabled": "support_interface_enable or support_meshes_present",
                     "limit_to_extruder": "support_interface_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
@@ -5671,7 +5780,7 @@
                             "maximum_value": "999999",
                             "type": "int",
                             "value": "support_interface_wall_count",
-                            "enabled": "(support_enable and support_interface_enable) or support_meshes_present",
+                            "enabled": "support_interface_enable or support_meshes_present",
                             "limit_to_extruder": "support_interface_extruder_nr",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
@@ -5687,7 +5796,7 @@
                             "maximum_value": "999999",
                             "type": "int",
                             "value": "support_interface_wall_count",
-                            "enabled": "(support_enable and support_interface_enable) or support_meshes_present",
+                            "enabled": "support_interface_enable or support_meshes_present",
                             "limit_to_extruder": "support_interface_extruder_nr",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
@@ -5705,7 +5814,7 @@
                     "maximum_value_warning": "75",
                     "default_value": 40,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "(support_enable or support_meshes_present) and support_line_distance > 0 and support_pattern == 'lightning'",
+                    "enabled": "support_line_distance > 0 and support_pattern == 'lightning'",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "children":
@@ -5721,7 +5830,7 @@
                             "maximum_value_warning": "75",
                             "default_value": 40,
                             "limit_to_extruder": "support_infill_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_line_distance > 0 and support_pattern == 'lightning'",
+                            "enabled": "support_line_distance > 0 and support_pattern == 'lightning'",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
                             "value": "support_lightning_angle"
@@ -5737,7 +5846,7 @@
                             "maximum_value_warning": "75",
                             "default_value": 40,
                             "limit_to_extruder": "support_infill_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_line_distance > 0 and support_pattern == 'lightning'",
+                            "enabled": "support_line_distance > 0 and support_pattern == 'lightning'",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
                             "value": "support_lightning_angle"
@@ -5753,7 +5862,7 @@
                             "maximum_value_warning": "75",
                             "default_value": 40,
                             "limit_to_extruder": "support_infill_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_line_distance > 0 and support_pattern == 'lightning'",
+                            "enabled": "support_line_distance > 0 and support_pattern == 'lightning'",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
                             "value": "support_lightning_angle"
@@ -5767,7 +5876,7 @@
                     "type": "bool",
                     "default_value": false,
                     "value": "support_pattern == 'cross' or support_pattern == 'gyroid' or support_pattern == 'honeycomb' or support_pattern == 'octagon'",
-                    "enabled": "(support_enable or support_meshes_present) and (support_pattern == 'lines' or support_pattern == 'grid' or support_pattern == 'triangles' or support_pattern == 'cross' or support_pattern == 'gyroid' or support_pattern == 'honeycomb' or support_pattern == 'octagon')",
+                    "enabled": "support_pattern == 'lines' or support_pattern == 'grid' or support_pattern == 'triangles' or support_pattern == 'cross' or support_pattern == 'gyroid' or support_pattern == 'honeycomb' or support_pattern == 'octagon'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -5778,7 +5887,7 @@
                     "description": "Connect the ZigZags. This will increase the strength of the zig zag support structure.",
                     "type": "bool",
                     "default_value": true,
-                    "enabled": "(support_enable or support_meshes_present) and support_pattern == 'zigzag'",
+                    "enabled": "support_pattern == 'zigzag'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -5792,8 +5901,7 @@
                     "minimum_value": "0",
                     "maximum_value_warning": "100",
                     "default_value": 15,
-                    "value": "15 if support_enable and support_structure == 'normal' else 0 if support_enable and support_structure == 'tree' else 15",
-                    "enabled": "support_enable or support_meshes_present",
+                    "value": "0 if support_structure == 'tree' else 15",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
@@ -5808,7 +5916,6 @@
                             "minimum_value": "0",
                             "minimum_value_warning": "support_line_width",
                             "default_value": 2.66,
-                            "enabled": "support_enable or support_meshes_present",
                             "value": "0 if support_infill_rate == 0 else (support_line_width * 100) / support_infill_rate * (2 if support_pattern == 'grid' else (3 if support_pattern == 'triangles' else 1))",
                             "limit_to_extruder": "support_infill_extruder_nr",
                             "settable_per_mesh": false,
@@ -5823,7 +5930,6 @@
                             "minimum_value": "0",
                             "minimum_value_warning": "support_line_width",
                             "default_value": 2.66,
-                            "enabled": "support_enable or support_meshes_present",
                             "value": "support_line_distance",
                             "limit_to_extruder": "support_infill_extruder_nr",
                             "settable_per_mesh": false,
@@ -5838,7 +5944,7 @@
                     "type": "int",
                     "minimum_value": "1",
                     "default_value": 1,
-                    "enabled": "(support_enable or support_meshes_present) and support_line_distance > 0 and support_pattern != 'lightning'",
+                    "enabled": "support_line_distance > 0 and support_pattern != 'lightning'",
                     "limit_to_extruder": "support_extruder_nr_layer_0",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -5849,33 +5955,42 @@
                     "description": "A list of integer line directions to use. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the default angle 0 degrees.",
                     "type": "[int]",
                     "default_value": "[ ]",
-                    "enabled": "(support_enable or support_meshes_present) and support_pattern != 'concentric' and support_infill_rate > 0",
+                    "enabled": "support_pattern != 'concentric' and support_infill_rate > 0",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
                 "support_brim_enable":
                 {
-                    "label": "Enable Support Brim",
-                    "description": "Generate a brim within the support infill regions of the first layer. This brim is printed underneath the support, not around it. Enabling this setting increases the adhesion of support to the build plate.",
+                    "label": "Enable Inner Support Base",
+                    "description": "Generate a base within the support infill regions of the first layers. Enabling this setting increases the adhesion of support to the build plate.",
                     "type": "bool",
                     "default_value": true,
-                    "enabled": "support_enable or support_meshes_present",
+                    "limit_to_extruder": "support_infill_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true
+                },
+                "support_outer_brim_enable":
+                {
+                    "label": "Enable Outer Support Base",
+                    "description": "Generate a base around the support infill regions of the first layers. Enabling this setting increases the adhesion of support to the build plate.",
+                    "type": "bool",
+                    "default_value": false,
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
                 "support_brim_width":
                 {
-                    "label": "Support Brim Width",
-                    "description": "The width of the brim to print underneath the support. A larger brim enhances adhesion to the build plate, at the cost of some extra material.",
+                    "label": "Support Inner Brim Width",
+                    "description": "The width of the brim to print inside the support, on the first layer. A larger brim enhances adhesion to the build plate, at the cost of some extra material.",
                     "type": "float",
                     "unit": "mm",
                     "default_value": 1.2,
                     "minimum_value": "0.0",
                     "maximum_value_warning": "50.0",
                     "value": "(skirt_brim_line_width * initial_layer_line_width_factor / 100.0) * 3",
-                    "enabled": "(support_enable or support_meshes_present) and support_brim_enable",
+                    "enabled": "support_brim_enable",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "limit_to_extruder": "support_infill_extruder_nr",
@@ -5883,14 +5998,14 @@
                     {
                         "support_brim_line_count":
                         {
-                            "label": "Support Brim Line Count",
-                            "description": "The number of lines used for the support brim. More brim lines enhance adhesion to the build plate, at the cost of some extra material.",
+                            "label": "Support Inner Brim Line Count",
+                            "description": "The number of lines used for the support inside brim. More brim lines enhance adhesion to the build plate, at the cost of some extra material.",
                             "type": "int",
                             "default_value": 3,
                             "minimum_value": "0",
                             "maximum_value_warning": "50 / skirt_brim_line_width",
                             "value": "round(support_brim_width / (skirt_brim_line_width * initial_layer_line_width_factor / 100.0))",
-                            "enabled": "(support_enable or support_meshes_present) and support_brim_enable",
+                            "enabled": "support_brim_enable",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
                             "limit_to_extruder": "support_infill_extruder_nr"
@@ -5910,6 +6025,145 @@
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
+                "support_base_height":
+                {
+                    "label": "Support Base Height",
+                    "description": "The height of the support base. Increasing this value will result in a sturdier support because the base will be wider. If this setting is too low, the supports will not have a sturdy base.",
+                    "value": "layer_height",
+                    "type": "float",
+                    "unit": "mm",
+                    "enabled": "support_brim_enable or support_outer_brim_enable",
+                    "default_value": 0,
+                    "minimum_value": "0",
+                    "maximum_value": "machine_height",
+                    "limit_to_extruder": "support_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true,
+                    "children":
+                    {
+                        "support_inside_base_height":
+                        {
+                            "label": "Support Inside Base Height",
+                            "description": "The height of the inside support base. Increasing this value will result in a sturdier support because the base will be thicker. If this setting is too low, the supports will not have a sturdy base.",
+                            "value": "support_base_height",
+                            "type": "float",
+                            "unit": "mm",
+                            "enabled": "resolveOrValue('support_brim_enable')",
+                            "default_value": 0,
+                            "minimum_value": "0",
+                            "maximum_value": "machine_height",
+                            "limit_to_extruder": "support_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        },
+                        "support_outside_base_height":
+                        {
+                            "label": "Support Outside Base Height",
+                            "description": "The height of the outside support base. Increasing this value will result in a sturdier support because the base will be thicker. If this setting is too low, the supports will not have a sturdy base.",
+                            "value": "support_base_height",
+                            "type": "float",
+                            "unit": "mm",
+                            "enabled": "resolveOrValue('support_outer_brim_enable')",
+                            "default_value": 0,
+                            "minimum_value": "0",
+                            "maximum_value": "machine_height",
+                            "limit_to_extruder": "support_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        }
+                    }
+                },
+                "support_base_width":
+                {
+                    "label": "Support Base Width",
+                    "description": "The width of the support base. Increasing this value will result in a sturdier support because the base will be wider. If this setting is too low, the supports will not have a sturdy base.",
+                    "value": "extruderValue(support_extruder_nr, 'brim_width') if resolveOrValue('support_outer_brim_enable') else extruderValue(support_extruder_nr, 'support_brim_width')",
+                    "type": "float",
+                    "unit": "mm",
+                    "enabled": "resolveOrValue('support_brim_enable') or resolveOrValue('support_outer_brim_enable')",
+                    "default_value": 0,
+                    "minimum_value": "0",
+                    "maximum_value": "extruderValue(support_extruder_nr, 'brim_width') if (resolveOrValue('adhesion_type') == 'brim' and resolveOrValue('support_outer_brim_enable')) else None if resolveOrValue('support_outer_brim_enable') else extruderValue(support_extruder_nr, 'support_brim_width')",
+                    "limit_to_extruder": "support_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true,
+                    "children":
+                    {
+                        "support_base_inside_width":
+                        {
+                            "label": "Support Base Inside Width",
+                            "description": "The width of the inside support base. Increasing this value will result in a sturdier support. If this setting is too low, the supports will not have a sturdy inside base.",
+                            "value": "min(extruderValue(support_extruder_nr, 'support_brim_width'), support_base_width)",
+                            "type": "float",
+                            "unit": "mm",
+                            "enabled": "resolveOrValue('support_brim_enable')",
+                            "default_value": 0,
+                            "minimum_value": "0",
+                            "maximum_value": "extruderValue(support_extruder_nr, 'support_brim_width')",
+                            "limit_to_extruder": "support_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        },
+                        "support_base_outside_width":
+                        {
+                            "label": "Support Base Outside Width",
+                            "description": "The width of the outside support base. Increasing this value will result in a sturdier support because the base will be wider. If this setting is too low, the supports will not have a sturdy base.",
+                            "value": "support_base_width",
+                            "type": "float",
+                            "unit": "mm",
+                            "enabled": "resolveOrValue('support_outer_brim_enable')",
+                            "default_value": 0,
+                            "minimum_value": "0",
+                            "maximum_value": "extruderValue(support_extruder_nr, 'brim_width') if resolveOrValue('adhesion_type') == 'brim' else None",
+                            "limit_to_extruder": "support_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        }
+                    }
+                },
+                "support_base_curve_magnitude":
+                {
+                    "label": "Support Base Slope",
+                    "description": "The magnitude factor used for the slope of the support base. If you increase this value, the base will become slimmer. If you decrease it, the base will become thicker.",
+                    "type": "float",
+                    "default_value": 4,
+                    "minimum_value": "0",
+                    "maximum_value": "10",
+                    "limit_to_extruder": "support_extruder_nr",
+                    "settable_per_mesh": false,
+                    "settable_per_extruder": true,
+                    "children":
+                    {
+                        "support_inside_base_curve_magnitude":
+                        {
+                            "label": "Support Inside Base Slope",
+                            "description": "The magnitude factor used for the slope of the inside support base. If you increase this value, the base will become slimmer. If you decrease it, the base will become thicker.",
+                            "value": "support_base_curve_magnitude",
+                            "type": "float",
+                            "enabled": "resolveOrValue('support_brim_enable')",
+                            "default_value": 4,
+                            "minimum_value": "0",
+                            "maximum_value": "10",
+                            "limit_to_extruder": "support_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        },
+                        "support_outside_base_curve_magnitude":
+                        {
+                            "label": "Support Outside Base Slope",
+                            "description": "The magnitude factor used for the slope of the outside support base. If you increase this value, the base will become slimmer. If you decrease it, the base will become thicker.",
+                            "value": "support_base_curve_magnitude",
+                            "type": "float",
+                            "enabled": "resolveOrValue('support_outer_brim_enable')",
+                            "default_value": 4,
+                            "minimum_value": "0",
+                            "maximum_value": "10",
+                            "limit_to_extruder": "support_extruder_nr",
+                            "settable_per_mesh": false,
+                            "settable_per_extruder": true
+                        }
+                    }
+                },
                 "support_z_distance":
                 {
                     "label": "Support Z Distance",
@@ -5920,7 +6174,6 @@
                     "maximum_value_warning": "5*layer_height",
                     "default_value": 0.1,
                     "limit_to_extruder": "support_interface_extruder_nr if support_interface_enable else support_infill_extruder_nr",
-                    "enabled": "support_enable or support_meshes_present",
                     "settable_per_mesh": true,
                     "children":
                     {
@@ -5933,7 +6186,6 @@
                             "maximum_value_warning": "machine_nozzle_size",
                             "default_value": 0.1,
                             "type": "float",
-                            "enabled": "support_enable or support_meshes_present",
                             "value": "extruderValue(support_roof_extruder_nr if support_roof_enable else support_infill_extruder_nr, 'support_z_distance')",
                             "limit_to_extruder": "support_roof_extruder_nr if support_roof_enable else support_infill_extruder_nr",
                             "settable_per_mesh": true
@@ -5949,7 +6201,7 @@
                             "value": "extruderValue(support_bottom_extruder_nr if support_bottom_enable else support_infill_extruder_nr, 'support_z_distance') if support_type == 'everywhere' else 0",
                             "limit_to_extruder": "support_bottom_extruder_nr if support_bottom_enable else support_infill_extruder_nr",
                             "type": "float",
-                            "enabled": "(support_enable or support_meshes_present) and resolveOrValue('support_type') == 'everywhere'",
+                            "enabled": "resolveOrValue('support_type') == 'everywhere'",
                             "settable_per_mesh": true
                         }
                     }
@@ -5964,7 +6216,6 @@
                     "maximum_value_warning": "1.5 * machine_nozzle_tip_outer_diameter",
                     "default_value": 0.7,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable or support_meshes_present",
                     "settable_per_mesh": true
                 },
                 "support_xy_overrides_z":
@@ -5979,7 +6230,6 @@
                     },
                     "default_value": "z_overrides_xy",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable or support_meshes_present",
                     "settable_per_mesh": true
                 },
                 "support_xy_distance_overhang":
@@ -5994,7 +6244,7 @@
                     "default_value": 0.2,
                     "value": "machine_nozzle_size / 2",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "(support_enable or support_meshes_present) and support_xy_overrides_z == 'z_overrides_xy'",
+                    "enabled": "support_xy_overrides_z == 'z_overrides_xy'",
                     "settable_per_mesh": true
                 },
                 "support_bottom_stair_step_height":
@@ -6008,7 +6258,7 @@
                     "limit_to_extruder": "support_bottom_extruder_nr if support_bottom_enable else support_infill_extruder_nr",
                     "minimum_value": "0",
                     "maximum_value_warning": "1.0",
-                    "enabled": "(support_enable and support_structure == 'normal') or support_meshes_present",
+                    "enabled": "support_structure == 'normal' or support_meshes_present",
                     "settable_per_mesh": true
                 },
                 "support_bottom_stair_step_width":
@@ -6021,7 +6271,7 @@
                     "limit_to_extruder": "support_interface_extruder_nr if support_bottom_enable else support_infill_extruder_nr",
                     "minimum_value": "0",
                     "maximum_value_warning": "10.0",
-                    "enabled": "((support_enable and support_structure == 'normal') or support_meshes_present) and support_bottom_stair_step_height > 0",
+                    "enabled": "(support_structure == 'normal' or support_meshes_present) and support_bottom_stair_step_height > 0",
                     "settable_per_mesh": true
                 },
                 "support_bottom_stair_step_min_slope":
@@ -6034,7 +6284,7 @@
                     "limit_to_extruder": "support_bottom_extruder_nr if support_bottom_enable else support_infill_extruder_nr",
                     "minimum_value": "0.01",
                     "maximum_value": "89.99",
-                    "enabled": "((support_enable and support_structure == 'normal') or support_meshes_present) and support_bottom_stair_step_height > 0",
+                    "enabled": "(support_structure == 'normal' or support_meshes_present) and support_bottom_stair_step_height > 0",
                     "settable_per_mesh": true
                 },
                 "support_join_distance":
@@ -6047,7 +6297,7 @@
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "minimum_value_warning": "0",
                     "maximum_value_warning": "10",
-                    "enabled": "(support_enable and support_structure == 'normal') or support_meshes_present",
+                    "enabled": "support_structure == 'normal' or support_meshes_present",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
@@ -6062,7 +6312,7 @@
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "minimum_value_warning": "-1 * machine_nozzle_size",
                     "maximum_value_warning": "10 * machine_nozzle_size",
-                    "enabled": "(support_enable or support_meshes_present) and support_structure == 'normal'",
+                    "enabled": "support_structure == 'normal'",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
@@ -6077,7 +6327,7 @@
                     "maximum_value_warning": "0.75 * machine_nozzle_size",
                     "maximum_value": "resolveOrValue('layer_height') * 8",
                     "value": "resolveOrValue('layer_height')",
-                    "enabled": "(support_enable or support_meshes_present) and support_infill_rate > 0",
+                    "enabled": "support_infill_rate > 0",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -6091,7 +6341,7 @@
                     "minimum_value": "0",
                     "maximum_value_warning": "1 if (support_pattern == 'cross' or support_pattern == 'lines' or support_pattern == 'concentric') else 5",
                     "maximum_value": "(999999 if support_line_distance == 0 else (20 - math.log(support_line_distance) / math.log(2))) if support_structure != 'tree' else 0",
-                    "enabled": "(support_enable or support_meshes_present) and support_infill_rate > 0",
+                    "enabled": "support_infill_rate > 0",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -6105,7 +6355,7 @@
                     "default_value": 1,
                     "minimum_value": "0.0001",
                     "minimum_value_warning": "3 * resolveOrValue('layer_height')",
-                    "enabled": "(support_enable or support_meshes_present) and support_infill_rate > 0 and gradual_support_infill_steps > 0",
+                    "enabled": "support_infill_rate > 0 and gradual_support_infill_steps > 0",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -6119,7 +6369,6 @@
                     "default_value": 0.0,
                     "minimum_value": "0",
                     "maximum_value_warning": "10 if support_structure == 'normal' else 0",
-                    "enabled": "support_enable or support_meshes_present",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": true
                 },
@@ -6130,7 +6379,6 @@
                     "type": "bool",
                     "default_value": false,
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "support_enable or support_meshes_present",
                     "settable_per_mesh": true,
                     "children":
                     {
@@ -6142,7 +6390,7 @@
                             "default_value": false,
                             "value": "extruderValue(support_roof_extruder_nr, 'support_interface_enable')",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_interface_enable",
+                            "enabled": "support_interface_enable",
                             "settable_per_mesh": true
                         },
                         "support_bottom_enable":
@@ -6153,7 +6401,7 @@
                             "default_value": false,
                             "value": "extruderValue(support_bottom_extruder_nr, 'support_interface_enable')",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_interface_enable",
+                            "enabled": "support_interface_enable",
                             "settable_per_mesh": true
                         }
                     }
@@ -6169,7 +6417,7 @@
                     "minimum_value_warning": "0.2 + layer_height",
                     "maximum_value_warning": "10",
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "support_interface_enable and (support_enable or support_meshes_present)",
+                    "enabled": "support_interface_enable",
                     "settable_per_mesh": true,
                     "children":
                     {
@@ -6185,7 +6433,7 @@
                             "maximum_value_warning": "10",
                             "value": "extruderValue(support_roof_extruder_nr, 'support_interface_height')",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_roof_enable",
                             "settable_per_mesh": true
                         },
                         "support_bottom_height":
@@ -6200,7 +6448,7 @@
                             "minimum_value_warning": "min(support_bottom_distance + layer_height, support_bottom_stair_step_height)",
                             "maximum_value_warning": "10",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "support_bottom_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_bottom_enable",
                             "settable_per_mesh": true
                         }
                     }
@@ -6215,7 +6463,7 @@
                     "minimum_value": "0",
                     "maximum_value_warning": "100",
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "support_interface_enable and (support_enable or support_meshes_present)",
+                    "enabled": "support_interface_enable",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "children":
@@ -6230,7 +6478,7 @@
                             "minimum_value": "0",
                             "maximum_value": "100",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_roof_enable",
                             "value": "extruderValue(support_roof_extruder_nr, 'support_interface_density')",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
@@ -6247,7 +6495,7 @@
                                     "minimum_value_warning": "support_roof_line_width - 0.0001",
                                     "value": "0 if support_roof_density == 0 else (support_roof_line_width * 100) / support_roof_density * (2 if support_roof_pattern == 'grid' else (3 if support_roof_pattern == 'triangles' else 1))",
                                     "limit_to_extruder": "support_roof_extruder_nr",
-                                    "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                                    "enabled": "support_roof_enable",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
                                 }
@@ -6263,7 +6511,7 @@
                             "minimum_value": "0",
                             "maximum_value": "100",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "support_bottom_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_bottom_enable",
                             "value": "extruderValue(support_bottom_extruder_nr, 'support_interface_density')",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true,
@@ -6280,7 +6528,7 @@
                                     "minimum_value_warning": "support_bottom_line_width - 0.0001",
                                     "value": "0 if support_bottom_density == 0 else (support_bottom_line_width * 100) / support_bottom_density * (2 if support_bottom_pattern == 'grid' else (3 if support_bottom_pattern == 'triangles' else 1))",
                                     "limit_to_extruder": "support_bottom_extruder_nr",
-                                    "enabled": "support_bottom_enable and (support_enable or support_meshes_present)",
+                                    "enabled": "support_bottom_enable",
                                     "settable_per_mesh": false,
                                     "settable_per_extruder": true
                                 }
@@ -6303,7 +6551,7 @@
                     },
                     "default_value": "concentric",
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "support_interface_enable and (support_enable or support_meshes_present)",
+                    "enabled": "support_interface_enable",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "children":
@@ -6324,7 +6572,7 @@
                             "default_value": "concentric",
                             "value": "extruderValue(support_roof_extruder_nr, 'support_interface_pattern')",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_roof_enable",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         },
@@ -6344,7 +6592,7 @@
                             "default_value": "concentric",
                             "value": "extruderValue(support_bottom_extruder_nr, 'support_interface_pattern')",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "support_bottom_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_bottom_enable",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         }
@@ -6359,7 +6607,7 @@
                     "default_value": 1.0,
                     "minimum_value": "0",
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "support_interface_enable and (support_enable or support_meshes_present)",
+                    "enabled": "support_interface_enable",
                     "settable_per_mesh": true,
                     "children":
                     {
@@ -6373,7 +6621,7 @@
                             "value": "extruderValue(support_roof_extruder_nr, 'minimum_interface_area')",
                             "minimum_value": "0",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_roof_enable",
                             "settable_per_mesh": true
                         },
                         "minimum_bottom_area":
@@ -6386,7 +6634,7 @@
                             "value": "extruderValue(support_bottom_extruder_nr, 'minimum_interface_area')",
                             "minimum_value": "0",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "support_bottom_enable and ((support_enable and support_structure == 'normal') or support_meshes_present)",
+                            "enabled": "support_bottom_enable and (support_structure == 'normal' or support_meshes_present)",
                             "settable_per_mesh": true
                         }
                     }
@@ -6402,7 +6650,7 @@
                     "minimum_value_warning": "-1 * machine_nozzle_size",
                     "maximum_value_warning": "10 * machine_nozzle_size",
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "support_interface_enable and (support_enable or support_meshes_present)",
+                    "enabled": "support_interface_enable",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "children":
@@ -6419,7 +6667,7 @@
                             "minimum_value_warning": "-1 * machine_nozzle_size",
                             "maximum_value_warning": "10 * machine_nozzle_size",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "support_roof_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_roof_enable",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         },
@@ -6435,7 +6683,7 @@
                             "minimum_value_warning": "-1 * machine_nozzle_size",
                             "maximum_value_warning": "10 * machine_nozzle_size",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "support_bottom_enable and (support_enable or support_meshes_present)",
+                            "enabled": "support_bottom_enable",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         }
@@ -6456,7 +6704,7 @@
                     },
                     "default_value": "interface_area_overwrite_support_area",
                     "settable_per_extruder": false,
-                    "enabled": "support_enable and support_structure=='tree' and support_roof_enable",
+                    "enabled": "support_structure=='tree' and support_roof_enable",
                     "settable_per_mesh": false
                 },
                 "support_interface_angles":
@@ -6466,7 +6714,7 @@
                     "type": "[int]",
                     "default_value": "[ ]",
                     "limit_to_extruder": "support_interface_extruder_nr",
-                    "enabled": "(support_enable or support_meshes_present) and support_interface_enable and support_interface_pattern != 'concentric'",
+                    "enabled": "support_interface_enable and support_interface_pattern != 'concentric'",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "children":
@@ -6479,7 +6727,7 @@
                             "default_value": "[ ]",
                             "value": "support_interface_angles",
                             "limit_to_extruder": "support_roof_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_roof_enable and support_roof_pattern != 'concentric'",
+                            "enabled": "support_roof_enable and support_roof_pattern != 'concentric'",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         },
@@ -6491,7 +6739,7 @@
                             "default_value": "[ ]",
                             "value": "support_interface_angles",
                             "limit_to_extruder": "support_bottom_extruder_nr",
-                            "enabled": "(support_enable or support_meshes_present) and support_bottom_enable and support_bottom_pattern != 'concentric'",
+                            "enabled": "support_bottom_enable and support_bottom_pattern != 'concentric'",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
                         }
@@ -6503,7 +6751,7 @@
                     "description": "When enabled, the print cooling fan speed is altered for the skin regions immediately above the support.",
                     "type": "bool",
                     "default_value": false,
-                    "enabled": "support_enable or support_meshes_present",
+                    "enabled": "cool_fan_enabled",
                     "settable_per_mesh": false
                 },
                 "support_supported_skin_fan_speed":
@@ -6515,7 +6763,7 @@
                     "maximum_value": "100",
                     "default_value": 100,
                     "type": "float",
-                    "enabled": "(support_enable or support_meshes_present) and support_fan_enable",
+                    "enabled": "support_fan_enable and cool_fan_enabled",
                     "settable_per_mesh": false
                 },
                 "support_use_towers":
@@ -6525,7 +6773,7 @@
                     "type": "bool",
                     "default_value": true,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure == 'normal'",
+                    "enabled": "support_structure == 'normal'",
                     "settable_per_mesh": true
                 },
                 "support_tower_diameter":
@@ -6539,7 +6787,7 @@
                     "minimum_value": "0",
                     "minimum_value_warning": "2 * machine_nozzle_size",
                     "maximum_value_warning": "20",
-                    "enabled": "support_enable and support_structure == 'normal' and support_use_towers",
+                    "enabled": "support_structure == 'normal' and support_use_towers",
                     "settable_per_mesh": true
                 },
                 "support_tower_maximum_supported_diameter":
@@ -6554,7 +6802,7 @@
                     "minimum_value_warning": "2 * machine_nozzle_size",
                     "maximum_value_warning": "20",
                     "maximum_value": "support_tower_diameter",
-                    "enabled": "support_enable and support_structure == 'normal' and support_use_towers",
+                    "enabled": "support_structure == 'normal' and support_use_towers",
                     "settable_per_mesh": true
                 },
                 "support_tower_roof_angle":
@@ -6567,7 +6815,7 @@
                     "maximum_value": "90",
                     "default_value": 65,
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "enabled": "support_enable and support_structure == 'normal' and support_use_towers",
+                    "enabled": "support_structure == 'normal' and support_use_towers",
                     "settable_per_mesh": true
                 },
                 "support_mesh_drop_down":
@@ -6592,6 +6840,20 @@
                     "settable_per_mesh": false,
                     "settable_per_extruder": false,
                     "settable_per_meshgroup": false
+                },
+                "support_paint_resolution":
+                {
+                    "label": "Support Painting Precision",
+                    "description": "The precision of the details when generating support based on painting data. A lower precision will provide more details, but increase the slicing time and memory.",
+                    "unit": "mm",
+                    "type": "float",
+                    "default_value": 0.8,
+                    "value": "min(line_width, layer_height * 2)",
+                    "minimum_value": "0.05",
+                    "maximum_value": "10",
+                    "maximum_value_warning": "line_width * 10",
+                    "settable_per_mesh": true,
+                    "settable_per_extruder": true
                 }
             }
         },
@@ -6830,7 +7092,7 @@
                     "description": "Enforce brim to be printed around the model even if that space would otherwise be occupied by support. This replaces some regions of the first layer of support by brim regions.",
                     "type": "bool",
                     "default_value": true,
-                    "enabled": "resolveOrValue('adhesion_type') == 'brim' and (support_enable or support_meshes_present)",
+                    "enabled": "resolveOrValue('adhesion_type') == 'brim'",
                     "limit_to_extruder": "skirt_brim_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -7448,7 +7710,7 @@
                     "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                     "maximum_value_warning": "200",
                     "enabled": "resolveOrValue('adhesion_type') == 'raft'",
-                    "value": "speed_print / 60 * 30",
+                    "value": "speed_print / 2",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
                     "limit_to_extruder": "adhesion_extruder_nr",
@@ -7833,7 +8095,7 @@
                     "unit": "mm",
                     "type": "float",
                     "default_value": 5,
-                    "minimum_value": "line_width",
+                    "minimum_value": "0.0",
                     "maximum_value_warning": "10.0",
                     "enabled": "prime_tower_enable",
                     "settable_per_mesh": false,
@@ -8267,10 +8529,9 @@
                 "remove_empty_first_layers":
                 {
                     "label": "Remove Empty First Layers",
-                    "description": "Remove empty layers beneath the first printed layer if they are present. Disabling this setting can cause empty first layers if the Slicing Tolerance setting is set to Exclusive or Middle.",
+                    "description": "Remove empty layers beneath the first printed layer if they are present. Disabling this setting can cause empty first layers if the Slicing Tolerance setting is set to Exclusive or Middle. It will be ignored if support is present.",
                     "type": "bool",
                     "default_value": true,
-                    "enabled": "not (support_enable or support_meshes_present)",
                     "settable_per_mesh": false,
                     "settable_per_extruder": false
                 },
@@ -8612,7 +8873,7 @@
                     "description": "Skip some support line connections to make the support structure easier to break away. This setting is applicable to the Zig Zag support infill pattern.",
                     "type": "bool",
                     "default_value": false,
-                    "enabled": "(support_enable  or support_meshes_present) and support_pattern == 'zigzag'",
+                    "enabled": "support_pattern == 'zigzag'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
@@ -8626,7 +8887,7 @@
                     "default_value": 20,
                     "minimum_value": "0",
                     "minimum_value_warning": "support_line_distance",
-                    "enabled": "(support_enable or support_meshes_present) and support_pattern == 'zigzag' and support_skip_some_zags",
+                    "enabled": "support_pattern == 'zigzag' and support_skip_some_zags",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": false,
                     "settable_per_extruder": true,
@@ -8641,7 +8902,7 @@
                             "value": "0 if support_line_distance == 0 else round(support_skip_zag_per_mm / support_line_distance)",
                             "minimum_value": "1",
                             "minimum_value_warning": "3",
-                            "enabled": "(support_enable or support_meshes_present) and support_pattern == 'zigzag' and support_skip_some_zags",
+                            "enabled": "support_pattern == 'zigzag' and support_skip_some_zags",
                             "limit_to_extruder": "support_infill_extruder_nr",
                             "settable_per_mesh": false,
                             "settable_per_extruder": true
@@ -8820,7 +9081,7 @@
                     "description": "Make support areas smaller at the bottom than at the overhang.",
                     "type": "bool",
                     "default_value": false,
-                    "enabled": "support_enable and support_structure != 'tree'",
+                    "enabled": "support_structure != 'tree'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": true
                 },
@@ -8835,7 +9096,7 @@
                     "maximum_value_warning": "45",
                     "maximum_value": "90",
                     "default_value": 30,
-                    "enabled": "support_conical_enabled and support_enable and support_structure != 'tree'",
+                    "enabled": "support_conical_enabled and support_structure != 'tree'",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": true
                 },
@@ -8849,7 +9110,7 @@
                     "minimum_value_warning": "machine_nozzle_size * 3",
                     "maximum_value_warning": "100.0",
                     "type": "float",
-                    "enabled": "support_conical_enabled and support_enable and support_structure != 'tree' and support_conical_angle > 0",
+                    "enabled": "support_conical_enabled and support_structure != 'tree' and support_conical_angle > 0",
                     "limit_to_extruder": "support_infill_extruder_nr",
                     "settable_per_mesh": true
                 },
@@ -8996,7 +9257,7 @@
                 "wall_overhang_angle":
                 {
                     "label": "Overhanging Wall Angle",
-                    "description": "Walls that overhang more than this angle will be printed using overhanging wall settings. When the value is 90, no walls will be treated as overhanging. Overhang that gets supported by support will not be treated as overhang either. Furthermore, any line that's less than half overhanging will also not be treated as overhang.",
+                    "description": "Walls that overhang more than this angle will be printed using overhanging wall settings. When the value is 90, no walls will be treated as overhanging. Furthermore, any line that's less than half overhanging will also not be treated as overhang.",
                     "unit": "\u00b0",
                     "type": "float",
                     "minimum_value": "0",
@@ -9065,6 +9326,19 @@
                     "settable_per_mesh": true,
                     "settable_per_extruder": false,
                     "settable_per_meshgroup": false
+                },
+                "bridge_wall_max_deviation":
+                {
+                    "label": "Maximum Bridge Deviation",
+                    "description": "Bridge-walls shouldn't deviate from straight lines more than this, anything that falls outside of the area of maximum allowed deviation (defined by the aligned bounding box around the anchor points) isn't considered a bridging wall. Skin lines are already straight.",
+                    "unit": "mm",
+                    "type": "float",
+                    "minimum_value": "0",
+                    "default_value": 0.2,
+                    "value": "line_width / 2",
+                    "enabled": "bridge_settings_enabled",
+                    "settable_per_mesh": true,
+                    "settable_per_extruder": true
                 },
                 "bridge_wall_min_length":
                 {
@@ -9179,7 +9453,7 @@
                     "maximum_value": "100",
                     "default_value": 100,
                     "type": "float",
-                    "enabled": "bridge_settings_enabled",
+                    "enabled": "bridge_settings_enabled and cool_fan_enabled",
                     "settable_per_mesh": true
                 },
                 "bridge_interlace_lines":
@@ -9249,7 +9523,7 @@
                     "maximum_value": "100",
                     "default_value": 0,
                     "type": "float",
-                    "enabled": "bridge_settings_enabled and bridge_enable_more_layers",
+                    "enabled": "bridge_settings_enabled and bridge_enable_more_layers and cool_fan_enabled",
                     "settable_per_mesh": true
                 },
                 "bridge_skin_speed_3":
@@ -9301,7 +9575,7 @@
                     "maximum_value": "100",
                     "default_value": 0,
                     "type": "float",
-                    "enabled": "bridge_settings_enabled and bridge_enable_more_layers",
+                    "enabled": "bridge_settings_enabled and bridge_enable_more_layers and cool_fan_enabled",
                     "settable_per_mesh": true
                 },
                 "clean_between_layers":
@@ -9723,7 +9997,8 @@
                     "settable_per_extruder": true,
                     "settable_per_mesh": true
                 },
-                "minimum_infill_line_length": {
+                "minimum_infill_line_length":
+                {
                     "label": "Minimum Infill Line Length",
                     "description": "When an infill area generates lines with a total length lower than this value, they will be discarded to avoid printing lots of tiny useless lines. It can help reduce travel moves, retractions and unretractions.",
                     "type": "float",

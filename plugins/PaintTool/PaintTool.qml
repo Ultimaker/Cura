@@ -1,4 +1,4 @@
-// Copyright (c) 2025 UltiMaker
+// Copyright (c) 2026 UltiMaker
 // Cura is released under the terms of the LGPLv3 or higher.
 
 import QtQuick
@@ -12,8 +12,9 @@ Item
 {
     id: base
 
-    width: childrenRect.width
-    height: childrenRect.height
+    // NOTE: Uses the main child's dimensions directly, since childrenRect is only updated on _growing_, not _shrinking_.
+    width: mainColumn.width
+    height: mainColumn.height
     UM.I18nCatalog { id: catalog; name: "cura"}
 
     Action
@@ -30,6 +31,15 @@ Item
         shortcut: "Ctrl+Shift+L"
         enabled: UM.Controller.properties.getValue("CanRedo")
         onTriggered: UM.Controller.triggerAction("redoStackAction")
+    }
+
+    property UM.SettingPropertyProvider supportEnabled: UM.SettingPropertyProvider
+    {
+        id: supportEnabled
+        containerStack: Cura.MachineManager.activeMachine
+        key: "support_enable"
+        watchedProperties: [ "value" ]
+        storeIndex: 0
     }
 
     Column
@@ -52,19 +62,18 @@ Item
 
             PaintModeButton
             {
-                text: catalog.i18nc("@action:button", "Support")
-                icon: "Support"
-                tooltipText: catalog.i18nc("@tooltip", "Refine support placement by defining preferred/avoidance areas")
-                mode: "support"
-                visible: false
-            }
-
-            PaintModeButton
-            {
                 text: catalog.i18nc("@action:button", "Material")
                 icon: "Extruder"
                 tooltipText: catalog.i18nc("@tooltip", "Paint on model to select the material to be used")
                 mode: "extruder"
+            }
+
+            PaintModeButton
+            {
+                text: catalog.i18nc("@action:button", "Support")
+                icon: "Support"
+                tooltipText: catalog.i18nc("@tooltip", "Refine support placement by defining preferred/avoidance areas")
+                mode: "support"
             }
         }
 
@@ -184,29 +193,94 @@ Item
                     color: UM.Theme.getColor("icon")
                 }
             }
-        }
 
-        UM.Label
-        {
-            text: catalog.i18nc("@label", "Brush Size")
-        }
-
-        UM.Slider
-        {
-            id: shapeSizeSlider
-            width: parent.width
-            indicatorVisible: false
-
-            from: 1
-            to: 100
-            value: UM.Controller.properties.getValue("BrushSize")
-
-            onPressedChanged: function(pressed)
+            BrushShapeButton
             {
-                if(! pressed)
+                id: buttonBrushFace
+                shape: Cura.PaintToolBrush.FACE
+
+                text: catalog.i18nc("@action:button", "Face")
+                toolItem: UM.ColorImage
                 {
-                    UM.Controller.setProperty("BrushSize", shapeSizeSlider.value);
+                    source: UM.Theme.getIcon("LayFlatOnFace")
+                    color: UM.Theme.getColor("icon")
                 }
+            }
+        }
+
+        Column
+        {
+            width: parent.width
+            spacing: shapeSizeSlider.isFaceAngle ? UM.Theme.getSize("thick_margin").height : UM.Theme.getSize("default_margin").height
+
+            UM.TooltipArea
+            {
+                width: childrenRect.width
+                height: childrenRect.height
+                text: shapeSizeSlider.isFaceAngle ? catalog.i18nc("@tooltip", "Select neighboring faces whose angle differs by no more than this value.") : catalog.i18nc("@tooltip", "Select the size of the brush for painting.")
+
+                UM.Label
+                {
+                    text: shapeSizeSlider.isFaceAngle ? catalog.i18nc("@label", "Angle Threshold") : catalog.i18nc("@label", "Brush Size")
+                }
+            }
+
+            UM.Slider
+            {
+                id: shapeSizeSlider
+                width: parent.width
+                height: UM.Theme.getSize("combobox").height
+                stepSize: 1
+                largeStepSize: 5
+                indicatorVisible: isFaceAngle
+                tooltipUnit: isFaceAngle ? "°" : ""
+
+                readonly property bool isFaceAngle: UM.Controller.properties.getValue("BrushShape") === Cura.PaintToolBrush.FACE
+
+                from: isFaceAngle ? 0 : 1
+                to: isFaceAngle ? 90 : 100
+                value: UM.Controller.properties.getValue(isFaceAngle ? "FaceAngle" : "BrushSize")
+
+                onMoved: UM.Controller.setProperty(isFaceAngle ? "FaceAngle" : "BrushSize", shapeSizeSlider.value);
+            }
+        }
+
+        Cura.TertiaryButton
+        {
+            id: buttonEnableAutoSupport
+            text: catalog.i18nc("@label", "<b>Enable auto-support</b>")
+            visible: UM.Controller.properties.getValue("PaintType") === "support" && supportEnabled.properties.value == "False"
+            onClicked: supportEnabled.setPropertyValue("value", true)
+            width: parent.width
+            height: columnAngle.height
+        }
+
+        Column
+        {
+            id: columnAngle
+            width: parent.width
+            spacing: UM.Theme.getSize("thick_margin").height
+            visible: UM.Controller.properties.getValue("PaintType") === "support" && supportEnabled.properties.value == "True"
+
+            UM.Label
+            {
+                id: supportAngleLabel
+                text: catalog.i18nc("@label", "Auto-Support Overhang")
+            }
+
+            Cura.SingleSettingSlider
+            {
+                id: supportAngleSlider
+                width: parent.width
+                height: UM.Theme.getSize("combobox").height
+
+                from: 0
+                to: 90
+                stepSize: 1
+                largeStepSize: 5
+                tooltipUnit: "°"
+                settingName: "support_angle"
+                updateAllExtruders: true
             }
         }
 
@@ -225,7 +299,7 @@ Item
                 id: undoButton
 
                 enabled: undoAction.enabled
-                text: catalog.i18nc("@action:button", "Undo Stroke")
+                text: catalog.i18nc("@action:button", "Undo Stroke (Ctrl+L)")
                 toolItem: UM.ColorImage
                 {
                     source: UM.Theme.getIcon("ArrowReset")
@@ -240,7 +314,7 @@ Item
                 id: redoButton
 
                 enabled: redoAction.enabled
-                text: catalog.i18nc("@action:button", "Redo Stroke")
+                text: catalog.i18nc("@action:button", "Redo Stroke (Ctrl+Shift+L)")
                 toolItem: UM.ColorImage
                 {
                     source: UM.Theme.getIcon("ArrowReset")

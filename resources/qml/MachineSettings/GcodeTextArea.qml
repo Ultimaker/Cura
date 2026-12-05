@@ -77,6 +77,15 @@ Item
                 }
             }
 
+            Component.onDestruction:
+            {
+                var currentValue = propertyProvider.properties.value ? propertyProvider.properties.value : ""
+                if (currentValue !== text)
+                {
+                    propertyProvider.setPropertyValue("value", text)
+                }
+            }
+
             background: Rectangle
             {
                 id: backgroundRectangle

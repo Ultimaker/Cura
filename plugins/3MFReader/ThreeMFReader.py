@@ -30,6 +30,7 @@ from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
 from cura.Scene.ZOffsetDecorator import ZOffsetDecorator
 from cura.Settings.ExtruderManager import ExtruderManager
+from .ThreeMFWorkspaceReader import ThreeMFWorkspaceReader
 
 try:
     if not TYPE_CHECKING:
@@ -150,7 +151,6 @@ class ThreeMFReader(MeshReader):
         mesh_builder.setUVCoordinates(uv_coordinates)
         if file_name:
             # The filename is used to give the user the option to reload the file if it is changed on disk
-            # It is only set for the root node of the 3mf file
             mesh_builder.setFileName(file_name)
 
         mesh_data = mesh_builder.build()
@@ -159,7 +159,7 @@ class ThreeMFReader(MeshReader):
             um_node.setMeshData(mesh_data)
 
         for child in savitar_node.getChildren():
-            child_node = ThreeMFReader._convertSavitarNodeToUMNode(child, archive=archive, scene=scene)
+            child_node = ThreeMFReader._convertSavitarNodeToUMNode(child, archive=archive, scene=scene, file_name=file_name)
             if child_node:
                 um_node.addChild(child_node)
 
@@ -319,16 +319,21 @@ class ThreeMFReader(MeshReader):
                 node_meshdata = um_node.getMeshData()
                 if node_meshdata is not None:
                     aabb = node_meshdata.getExtents(um_node.getWorldTransformation())
-                    if aabb is not None:
-                        minimum_z_value = aabb.minimum.y  # y is z in transformation coordinates
-                        if minimum_z_value < 0:
-                            um_node.addDecorator(ZOffsetDecorator())
-                            um_node.callDecoration("setZOffset", minimum_z_value)
+                elif len(um_node.getChildren()) > 0:
+                    # For group nodes, use the combined bounding box of all children
+                    aabb = um_node.getBoundingBox()
+                if aabb is not None:
+                    minimum_z_value = aabb.minimum.y  # y is z in transformation coordinates
+                    if minimum_z_value < 0:
+                        um_node.addDecorator(ZOffsetDecorator())
+                        um_node.callDecoration("setZOffset", minimum_z_value)
 
                 result.append(um_node)
 
             if len(result) == 0:
                 self._empty_project = True
+            else:
+                ThreeMFWorkspaceReader.centerNodesToBuildPlate(result)
 
         except Exception:
             Logger.logException("e", "An exception occurred in 3mf reader.")

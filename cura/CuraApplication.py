@@ -102,6 +102,7 @@ from cura.Settings.MachineManager import MachineManager
 from cura.Settings.MachineNameValidator import MachineNameValidator
 from cura.Settings.MaterialSettingsVisibilityHandler import MaterialSettingsVisibilityHandler
 from cura.Settings.SettingInheritanceManager import SettingInheritanceManager
+from cura.Settings.TabbedSettingsManager import TabbedSettingsManager
 from cura.Settings.SidebarCustomMenuItemsModel import SidebarCustomMenuItemsModel
 from cura.Settings.SimpleModeSettingsManager import SimpleModeSettingsManager
 from cura.TaskManagement.OnExitCallbackManager import OnExitCallbackManager
@@ -115,6 +116,7 @@ from cura.UI.RecommendedMode import RecommendedMode
 from cura.UI.TextManager import TextManager
 from cura.UI.WelcomePagesModel import WelcomePagesModel
 from cura.UI.WhatsNewPagesModel import WhatsNewPagesModel
+from cura.UI.WhatsNewSubPagesModel import WhatsNewSubPagesModel
 from cura.UltimakerCloud import UltimakerCloudConstants
 from cura.Utils.NetworkingUtil import NetworkingUtil
 from . import BuildVolume
@@ -174,8 +176,8 @@ class CuraApplication(QtApplication):
 
         self.default_theme = "cura-light"
 
-        self.change_log_url = "https://ultimaker.com/ultimaker-cura-latest-features?utm_source=cura&utm_medium=software&utm_campaign=cura-update-features"
-        self.beta_change_log_url = "https://ultimaker.com/ultimaker-cura-beta-features?utm_source=cura&utm_medium=software&utm_campaign=cura-update-features"
+        self.change_log_url = "https://ultimaker.com/ultimaker-cura-latest-features"
+        self.beta_change_log_url = "https://ultimaker.com/ultimaker-cura-beta-features"
 
         self._boot_loading_time = time.time()
 
@@ -216,6 +218,7 @@ class CuraApplication(QtApplication):
         self._setting_visibility_presets_model = None
         self._setting_inheritance_manager = None
         self._simple_mode_settings_manager = None
+        self._tabbed_settings_manager = None
         self._cura_scene_controller = None
         self._machine_error_checker = None
 
@@ -228,10 +231,6 @@ class CuraApplication(QtApplication):
         self._discovered_printer_model = DiscoveredPrintersModel(self, parent = self)
         self._discovered_cloud_printers_model = DiscoveredCloudPrintersModel(self, parent = self)
         self._first_start_machine_actions_model = None
-        self._welcome_pages_model = WelcomePagesModel(self, parent = self)
-        self._add_printer_pages_model = AddPrinterPagesModel(self, parent = self)
-        self._add_printer_pages_model_without_cancel = AddPrinterPagesModel(self, parent = self)
-        self._whats_new_pages_model = WhatsNewPagesModel(self, parent = self)
         self._text_manager = TextManager(parent = self)
 
         self._quality_profile_drop_down_menu_model = None
@@ -285,6 +284,8 @@ class CuraApplication(QtApplication):
         self._python_installs = ApplicationMetadata.PYTHON_INSTALLS
 
         self._supported_url_schemes: List[str] = ["cura", "slicer"]
+
+        self._confirm_exit_dialog_callback: Optional[Callable[[bool], None]] = None
 
     @pyqtProperty(str, constant=True)
     def ultimakerCloudApiRootUrl(self) -> str:
@@ -566,7 +567,9 @@ class CuraApplication(QtApplication):
 
         super().startSplashWindowPhase()
 
-        if not self.getIsHeadLess():
+        # On macOS the .app bundle's CFBundleIconFile owns the dock icon; overriding it at runtime
+        # causes the dock to show the PNG instead of the properly-sized .icns.
+        if not self.getIsHeadLess() and sys.platform != "darwin":
             try:
                 self.setWindowIcon(QIcon(Resources.getPath(Resources.Images, "cura-icon.png" if not ApplicationMetadata.IsAlternateVersion else "cura-icon_wip.png")))
             except FileNotFoundError:
@@ -642,6 +645,8 @@ class CuraApplication(QtApplication):
             "dialog_material_path"]:
 
             preferences.addPreference("local_file/%s" % key, os.path.expanduser("~/"))
+
+        preferences.addPreference("local_file/use_fixed_dialog_paths", False)
 
         preferences.setDefault("local_file/last_used_type", "text/x-gcode")
 
@@ -720,12 +725,13 @@ class CuraApplication(QtApplication):
 
     showConfirmExitDialog = pyqtSignal(str, arguments = ["message"])
 
-    def setConfirmExitDialogCallback(self, callback: Callable) -> None:
+    def setConfirmExitDialogCallback(self, callback: Optional[Callable[[bool], None]]) -> None:
         self._confirm_exit_dialog_callback = callback
 
     @pyqtSlot(bool)
     def callConfirmExitDialogCallback(self, yes_or_no: bool) -> None:
-        self._confirm_exit_dialog_callback(yes_or_no)
+        if self._confirm_exit_dialog_callback is not None:
+            self._confirm_exit_dialog_callback(yes_or_no)
 
     showPreferencesWindow = pyqtSignal()
     """Signal to connect preferences action in QML"""
@@ -928,13 +934,9 @@ class CuraApplication(QtApplication):
         self._cura_API.initialize()
         self.processEvents()
         self._output_device_manager.start()
-        self._welcome_pages_model.initialize()
-        self._add_printer_pages_model.initialize()
-        self._add_printer_pages_model_without_cancel.initialize(cancellable = False)
-        self._whats_new_pages_model.initialize()
 
         # Initialize the FileProviderModel
-        self._file_provider_model.initialize(self._onFileProviderEnabledChanged)
+        self._file_provider_model.initialize()
 
         # Detect in which mode to run and execute that mode
         if self._is_headless:
@@ -1067,21 +1069,25 @@ class CuraApplication(QtApplication):
     def getSettingVisibilityPresetsModel(self, *args) -> SettingVisibilityPresetsModel:
         return self._setting_visibility_presets_model
 
+    @deprecated("This shouldn't be called anymore, you should directly create a new model instead", since="5.14.0")
     @pyqtSlot(result = QObject)
     def getWelcomePagesModel(self, *args) -> "WelcomePagesModel":
-        return self._welcome_pages_model
+        return WelcomePagesModel()
 
+    @deprecated("This shouldn't be called anymore, you should directly create a new model instead", since="5.14.0")
     @pyqtSlot(result = QObject)
     def getAddPrinterPagesModel(self, *args) -> "AddPrinterPagesModel":
-        return self._add_printer_pages_model
+        return AddPrinterPagesModel()
 
+    @deprecated("This shouldn't be called anymore, you should directly create a new model instead", since="5.14.0")
     @pyqtSlot(result = QObject)
     def getAddPrinterPagesModelWithoutCancel(self, *args) -> "AddPrinterPagesModel":
-        return self._add_printer_pages_model_without_cancel
+        return AddPrinterPagesModel()
 
+    @deprecated("This shouldn't be called anymore, you should directly create a new model instead", since="5.14.0")
     @pyqtSlot(result = QObject)
     def getWhatsNewPagesModel(self, *args) -> "WhatsNewPagesModel":
-        return self._whats_new_pages_model
+        return WhatsNewPagesModel()
 
     @pyqtSlot(result = QObject)
     def getMachineSettingsManager(self, *args) -> "MachineSettingsManager":
@@ -1203,9 +1209,6 @@ class CuraApplication(QtApplication):
     def getFileProviderModel(self) -> FileProviderModel:
         return self._file_provider_model
 
-    def _onFileProviderEnabledChanged(self):
-        self._file_provider_model.update()
-
     def event(self, event):
         """Handle Qt events"""
 
@@ -1295,6 +1298,8 @@ class CuraApplication(QtApplication):
         engine.rootContext().setContextProperty("PrintInformation", self._print_information)
         engine.rootContext().setContextProperty("CuraActions", self._cura_actions)
         engine.rootContext().setContextProperty("CuraSDKVersion", ApplicationMetadata.CuraSDKVersion)
+        self._tabbed_settings_manager = TabbedSettingsManager(machine_manager=self.getMachineManager(), parent=self)
+        engine.rootContext().setContextProperty("TabbedSettingsManager", self._tabbed_settings_manager)
 
         self.processEvents()
         qmlRegisterUncreatableMetaObject(CuraApplication.staticMetaObject, "Cura", 1, 0, "ResourceTypes", "ResourceTypes is an enum-only type")
@@ -1313,6 +1318,7 @@ class CuraApplication(QtApplication):
         qmlRegisterType(NetworkingUtil, "Cura", 1, 5, "NetworkingUtil")
         qmlRegisterType(WelcomePagesModel, "Cura", 1, 0, "WelcomePagesModel")
         qmlRegisterType(WhatsNewPagesModel, "Cura", 1, 0, "WhatsNewPagesModel")
+        qmlRegisterType(WhatsNewSubPagesModel, "Cura", 1, 0, "WhatsNewSubPagesModel")
         qmlRegisterType(AddPrinterPagesModel, "Cura", 1, 0, "AddPrinterPagesModel")
         qmlRegisterType(TextManager, "Cura", 1, 0, "TextManager")
         qmlRegisterType(RecommendedMode, "Cura", 1, 0, "RecommendedMode")
@@ -1589,7 +1595,13 @@ class CuraApplication(QtApplication):
             if node.callDecoration("getBuildPlateNumber") == active_build_plate:
                 # Skip nodes that are too big
                 bounding_box = node.getBoundingBox()
-                if bounding_box is None or bounding_box.width < self._volume.getBoundingBox().width or bounding_box.depth < self._volume.getBoundingBox().depth:
+                volume_bounding_box = self._volume.getBoundingBox()
+                if volume_bounding_box is None:
+                    Logger.warning("_arrangeAll: build volume bounding box is None — rebuild not yet triggered. Requesting rebuild and aborting arrange.")
+                    # Trigger a rebuild now and bail out; the user can retry arrange once the volume is ready.
+                    self._volume.rebuild()
+                    return
+                if bounding_box is None or bounding_box.width < volume_bounding_box.width or bounding_box.depth < volume_bounding_box.depth:
                     # Arrange only the unlocked nodes and keep the locked ones in place
                     if node.getSetting(SceneNodeSettings.LockPosition):
                         locked_nodes.append(node)

@@ -48,7 +48,7 @@ Cura.MachineAction
         {
             id: pageDescription
             width: parent.width
-            text: catalog.i18nc("@label", "To print directly to your printer over the network, please make sure your printer is connected to the network using a network cable or by connecting your printer to your WIFI network. If you don't connect Cura with your printer, you can still use a USB drive to transfer g-code files to your printer.") + "\n\n" + catalog.i18nc("@label", "Select your printer from the list below:")
+            text: catalog.i18nc("@label", "To print directly to your printer over the network, please make sure your printer is connected to the network using a network cable or by connecting your printer to your WIFI network. If you don't connect Cura with your printer, you can still use a USB drive to transfer g-code files to your printer.") + "<br/><br/>" + catalog.i18nc("@label", "Select your printer from the list below:")
         }
 
         Row
@@ -158,7 +158,7 @@ Cura.MachineAction
                     id: discoveryTip
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    text: catalog.i18nc("@label", "If your printer is not listed, read the <a href='%1'>network printing troubleshooting guide</a>").arg("https://ultimaker.com/en/cura/troubleshooting/network?utm_source=cura&utm_medium=software&utm_campaign=manage-network-printer");
+                    text: catalog.i18nc("@label", "If your printer is not listed, read the <a href='%1'>network printing troubleshooting guide</a>").arg("https://support.ultimaker.com/s/article/1667337573408")
                     onLinkActivated: Qt.openUrlExternally(link)
                 }
 
