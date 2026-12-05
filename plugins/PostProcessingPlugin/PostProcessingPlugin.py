@@ -317,8 +317,18 @@ class PostProcessingPlugin(QObject, Extension):
                 path = file_path, err = str(e)))
             return
 
-        if import_dict.get("type") != "postprocessing-script-config":
-            Logger.log("e", "File {path} is not a valid post-processing script configuration (wrong type).".format(
+        if (
+            not isinstance(import_dict, dict)
+            or import_dict.get("type") != "postprocessing-script-config"
+            or not isinstance(import_dict.get("scripts", []), list)
+            or any(
+                not isinstance(entry, dict)
+                or not isinstance(entry.get("key"), str)
+                or not isinstance(entry.get("settings", {}), dict)
+                for entry in import_dict.get("scripts", [])
+            )
+        ):
+            Logger.log("e", "File {path} is not a valid post-processing script configuration.".format(
                 path = file_path))
             return
 
@@ -339,12 +349,16 @@ class PostProcessingPlugin(QObject, Extension):
             new_scripts.append(new_script)
 
         if not new_scripts:
-            Logger.log("w", "No valid scripts found in {path}.".format(path = file_path))
+            if not scripts_data:
+                self.clearScripts()
+            else:
+                Logger.log("w", "No valid scripts found in {path}.".format(path = file_path))
             return
 
         self._script_list.clear()
         self._script_list.extend(new_scripts)
         self.setSelectedScriptIndex(0)
+        self.selectedIndexChanged.emit()
         self.scriptListChanged.emit()
         self._propertyChanged()
         Logger.log("d", "Imported {count} post-processing script(s) from {path}".format(

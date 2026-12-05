@@ -158,20 +158,17 @@ def _make_plugin_instance():
     mock_app.globalContainerStackChanged = MagicMock()
     mock_app.mainWindowChanged = MagicMock()
 
-    with patch("plugins.PostProcessingPlugin.PostProcessingPlugin.Application") as mock_application_cls, \
-         patch("plugins.PostProcessingPlugin.PostProcessingPlugin.CuraApplication") as mock_cura_app_cls, \
-         patch("PyQt6.QtCore.QObject.__init__", return_value=None), \
-         patch("UM.Extension.Extension.__init__", return_value=None):
-        mock_application_cls.getInstance = MagicMock(return_value=mock_app)
-        mock_cura_app_cls.getInstance = MagicMock(return_value=mock_app)
-        plugin = PostProcessingPlugin.__new__(PostProcessingPlugin)
-        plugin._loaded_scripts = {}
-        plugin._script_labels = {}
-        plugin._script_list = []
-        plugin._selected_script_index = -1
-        plugin._global_container_stack = mock_stack
-        plugin._view = None
-        return plugin
+    from PyQt6.QtCore import QObject
+
+    plugin = PostProcessingPlugin.__new__(PostProcessingPlugin)
+    QObject.__init__(plugin)
+    plugin._loaded_scripts = {}
+    plugin._script_labels = {}
+    plugin._script_list = []
+    plugin._selected_script_index = -1
+    plugin._global_container_stack = mock_stack
+    plugin._view = None
+    return plugin
 
 
 def test_export_scripts_writes_valid_json():
