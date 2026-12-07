@@ -88,8 +88,6 @@ class LayerData:
         """The total number of entries, the points of all the paths."""
         return len(self.points)
 
-    # --- layers
-
     def getLayers(self) -> list[int]:
         """The numbers of the layers, in increasing order. Some of them can be empty."""
         return [int(number) for number in self._layer_numbers]
@@ -114,8 +112,6 @@ class LayerData:
         """The number of line segments of a layer."""
         index = self._layer_indices.get(layer_number)
         return 0 if index is None else int(self._layer_segment_counts[index])
-
-    # --- segments
 
     def _getLayerPaths(self, layer_number: int) -> tuple[numpy.ndarray, numpy.ndarray]:
         """The first entry of each path of the layer and the cumulated number of segments at the end of each path"""
@@ -248,8 +244,6 @@ class LayerData:
             result["max_flow_rate"] = float(extrusion_statistics[:, 7].max())
         return result
 
-    # --- the data that is calculated to render the layer view
-
     def getRenderData(self) -> LayerRenderData:
         """The data calculated to render the layer view. It is created the first time it is asked for, which can take a second for a big model."""
         with self._render_data_lock:
@@ -265,8 +259,6 @@ class LayerData:
             if self._render_data is not None:
                 self._render_data.dimensions = None
                 self._render_data.meta = None
-
-    # --- the representation for the compatibility mode: lines that do not share their vertices, and meshes
 
     def getLegacyMeshData(self) -> MeshData:
         """The segments as a mesh of lines, for the compatibility mode: two vertices for each segment, with the attributes of the shader.
