@@ -86,8 +86,10 @@ class LayerDataBuilder:
         path_extruders = []
         layer_starts = []
         offset = 0
+
         for layer in layer_numbers:
             layer_starts.append(offset)
+
             for extruder, path_points, path_types, widths, thicknesses, feedrates, attributes in self._paths[layer]:
                 end = offset + len(path_points) - 1  # The end point of the last segment has its entry too
                 points[offset:end + 1] = path_points
@@ -95,11 +97,14 @@ class LayerDataBuilder:
                 line_widths[offset:end] = widths.ravel()
                 line_thicknesses[offset:end] = thicknesses.ravel()
                 line_feedrates[offset:end] = feedrates.ravel()
+
                 if attributes is not None and len(attributes) > 0:  # One value for all the segments, or one for each one
                     print_attributes[offset:end] = attributes
+
                 path_starts.append(offset)
                 path_extruders.append(extruder)
                 offset = end + 1
+
         layer_starts.append(offset)
         return path_starts, path_extruders, layer_starts
 
@@ -112,4 +117,5 @@ class LayerDataBuilder:
         flags[path_ends - 2] |= LayerData.FlagLastSegment
         flags[path_ends - 1] |= LayerData.FlagEndPoint
         extruders = numpy.repeat(numpy.array(path_extruders, dtype = numpy.uint8), path_ends - path_starts)
+
         return flags, extruders

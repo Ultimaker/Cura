@@ -104,7 +104,7 @@ class SimulationPass(RenderPass):
                 self._layer_shader = self._tube_shader
                 for shader in self._shaders:
                     shader.setUniformValueArray("u_line_type_colors", LineTypes.getColorPalette(1.0))
-                self._joint_shader.setUniformValue("u_straight_dot", LayerRenderData.getStraightTurnDot())
+                self._joint_shader.setUniformValue("u_straight_dot", LayerRenderData.StraightTurnDot)
         for shader in self._shaders:
             if self._compatibility_mode:
                 # Use extruder 0 if the extruder manager reports extruder index -1 (for single extrusion printers)

@@ -2,7 +2,6 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 
 import numpy
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Sequence
@@ -161,13 +160,17 @@ class LayerData:
         :return: The position, or None if the layer has no segment.
         """
         segment_count = self.getLayerSegmentCount(layer_number)
+
         if segment_count == 0:
             return None
+
         segment = int(numpy.floor(path))
         ratio = path - segment
+
         if segment >= segment_count:
             segment = segment_count - 1
             ratio = 1.0
+
         entry = self.getSegmentEntry(layer_number, segment)
         start = self.points[entry]
         return start + (self.points[entry + 1] - start) * ratio
@@ -184,6 +187,7 @@ class LayerData:
             is_segment = (self.flags[begin:end] & self.FlagEndPoint) == 0
             types = self.line_types[begin:end]
             result = {}
+
             for line_type in numpy.unique(types[is_segment]):
                 selected = is_segment & (types == line_type)
                 feedrates = self.line_feedrates[begin:end][selected]
@@ -194,13 +198,15 @@ class LayerData:
                 result[int(line_type)] = numpy.array([
                     feedrates.min(), feedrates.max(), widths.min(), widths.max(), thicknesses.max(),
                     non_zero_thicknesses.min() if non_zero_thicknesses.size > 0 else numpy.inf, flow_rates.min(), flow_rates.max()], dtype = numpy.float64)
+
             return result
 
         begins = list(range(0, len(self.points), self.__statistics_chunk_size))
+
         if len(begins) <= 1:
             chunk_results = [chunk_statistics(begin) for begin in begins]
         else:
-            with ThreadPoolExecutor(max_workers = min(len(begins), os.cpu_count() or 1, 8)) as executor:  # numpy releases the GIL on the big arrays
+            with ThreadPoolExecutor(max_workers = min(len(begins), LayerRenderData.MaxWorkers)) as executor:  # numpy releases the GIL on the big arrays
                 chunk_results = list(executor.map(chunk_statistics, begins))
 
         statistics: dict[int, numpy.ndarray] = {}
@@ -212,6 +218,7 @@ class LayerData:
                     merged = statistics[line_type]
                     merged[[0, 2, 5, 6]] = numpy.minimum(merged[[0, 2, 5, 6]], values[[0, 2, 5, 6]])
                     merged[[1, 3, 4, 7]] = numpy.maximum(merged[[1, 3, 4, 7]], values[[1, 3, 4, 7]])
+
         return statistics
 
     def getValueRanges(self, visible_line_types: Sequence[int], extrusion_line_types: Sequence[int]) -> dict[str, float] | None:
@@ -224,8 +231,10 @@ class LayerData:
                  are not in the dictionary.
         """
         visible = [self._type_statistics[line_type] for line_type in set(int(t) for t in visible_line_types) if line_type in self._type_statistics]
+
         if not visible:
             return None
+
         statistics = numpy.stack(visible)
         result = {
             "min_feedrate": float(statistics[:, 0].min()),
@@ -235,13 +244,17 @@ class LayerData:
             "max_thickness": float(statistics[:, 4].max())
         }
         min_thickness = float(statistics[:, 5].min())
+
         if min_thickness != numpy.inf:
             result["min_thickness"] = min_thickness
+
         extrusions = [self._type_statistics[line_type] for line_type in set(int(t) for t in extrusion_line_types) if line_type in self._type_statistics]
+
         if extrusions:
             extrusion_statistics = numpy.stack(extrusions)
             result["min_flow_rate"] = float(extrusion_statistics[:, 6].min())
             result["max_flow_rate"] = float(extrusion_statistics[:, 7].max())
+
         return result
 
     def getRenderData(self) -> LayerRenderData:
@@ -279,26 +292,27 @@ class LayerData:
                 "print_attributes": {"value": perVertex(self.print_attributes), "opengl_name": "a_print_attributes", "opengl_type": "float"}
             }
             self._compatibility_mesh_data = MeshData(vertices = vertices, indices = numpy.arange(len(vertices), dtype = numpy.int32), attributes = attributes)
+
         return self._compatibility_mesh_data
 
     def getCompatibilityElementCounts(self) -> dict[int, int]:
         """The number of indices of each layer in the mesh of :py:meth:`getCompatibilityMeshData`, in layer order."""
         return {int(number): int(count) * 2 for number, count in zip(self._layer_numbers, self._layer_segment_counts)}
 
-    # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createLayerMesh
+    # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createCompatibilityLayerMesh
     __index_pattern: numpy.ndarray = numpy.array([[0, 3, 2, 0, 1, 3]], dtype = numpy.int32)
     __jump_types: tuple[int, ...] = (LineTypes.NoneType, ) + LineTypes.TravelTypes
     __flat_types: tuple[int, ...] = (LineTypes.SkinType, LineTypes.InfillType, LineTypes.SupportInfillType, LineTypes.SupportInterfaceType)
 
-    def createLayerMesh(self, layer_number: int) -> MeshData:
-        """Create a mesh with the extrusions of a layer (not the travel moves), as flat ribbons, with the color of their type."""
-        return self._createLayerMeshOrJumps(layer_number, True)
+    def createCompatibilityLayerMesh(self, layer_number: int) -> MeshData:
+        """Create a mesh with the extrusions of a layer (not the travel moves) for the top layers of the compatibility mode, as flat ribbons, with the color of their type."""
+        return self._createCompatibilityLayerMeshOrJumps(layer_number, True)
 
-    def createLayerJumps(self, layer_number: int) -> MeshData:
-        """Create a mesh with the travel moves of a layer, as flat ribbons, with the color of their type."""
-        return self._createLayerMeshOrJumps(layer_number, False)
+    def createCompatibilityLayerJumps(self, layer_number: int) -> MeshData:
+        """Create a mesh with the travel moves of a layer for the top layers of the compatibility mode, as flat ribbons, with the color of their type."""
+        return self._createCompatibilityLayerMeshOrJumps(layer_number, False)
 
-    def _createLayerMeshOrJumps(self, layer_number: int, make_mesh: bool) -> MeshData:
+    def _createCompatibilityLayerMeshOrJumps(self, layer_number: int, make_mesh: bool) -> MeshData:
         builder = MeshBuilder()
 
         entries = self.getLayerSegmentEntries(layer_number)
@@ -308,11 +322,13 @@ class LayerData:
         entries = entries[keep]
         line_types = line_types[keep]
         line_count = len(entries)
+
         if line_count == 0:
             return builder.build()
 
         start_points = self.points[entries].copy()
         end_points = self.points[entries + 1].copy()
+
         # Shift the heights according to previous implementation.
         if make_mesh:
             shifted = numpy.isin(line_types, self.__flat_types)
@@ -339,4 +355,5 @@ class LayerData:
 
         builder.reserveFaceAndVertexCount(2 * line_count, 4 * line_count)
         builder.addFacesWithColor(f_points, f_indices, f_colors)
+
         return builder.build()

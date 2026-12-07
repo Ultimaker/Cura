@@ -45,10 +45,15 @@ class LayerRenderData:
       A tip is in the list as the entry of its segment * 2, + 1 for the tip at the end of the segment.
 
     The positions of the entries are the ones of the layer data (:py:attr:`cura.LayerData.LayerData.points`).
+
+    To keep the processing as fast as possible, the entries are processed by chunks of consecutive entries: each one is handled by a thread,
+    and the temporary arrays only have its size.
     """
 
     StraightTurnAngle: float = 2.0  # The turns of less than this angle (degrees) do not need a joint: the gap would be invisible.
-    ChunkSize: int = 1 << 22  # The number of entries that are processed at once, by a single thread
+    StraightTurnDot: float = math.cos(math.radians(StraightTurnAngle))  # The dot product of the normals of two segments that turn by this angle
+    ChunkSize: int = 1 << 22  # The number of entries of a chunk (4M)
+    MaxWorkers: int = min(os.cpu_count() or 1, 8)  # The maximum number of threads processing chunks. More than 8 use more memory (60 to 100 MB of temporary arrays each) and are not faster, the work is limited by the memory speed
 
     def __init__(self, dimensions: numpy.ndarray | None, meta: numpy.ndarray | None, tip_entries: numpy.ndarray,
                  joint_entries: numpy.ndarray, start_entries: numpy.ndarray) -> None:
@@ -59,17 +64,12 @@ class LayerRenderData:
         self.start_entries: numpy.ndarray = start_entries  # uint32
 
     @classmethod
-    def getStraightTurnDot(cls) -> float:
-        """The dot product of the normals of two segments that turn by the straight turn angle."""
-        return float(math.cos(math.radians(cls.StraightTurnAngle)))
-
-    @classmethod
     def create(cls, layer_data: "LayerData") -> "LayerRenderData":
         """Calculate the render data of the layer data, with several threads for a big one."""
         count = layer_data.getEntryCount()
         dimensions = numpy.empty((count, 4), dtype = numpy.float16)
         meta = numpy.empty((count, 4), dtype = numpy.uint8)
-        straight_dot = cls.getStraightTurnDot()
+        straight_dot = cls.StraightTurnDot
 
         def process(begin: int) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
             own_end = min(begin + cls.ChunkSize, count)
@@ -79,6 +79,7 @@ class LayerRenderData:
 
         results = cls._map(process, list(range(0, count, cls.ChunkSize)))
         lists = [numpy.concatenate([result[i] for result in results]) if results else numpy.zeros(0, dtype = numpy.uint32) for i in range(3)]
+
         return cls(dimensions, meta, lists[0], lists[1], lists[2])
 
     @classmethod
@@ -87,15 +88,17 @@ class LayerRenderData:
         count = layer_data.getEntryCount()
         dimensions = numpy.empty((count, 4), dtype = numpy.float16)
         meta = numpy.empty((count, 4), dtype = numpy.uint8)
+
         cls._map(lambda begin: cls._pack(layer_data, begin, min(begin + cls.ChunkSize, count), dimensions, meta), list(range(0, count, cls.ChunkSize)))
+
         return dimensions, meta
 
-    @staticmethod
-    def _map(function, items: list[int]) -> list:
+    @classmethod
+    def _map(cls, function, items: list[int]) -> list:
         """Run a function for each item, in parallel when it is worth it: numpy releases the GIL for the big arrays."""
         if len(items) <= 1:
             return [function(item) for item in items]
-        with ThreadPoolExecutor(max_workers = min(len(items), os.cpu_count() or 1, 8)) as executor:
+        with ThreadPoolExecutor(max_workers = min(len(items), cls.MaxWorkers)) as executor:
             return list(executor.map(function, items))
 
     @staticmethod
@@ -134,6 +137,7 @@ class LayerRenderData:
 
         chunk = _Chunk(types, points, usable, (flags & LayerData.FlagFirstPoint) != 0, (flags & LayerData.FlagLastSegment) != 0,
                            previous_differs, next_differs, begin, own_begin - begin, own_end - begin)
+
         # Smaller to join with the ones of the other chunks
         return (cls._findTips(chunk).astype(numpy.uint32), cls._findJoints(chunk, straight_dot).astype(numpy.uint32),
                 cls._findStarts(chunk).astype(numpy.uint32))
@@ -145,14 +149,17 @@ class LayerRenderData:
         start_tips = numpy.flatnonzero(chunk.usable & (chunk.first | chunk.previous_differs))
         end_tips = numpy.flatnonzero(chunk.usable & (chunk.last | chunk.next_differs))
         tips = numpy.concatenate((chunk.keepOwn(start_tips) * 2, chunk.keepOwn(end_tips) * 2 + 1))
+
         return numpy.sort(tips)
 
     @staticmethod
     def _findJoints(chunk: _Chunk, straight_dot: float) -> numpy.ndarray:
         """The first segment of each pair of consecutive extrusions of a path, when the turn is not negligible."""
         points = chunk.points
+
         if len(points) < 2:
             return numpy.zeros(0, dtype = numpy.int64)
+
         delta_x = points[1:, 0] - points[:-1, 0]
         delta_z = points[1:, 2] - points[:-1, 2]
         normal_x = delta_z
@@ -167,6 +174,7 @@ class LayerRenderData:
         joined = chunk.usable[:-1] & chunk.usable[1:] & ~chunk.last[:-1]
         dots = numpy.ones(len(points) - 1, dtype = numpy.float32)
         dots[:-1] = normal_x[:-1] * normal_x[1:] + normal_z[:-1] * normal_z[1:]
+
         return chunk.keepOwn(numpy.flatnonzero(joined & (dots < straight_dot)))
 
     @staticmethod

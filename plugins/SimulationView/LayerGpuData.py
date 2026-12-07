@@ -31,12 +31,12 @@ class LayerGpuData:
     TipVertexCount: int = 12
     StartVertexCount: int = 14
 
-    TextureUnitPositions: int = 0
-    TextureUnitDimensions: int = 1
-    TextureUnitMeta: int = 2
-    TextureUnitTips: int = 3
-    TextureUnitJoints: int = 4
-    TextureUnitStarts: int = 5
+    _TextureUnitPositions: int = 0
+    _TextureUnitDimensions: int = 1
+    _TextureUnitMeta: int = 2
+    _TextureUnitTips: int = 3
+    _TextureUnitJoints: int = 4
+    _TextureUnitStarts: int = 5
 
     def __init__(self, layer_data: LayerData) -> None:
         """Upload the layer data. An OpenGL context has to be current."""
@@ -47,32 +47,33 @@ class LayerGpuData:
         self.joint_entries: numpy.ndarray = self.tip_entries
         self.start_entries: numpy.ndarray = self.tip_entries
 
-        n = self.entry_count
-        if n == 0:
+        if self.entry_count == 0:
             return
 
         render_data = layer_data.getRenderData()
-        self.positions: BufferTexture = self._createTexture(layer_data.points[:n], BufferTexture.Format.RGB32F)
-        self.dimensions: BufferTexture = self._createTexture(render_data.dimensions[:n], BufferTexture.Format.RGBA16F)
-        self.meta: BufferTexture = self._createTexture(render_data.meta[:n], BufferTexture.Format.RGBA8UI)
+        self._positions: BufferTexture = self._createTexture(layer_data.points[:self.entry_count], BufferTexture.Format.RGB32F)
+        self._dimensions: BufferTexture = self._createTexture(render_data.dimensions[:self.entry_count], BufferTexture.Format.RGBA16F)
+        self._meta: BufferTexture = self._createTexture(render_data.meta[:self.entry_count], BufferTexture.Format.RGBA8UI)
 
         # The lists are sorted: only keep the entries that are uploaded. Their copy stays in the memory, to find the ones of a range of entries.
-        self.tip_entries = render_data.tip_entries[:numpy.searchsorted(render_data.tip_entries, 2 * n, side = "left")]
-        self.joint_entries = render_data.joint_entries[:numpy.searchsorted(render_data.joint_entries, n, side = "left")]
-        self.start_entries = render_data.start_entries[:numpy.searchsorted(render_data.start_entries, n, side = "left")]
-        self.tips: BufferTexture = self._createTexture(self._notEmpty(self.tip_entries), BufferTexture.Format.R32UI)
-        self.joints: BufferTexture = self._createTexture(self._notEmpty(self.joint_entries), BufferTexture.Format.R32UI)
-        self.starts: BufferTexture = self._createTexture(self._notEmpty(self.start_entries), BufferTexture.Format.R32UI)
+        self.tip_entries = render_data.tip_entries[:numpy.searchsorted(render_data.tip_entries, 2 * self.entry_count, side = "left")]
+        self.joint_entries = render_data.joint_entries[:numpy.searchsorted(render_data.joint_entries, self.entry_count, side = "left")]
+        self.start_entries = render_data.start_entries[:numpy.searchsorted(render_data.start_entries, self.entry_count, side = "left")]
+
+        self._tips: BufferTexture = self._createTexture(self.tip_entries, BufferTexture.Format.R32UI)
+        self._joints: BufferTexture = self._createTexture(self.joint_entries, BufferTexture.Format.R32UI)
+        self._starts: BufferTexture = self._createTexture(self.start_entries, BufferTexture.Format.R32UI)
+
         layer_data.releaseRenderData()  # It is in the GPU now
 
-    @staticmethod
-    def _notEmpty(values: numpy.ndarray) -> numpy.ndarray:
-        """A buffer cannot be empty."""
-        return values if len(values) > 0 else numpy.zeros(1, dtype = numpy.uint32)
-
     def _createTexture(self, data: numpy.ndarray, texture_format: BufferTexture.Format) -> BufferTexture:
+        """Upload an array as a buffer texture. A buffer cannot be empty, so an empty array is replaced by a single texel of zeros."""
+        if data.size == 0:
+            data = numpy.zeros((1,) + data.shape[1:], dtype = data.dtype)
+
         texture = BufferTexture(data, texture_format)
         self._textures.append(texture)
+
         return texture
 
     @classmethod
@@ -80,6 +81,7 @@ class LayerGpuData:
         """The number of entries that can be given to the GPU: all of them, or only the ones of the first layers when they are too many"""
 
         total = layer_data.getEntryCount()
+
         # The limit of the size of the textures, and the number of vertices that can be drawn at once (a signed 32 bits integer)
         limit = min(BufferTexture.getMaxTexelCount(), (2 ** 31 - 1) // cls.TubeVertexCount)
         if total <= limit:
@@ -88,10 +90,14 @@ class LayerGpuData:
         count = 0
         for layer_number in layer_data.getLayers():
             layer_end = layer_data.getLayerEntryRange(layer_number)[1]
+
             if layer_end > limit:
                 break
+
             count = layer_end
+
         Logger.log("w", "There are too many segments to show them all in the layer view: %d points of toolpaths, and the limit of this machine is %d. Only the first %d are shown.", total, limit, count)
+
         return count
 
     def bind(self, shader: ShaderProgram) -> None:
@@ -99,16 +105,18 @@ class LayerGpuData:
 
         if self.entry_count == 0:
             return
-        shader.setTexture(self.TextureUnitPositions, self.positions)
-        shader.setTexture(self.TextureUnitDimensions, self.dimensions)
-        shader.setTexture(self.TextureUnitMeta, self.meta)
-        shader.setTexture(self.TextureUnitTips, self.tips)
-        shader.setTexture(self.TextureUnitJoints, self.joints)
-        shader.setTexture(self.TextureUnitStarts, self.starts)
+
+        shader.setTexture(self._TextureUnitPositions, self._positions)
+        shader.setTexture(self._TextureUnitDimensions, self._dimensions)
+        shader.setTexture(self._TextureUnitMeta, self._meta)
+        shader.setTexture(self._TextureUnitTips, self._tips)
+        shader.setTexture(self._TextureUnitJoints, self._joints)
+        shader.setTexture(self._TextureUnitStarts, self._starts)
 
     def destroy(self) -> None:
         """Free the GPU memory. An OpenGL context has to be current."""
         for texture in self._textures:
             texture.destroy()
+
         self._textures = []
         self.entry_count = 0

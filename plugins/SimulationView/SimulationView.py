@@ -976,7 +976,7 @@ class _CreateTopLayersJob(Job):
                 continue
 
             try:
-                layer = layer_data.createLayerMesh(layer_number)
+                layer = layer_data.createCompatibilityLayerMesh(layer_number)
             except Exception:
                 Logger.logException("w", "An exception occurred while creating layer mesh.")
                 return
@@ -1002,7 +1002,7 @@ class _CreateTopLayersJob(Job):
             return
 
         Job.yieldThread()
-        jump_mesh = layer_data.createLayerJumps(self._layer_number)
+        jump_mesh = layer_data.createCompatibilityLayerJumps(self._layer_number)
         if not jump_mesh or jump_mesh.getVertices() is None:
             jump_mesh = None
 
