@@ -75,7 +75,7 @@ class LayerGpuData:
         """A buffer cannot be empty."""
         return values if len(values) > 0 else numpy.zeros(1, dtype = numpy.uint32)
 
-    def _createTexture(self, data: numpy.ndarray, texture_format: int) -> BufferTexture:
+    def _createTexture(self, data: numpy.ndarray, texture_format: BufferTexture.Format) -> BufferTexture:
         texture = BufferTexture(data, texture_format)
         self._textures.append(texture)
         return texture
