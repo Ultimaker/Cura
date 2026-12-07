@@ -110,12 +110,15 @@ class StartSliceJob(Job):
         if len(group) == 0:
             return
 
-        group_message = CuraProto.MeshGroup()
+        # Fill the sub-message directly in the envelope, because building it separately would copy it when wrapping it
+        envelope = CuraProto.CuraClientMessage()
+        group_message = envelope.mesh_group
+        group_message.SetInParent()  # The message may stay empty, but it still has to be selected
         parent = group[0].getParent()
         if parent is not None and parent.callDecoration("isGroup"):
             self._handlePerObjectSettings(cast(CuraSceneNode, parent), group_message)
 
-        self.messageReady.emit(CuraProto.CuraClientMessage(mesh_group=group_message))
+        self.messageReady.emit(envelope)
 
     def _prepareObjectMessage(self, object: SceneNode) -> None:
 
@@ -135,7 +138,9 @@ class StartSliceJob(Job):
         verts[:, [1, 2]] = verts[:, [2, 1]]
         verts[:, 1] *= -1
 
-        object_message = CuraProto.Object()
+        # Fill the sub-message directly in the envelope, because building it separately would copy all the mesh data when wrapping it
+        envelope = CuraProto.CuraClientMessage()
+        object_message = envelope.object
         object_message.id = id(object)
         object_message.name = object.getName()
         indices = mesh_data.getIndices()
@@ -148,7 +153,7 @@ class StartSliceJob(Job):
 
         uv_coordinates = mesh_data.getUVCoordinates()
         if uv_coordinates is not None:
-            object_message.uv_coordinates = uv_coordinates.flatten().tobytes()
+            object_message.uv_coordinates = uv_coordinates.ravel().tobytes()
 
         packed_texture = object.callDecoration("packTexture")
         if packed_texture is not None:
@@ -156,12 +161,14 @@ class StartSliceJob(Job):
 
         self._handlePerObjectSettings(cast(CuraSceneNode, object), object_message)
 
-        self.messageReady.emit(CuraProto.CuraClientMessage(object=object_message))
+        self.messageReady.emit(envelope)
 
         Job.yieldThread()
 
     def _prepareSliceMessage(self, global_stack: GlobalStack) -> None:
-        slice_message = CuraProto.Slice()
+        # Fill the sub-message directly in the envelope, because building it separately would copy it when wrapping it
+        envelope = CuraProto.CuraClientMessage()
+        slice_message = envelope.slice
 
         self._buildGlobalSettingsMessage(slice_message)
         self._buildGlobalInheritsStackMessage(global_stack, slice_message)
@@ -204,7 +211,7 @@ class StartSliceJob(Job):
                 plugin_message.plugin_name = plugin.getPluginId()
                 plugin_message.plugin_version = plugin.getVersion()
 
-        self.messageReady.emit(CuraProto.CuraClientMessage(slice=slice_message))
+        self.messageReady.emit(envelope)
 
     def run(self) -> None:
         """Runs the job that initiates the slicing."""

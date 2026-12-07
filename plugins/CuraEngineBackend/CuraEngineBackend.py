@@ -926,16 +926,6 @@ class CuraEngineBackend(QObject, Backend):
         self._grpc_server.streamEnded.connect(self._onGrpcStreamEnded)
         self.sendPendingMessages()
 
-    def _onEngineMessage(self, envelope: CuraProto.CuraEngineMessage) -> None:
-        message_case = envelope.WhichOneof("message")
-        handler = self._message_handlers.get(message_case)
-
-        if handler is None:
-            Logger.error(f"Unhandled CuraEngine gRPC message: {message_case}")
-            return
-
-        handler(getattr(envelope, message_case))
-
     def _onChanged(self, *args: Any, **kwargs: Any) -> None:
         """Called when anything has changed to the stuff that needs to be sliced.
 
