@@ -14,6 +14,7 @@ from UM.PluginRegistry import PluginRegistry
 from UM.View.RenderPass import RenderPass
 from UM.View.RenderBatch import RenderBatch
 from UM.View.GL.OpenGL import OpenGL
+from UM.View.GL.ShaderProgram import ShaderProgram
 
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura.LayerData import LayerData
@@ -47,7 +48,7 @@ class _LegacyElementOffsets(NamedTuple):
 
 
 class SimulationPass(RenderPass):
-    PartialSegmentThreshold = 0.0001  # A segment is considered as complete or empty when the ratio of it that is drawn is this close to it
+    PartialSegmentThreshold: float = 0.0001  # A segment is considered as complete or empty when the ratio of it that is drawn is this close to it
 
     def __init__(self, width, height):
         super().__init__("simulationview", width, height)
@@ -55,14 +56,14 @@ class SimulationPass(RenderPass):
         self._layer_shader = None  # The shaders of the compatibility mode
         self._layer_shadow_shader = None
         self._current_shader = None # This shader will be the shadow or the normal depending if the user wants to see the paths or the layers
-        self._shadow = False  # Same for the 3D shaders: draw the layers below the current one as a shadow
-        self._shaders = []
-        self._tube_shader = None  # The shaders of the 3D mode
-        self._joint_shader = None
-        self._tip_shader = None
-        self._start_shader = None
-        self._gpu_data = None  # The LayerGpuData of the layer data that is shown, with this layer data
-        self._gpu_layer_data = None
+        self._shadow: bool = False  # Same for the 3D shaders: draw the layers below the current one as a shadow
+        self._shaders: list[ShaderProgram] = []
+        self._tube_shader: ShaderProgram | None = None  # The shaders of the 3D mode
+        self._joint_shader: ShaderProgram | None = None
+        self._tip_shader: ShaderProgram | None = None
+        self._start_shader: ShaderProgram | None = None
+        self._gpu_data: LayerGpuData | None = None  # The LayerGpuData of the layer data that is shown, with this layer data
+        self._gpu_layer_data: LayerData | None = None
         self._legacy_offsets: _LegacyElementOffsets | None = None  # For the layer data that is shown in the compatibility mode
         self._tool_handle_shader = None
         self._nozzle_shader = None
@@ -245,7 +246,7 @@ class SimulationPass(RenderPass):
 
         self.release()
 
-    def _renderCompatibility(self, node, layer_data: LayerData, current_layer: int, current_path: float) -> None:
+    def _renderCompatibility(self, node: SceneNode, layer_data: LayerData, current_layer: int, current_path: float) -> None:
         """Render the layers with the line mesh of the compatibility mode, the current layer until the head."""
         if self._legacy_offsets is None or self._legacy_offsets.layer_data is not layer_data:
             counts = layer_data.getLegacyElementCounts()
@@ -275,7 +276,7 @@ class SimulationPass(RenderPass):
             self._gpu_layer_data = layer_data
         return self._gpu_data
 
-    def _renderLayers(self, node, layer_data: LayerData, current_layer: int, current_path: float) -> None:
+    def _renderLayers(self, node: SceneNode, layer_data: LayerData, current_layer: int, current_path: float) -> None:
         """Render the layers with the 3D view: the ones from the minimum layer to the current one, until the head."""
         gpu_data = self._getGpuData(layer_data)
         if gpu_data.entry_count == 0:
@@ -328,7 +329,7 @@ class SimulationPass(RenderPass):
                 last = current_first - 1  # Nothing of the current layer
         return _EntryRange(first, last, partial_entry, partial_ratio, lower_layers_last)
 
-    def _renderRange(self, node, gpu_data: LayerGpuData, first: int, last: int, partial_entry: int, partial_ratio: float, shadow_last: int) -> None:
+    def _renderRange(self, node: SceneNode, gpu_data: LayerGpuData, first: int, last: int, partial_entry: int, partial_ratio: float, shadow_last: int) -> None:
         """Draw the entries from first to last (both included), the segment of the partial entry being drawn only until the ratio of its length.
 
         The entries up to shadow_last are drawn as a shadow."""

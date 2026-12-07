@@ -5,7 +5,7 @@ import numpy
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from UM.Mesh.MeshBuilder import MeshBuilder
 from UM.Mesh.MeshData import MeshData
@@ -29,9 +29,9 @@ class LayerData:
     Immutable, use :py:class:`cura.LayerDataBuilder.LayerDataBuilder` to create one of these.
     """
 
-    FlagFirstPoint = 1  # The entry is the first point of a path.
-    FlagLastSegment = 2  # The entry is the start of the last segment of a path.
-    FlagEndPoint = 4  # The entry is the end point of a path: it does not start a segment.
+    FlagFirstPoint: int = 1  # The entry is the first point of a path.
+    FlagLastSegment: int = 2  # The entry is the start of the last segment of a path.
+    FlagEndPoint: int = 4  # The entry is the end point of a path: it does not start a segment.
 
     def __init__(self, points: numpy.ndarray, line_widths: numpy.ndarray, line_thicknesses: numpy.ndarray,
                  line_feedrates: numpy.ndarray, line_types: numpy.ndarray, extruders: numpy.ndarray,
@@ -57,32 +57,32 @@ class LayerData:
         :param layer_thicknesses: The thicknesses of the layers, with the same unit as the heights.
         :param material_colors: The [r, g, b, a] of each extruder, (E, 4) float32.
         """
-        self.points = points
-        self.line_widths = line_widths
-        self.line_thicknesses = line_thicknesses
-        self.line_feedrates = line_feedrates
-        self.line_types = line_types
-        self.extruders = extruders
-        self.print_attributes = print_attributes
-        self.flags = flags
-        self.path_starts = path_starts
-        self._layer_numbers = layer_numbers
-        self._layer_starts = layer_starts
-        self._layer_heights = layer_heights
-        self._layer_thicknesses = layer_thicknesses
-        self.material_colors = material_colors
+        self.points: numpy.ndarray = points
+        self.line_widths: numpy.ndarray = line_widths
+        self.line_thicknesses: numpy.ndarray = line_thicknesses
+        self.line_feedrates: numpy.ndarray = line_feedrates
+        self.line_types: numpy.ndarray = line_types
+        self.extruders: numpy.ndarray = extruders
+        self.print_attributes: numpy.ndarray = print_attributes
+        self.flags: numpy.ndarray = flags
+        self.path_starts: numpy.ndarray = path_starts
+        self._layer_numbers: numpy.ndarray = layer_numbers
+        self._layer_starts: numpy.ndarray = layer_starts
+        self._layer_heights: numpy.ndarray = layer_heights
+        self._layer_thicknesses: numpy.ndarray = layer_thicknesses
+        self.material_colors: numpy.ndarray = material_colors
 
-        self._layer_indices = {int(number): index for index, number in enumerate(layer_numbers)}
+        self._layer_indices: dict[int, int] = {int(number): index for index, number in enumerate(layer_numbers)}
         # The number of paths of each layer, to know the number of segments of each layer: one entry is the end point of each path
         path_index_of_layer_start = numpy.searchsorted(path_starts, layer_starts, side = "left")
-        self._layer_segment_counts = numpy.diff(layer_starts) - numpy.diff(path_index_of_layer_start)
-        self._path_index_of_layer_start = path_index_of_layer_start
+        self._layer_segment_counts: numpy.ndarray = numpy.diff(layer_starts) - numpy.diff(path_index_of_layer_start)
+        self._path_index_of_layer_start: numpy.ndarray = path_index_of_layer_start
 
-        self._segment_entries_cache = None  # type: Optional[Tuple[int, numpy.ndarray, numpy.ndarray]]
-        self._legacy_mesh_data = None  # type: Optional[MeshData]
-        self._render_data = None  # type: Optional[LayerRenderData]
-        self._render_data_lock = threading.Lock()
-        self._type_statistics = self._calculateTypeStatistics()
+        self._segment_entries_cache: tuple[int, numpy.ndarray, numpy.ndarray] | None = None
+        self._legacy_mesh_data: MeshData | None = None
+        self._render_data: LayerRenderData | None = None
+        self._render_data_lock: threading.Lock = threading.Lock()
+        self._type_statistics: dict[int, numpy.ndarray] = self._calculateTypeStatistics()
 
     def getEntryCount(self) -> int:
         """The total number of entries, the points of all the paths."""
@@ -90,7 +90,7 @@ class LayerData:
 
     # --- layers
 
-    def getLayers(self) -> List[int]:
+    def getLayers(self) -> list[int]:
         """The numbers of the layers, in increasing order. Some of them can be empty."""
         return [int(number) for number in self._layer_numbers]
 
@@ -105,7 +105,7 @@ class LayerData:
         """The thickness of a layer, with the same unit as its height."""
         return float(self._layer_thicknesses[self._layer_indices[layer_number]])
 
-    def getLayerEntryRange(self, layer_number: int) -> Tuple[int, int]:
+    def getLayerEntryRange(self, layer_number: int) -> tuple[int, int]:
         """The range of entries of the layer: from the first entry (included) to the last one (excluded)."""
         index = self._layer_indices[layer_number]
         return int(self._layer_starts[index]), int(self._layer_starts[index + 1])
@@ -117,7 +117,7 @@ class LayerData:
 
     # --- segments
 
-    def _getLayerPaths(self, layer_number: int) -> Tuple[numpy.ndarray, numpy.ndarray]:
+    def _getLayerPaths(self, layer_number: int) -> tuple[numpy.ndarray, numpy.ndarray]:
         """The first entry of each path of the layer and the cumulated number of segments at the end of each path"""
         if self._segment_entries_cache is not None and self._segment_entries_cache[0] == layer_number:
             return self._segment_entries_cache[1], self._segment_entries_cache[2]
@@ -158,7 +158,7 @@ class LayerData:
         """The feedrates of all the segments of a layer."""
         return self.line_feedrates[self.getLayerSegmentEntries(layer_number)]
 
-    def getHeadPosition(self, layer_number: int, path: float) -> Optional[numpy.ndarray]:
+    def getHeadPosition(self, layer_number: int, path: float) -> numpy.ndarray | None:
         """The position of the print head in a layer, after having done a given number of segments.
 
         :param path: The number of segments done, it can be fractional to be in the middle of a segment.
@@ -178,12 +178,12 @@ class LayerData:
 
     # The statistics of the segments of each line type, in this order: minimum and maximum feedrate, minimum and maximum width, maximum thickness,
     # minimum of the non-zero thicknesses, minimum and maximum flow rate.
-    __statistics_chunk_size = 1 << 22
+    __statistics_chunk_size: int = 1 << 22
 
-    def _calculateTypeStatistics(self) -> Dict[int, numpy.ndarray]:
+    def _calculateTypeStatistics(self) -> dict[int, numpy.ndarray]:
         """Calculate the statistics of the segments of each line type once, so that the ranges of values of the visible ones can be found quickly."""
 
-        def chunk_statistics(begin: int) -> Dict[int, numpy.ndarray]:
+        def chunk_statistics(begin: int) -> dict[int, numpy.ndarray]:
             end = min(begin + self.__statistics_chunk_size, len(self.points))
             is_segment = (self.flags[begin:end] & self.FlagEndPoint) == 0
             types = self.line_types[begin:end]
@@ -207,7 +207,7 @@ class LayerData:
             with ThreadPoolExecutor(max_workers = min(len(begins), os.cpu_count() or 1, 8)) as executor:  # numpy releases the GIL on the big arrays
                 chunk_results = list(executor.map(chunk_statistics, begins))
 
-        statistics = {}  # type: Dict[int, numpy.ndarray]
+        statistics: dict[int, numpy.ndarray] = {}
         for chunk_result in chunk_results:
             for line_type, values in chunk_result.items():
                 if line_type not in statistics:
@@ -218,7 +218,7 @@ class LayerData:
                     merged[[1, 3, 4, 7]] = numpy.maximum(merged[[1, 3, 4, 7]], values[[1, 3, 4, 7]])
         return statistics
 
-    def getValueRanges(self, visible_line_types: Sequence[int], extrusion_line_types: Sequence[int]) -> Optional[Dict[str, float]]:
+    def getValueRanges(self, visible_line_types: Sequence[int], extrusion_line_types: Sequence[int]) -> dict[str, float] | None:
         """The ranges of the values of the segments that are visible, to scale the color schemes.
 
         :param visible_line_types: The types of the segments that are visible.
@@ -289,14 +289,14 @@ class LayerData:
             self._legacy_mesh_data = MeshData(vertices = vertices, indices = numpy.arange(len(vertices), dtype = numpy.int32), attributes = attributes)
         return self._legacy_mesh_data
 
-    def getLegacyElementCounts(self) -> Dict[int, int]:
+    def getLegacyElementCounts(self) -> dict[int, int]:
         """The number of indices of each layer in the mesh of :py:meth:`getLegacyMeshData`, in layer order."""
         return {int(number): int(count) * 2 for number, count in zip(self._layer_numbers, self._layer_segment_counts)}
 
     # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createLayerMesh
-    __index_pattern = numpy.array([[0, 3, 2, 0, 1, 3]], dtype = numpy.int32)
-    __jump_types = (LineTypes.NoneType, ) + LineTypes.TravelTypes
-    __flat_types = (LineTypes.SkinType, LineTypes.InfillType, LineTypes.SupportInfillType, LineTypes.SupportInterfaceType)
+    __index_pattern: numpy.ndarray = numpy.array([[0, 3, 2, 0, 1, 3]], dtype = numpy.int32)
+    __jump_types: tuple[int, ...] = (LineTypes.NoneType, ) + LineTypes.TravelTypes
+    __flat_types: tuple[int, ...] = (LineTypes.SkinType, LineTypes.InfillType, LineTypes.SupportInfillType, LineTypes.SupportInterfaceType)
 
     def createLayerMesh(self, layer_number: int) -> MeshData:
         """Create a mesh with the extrusions of a layer (not the travel moves), as flat ribbons, with the color of their type."""

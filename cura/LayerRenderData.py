@@ -5,14 +5,14 @@ import math
 import numpy
 import os
 from concurrent.futures import ThreadPoolExecutor
-from typing import List, NamedTuple, Optional, Tuple, TYPE_CHECKING
+from typing import NamedTuple, TYPE_CHECKING
 
 from cura.LineTypes import LineTypes
 
 if TYPE_CHECKING:
     from cura.LayerData import LayerData
 
-_TRAVEL_TABLE = numpy.zeros(256, dtype = bool)  # By line type, faster than numpy.isin()
+_TRAVEL_TABLE: numpy.ndarray = numpy.zeros(256, dtype = bool)  # By line type, faster than numpy.isin()
 _TRAVEL_TABLE[list(LineTypes.TravelTypes)] = True
 
 
@@ -47,16 +47,16 @@ class LayerRenderData:
     The positions of the entries are the ones of the layer data (:py:attr:`cura.LayerData.LayerData.points`).
     """
 
-    StraightTurnAngle = 2.0  # The turns of less than this angle (degrees) do not need a joint: the gap would be invisible.
-    ChunkSize = 1 << 22  # The number of entries that are processed at once, by a single thread
+    StraightTurnAngle: float = 2.0  # The turns of less than this angle (degrees) do not need a joint: the gap would be invisible.
+    ChunkSize: int = 1 << 22  # The number of entries that are processed at once, by a single thread
 
-    def __init__(self, dimensions: Optional[numpy.ndarray], meta: Optional[numpy.ndarray], tip_entries: numpy.ndarray,
+    def __init__(self, dimensions: numpy.ndarray | None, meta: numpy.ndarray | None, tip_entries: numpy.ndarray,
                  joint_entries: numpy.ndarray, start_entries: numpy.ndarray) -> None:
-        self.dimensions = dimensions  # type: Optional[numpy.ndarray]  # (N, 4) float16
-        self.meta = meta  # type: Optional[numpy.ndarray]  # (N, 4) uint8
-        self.tip_entries = tip_entries  # uint32
-        self.joint_entries = joint_entries  # uint32
-        self.start_entries = start_entries  # uint32
+        self.dimensions: numpy.ndarray | None = dimensions  # (N, 4) float16
+        self.meta: numpy.ndarray | None = meta  # (N, 4) uint8
+        self.tip_entries: numpy.ndarray = tip_entries  # uint32
+        self.joint_entries: numpy.ndarray = joint_entries  # uint32
+        self.start_entries: numpy.ndarray = start_entries  # uint32
 
     @classmethod
     def getStraightTurnDot(cls) -> float:
@@ -71,7 +71,7 @@ class LayerRenderData:
         meta = numpy.empty((count, 4), dtype = numpy.uint8)
         straight_dot = cls.getStraightTurnDot()
 
-        def process(begin: int) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+        def process(begin: int) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
             own_end = min(begin + cls.ChunkSize, count)
             cls._pack(layer_data, begin, own_end, dimensions, meta)
             # One more entry before and two after, to see the segments that are around the ones of this chunk
@@ -82,7 +82,7 @@ class LayerRenderData:
         return cls(dimensions, meta, lists[0], lists[1], lists[2])
 
     @classmethod
-    def pack(cls, layer_data: "LayerData") -> Tuple[numpy.ndarray, numpy.ndarray]:
+    def pack(cls, layer_data: "LayerData") -> tuple[numpy.ndarray, numpy.ndarray]:
         """Calculate again the dimensions and the meta arrays (they can be released when they are not needed anymore)."""
         count = layer_data.getEntryCount()
         dimensions = numpy.empty((count, 4), dtype = numpy.float16)
@@ -91,7 +91,7 @@ class LayerRenderData:
         return dimensions, meta
 
     @staticmethod
-    def _map(function, items: List[int]) -> list:
+    def _map(function, items: list[int]) -> list:
         """Run a function for each item, in parallel when it is worth it: numpy releases the GIL for the big arrays."""
         if len(items) <= 1:
             return [function(item) for item in items]
@@ -110,7 +110,7 @@ class LayerRenderData:
         meta[begin:end, 3] = layer_data.flags[begin:end]
 
     @classmethod
-    def _findPlaces(cls, layer_data: "LayerData", begin: int, end: int, own_begin: int, own_end: int, straight_dot: float) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+    def _findPlaces(cls, layer_data: "LayerData", begin: int, end: int, own_begin: int, own_end: int, straight_dot: float) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
         """Find the tips, joints and starts of the entries from `begin` to `end`, only for the ones from `own_begin` to `own_end`."""
         from cura.LayerData import LayerData  # Circular import
 

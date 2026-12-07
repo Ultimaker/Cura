@@ -26,34 +26,38 @@ class LayerGpuData:
     """
 
     # The number of vertices that are drawn for each entry (the strip that makes a tube), and for each joint, tip and start cube (see layers3d_*.shader)
-    TubeVertexCount = 14
-    JointVertexCount = 6
-    TipVertexCount = 12
-    StartVertexCount = 14
+    TubeVertexCount: int = 14
+    JointVertexCount: int = 6
+    TipVertexCount: int = 12
+    StartVertexCount: int = 14
 
-    TextureUnitPositions = 0
-    TextureUnitDimensions = 1
-    TextureUnitMeta = 2
-    TextureUnitTips = 3
-    TextureUnitJoints = 4
-    TextureUnitStarts = 5
+    TextureUnitPositions: int = 0
+    TextureUnitDimensions: int = 1
+    TextureUnitMeta: int = 2
+    TextureUnitTips: int = 3
+    TextureUnitJoints: int = 4
+    TextureUnitStarts: int = 5
 
     def __init__(self, layer_data: LayerData) -> None:
         """Upload the layer data. An OpenGL context has to be current."""
 
-        self.entry_count = self._getUploadedEntryCount(layer_data)
+        self.entry_count: int = self._getUploadedEntryCount(layer_data)
         self._textures: list[BufferTexture] = []
+        self.tip_entries: numpy.ndarray = numpy.zeros(0, dtype = numpy.uint32)
+        self.joint_entries: numpy.ndarray = self.tip_entries
+        self.start_entries: numpy.ndarray = self.tip_entries
+        self.tip_count: int = 0
+        self.joint_count: int = 0
+        self.start_count: int = 0
 
         n = self.entry_count
         if n == 0:
-            self.tip_entries = self.joint_entries = self.start_entries = numpy.zeros(0, dtype = numpy.uint32)
-            self.tip_count = self.joint_count = self.start_count = 0
             return
 
         render_data = layer_data.getRenderData()
-        self.positions = self._createTexture(layer_data.points[:n], BufferTexture.Format.RGB32F)
-        self.dimensions = self._createTexture(render_data.dimensions[:n], BufferTexture.Format.RGBA16F)
-        self.meta = self._createTexture(render_data.meta[:n], BufferTexture.Format.RGBA8UI)
+        self.positions: BufferTexture = self._createTexture(layer_data.points[:n], BufferTexture.Format.RGB32F)
+        self.dimensions: BufferTexture = self._createTexture(render_data.dimensions[:n], BufferTexture.Format.RGBA16F)
+        self.meta: BufferTexture = self._createTexture(render_data.meta[:n], BufferTexture.Format.RGBA8UI)
 
         # The lists are sorted: only keep the entries that are uploaded. Their copy stays in the memory, to find the ones of a range of entries.
         self.tip_entries = render_data.tip_entries[:numpy.searchsorted(render_data.tip_entries, 2 * n, side = "left")]
@@ -62,9 +66,9 @@ class LayerGpuData:
         self.tip_count = len(self.tip_entries)
         self.joint_count = len(self.joint_entries)
         self.start_count = len(self.start_entries)
-        self.tips = self._createTexture(self._notEmpty(self.tip_entries), BufferTexture.Format.R32UI)
-        self.joints = self._createTexture(self._notEmpty(self.joint_entries), BufferTexture.Format.R32UI)
-        self.starts = self._createTexture(self._notEmpty(self.start_entries), BufferTexture.Format.R32UI)
+        self.tips: BufferTexture = self._createTexture(self._notEmpty(self.tip_entries), BufferTexture.Format.R32UI)
+        self.joints: BufferTexture = self._createTexture(self._notEmpty(self.joint_entries), BufferTexture.Format.R32UI)
+        self.starts: BufferTexture = self._createTexture(self._notEmpty(self.start_entries), BufferTexture.Format.R32UI)
         layer_data.releaseRenderData()  # It is in the GPU now
 
         size = sum(texture.getSizeInBytes() for texture in self._textures)
