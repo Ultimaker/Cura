@@ -261,6 +261,7 @@ class SimulationView(CuraView):
             #clear cache
             self._cumulative_line_duration = []
             layer_data = self.getLayerData()
+
             if layer_data is not None and layer_data.hasLayer(self.getCurrentLayer()):
                 line_lengths = layer_data.getLayerSegmentLengths(self.getCurrentLayer())
                 line_feedrates = layer_data.getLayerSegmentFeedrates(self.getCurrentLayer())
@@ -269,6 +270,7 @@ class SimulationView(CuraView):
                 moving = line_feedrates > 0.0
                 line_durations[moving] = line_lengths[moving] / line_feedrates[moving]
                 self._cumulative_line_duration = numpy.cumsum(line_durations / SimulationView.SIMULATION_FACTOR).tolist()
+
             # set current cached layer
             self._cumulative_line_duration_layer = self.getCurrentLayer()
 
@@ -699,16 +701,19 @@ class SimulationView(CuraView):
             ranges = layer_data.getValueRanges(visible_line_types, visible_line_types_with_extrusion)
             if ranges is None:  # No visible lines to take maximum or minimum of.
                 continue
+
             self._max_feedrate = max(ranges["max_feedrate"], self._max_feedrate)
             self._min_feedrate = min(ranges["min_feedrate"], self._min_feedrate)
             self._max_line_width = max(ranges["max_line_width"], self._max_line_width)
             self._min_line_width = min(ranges["min_line_width"], self._min_line_width)
             self._max_thickness = max(ranges["max_thickness"], self._max_thickness)
+
             if "min_thickness" in ranges:
                 self._min_thickness = min(ranges["min_thickness"], self._min_thickness)
             else:
                 # Sometimes, when importing a GCode the line thicknesses are zero and so the minimum (avoiding the zero) can't be calculated.
                 Logger.log("w", "Min thickness can't be calculated because all the values are zero")
+
             if "min_flow_rate" in ranges:
                 self._min_flow_rate = min(ranges["min_flow_rate"], self._min_flow_rate)
                 self._max_flow_rate = max(ranges["max_flow_rate"], self._max_flow_rate)
