@@ -46,9 +46,6 @@ class LayerGpuData:
         self.tip_entries: numpy.ndarray = numpy.zeros(0, dtype = numpy.uint32)
         self.joint_entries: numpy.ndarray = self.tip_entries
         self.start_entries: numpy.ndarray = self.tip_entries
-        self.tip_count: int = 0
-        self.joint_count: int = 0
-        self.start_count: int = 0
 
         n = self.entry_count
         if n == 0:
@@ -63,16 +60,10 @@ class LayerGpuData:
         self.tip_entries = render_data.tip_entries[:numpy.searchsorted(render_data.tip_entries, 2 * n, side = "left")]
         self.joint_entries = render_data.joint_entries[:numpy.searchsorted(render_data.joint_entries, n, side = "left")]
         self.start_entries = render_data.start_entries[:numpy.searchsorted(render_data.start_entries, n, side = "left")]
-        self.tip_count = len(self.tip_entries)
-        self.joint_count = len(self.joint_entries)
-        self.start_count = len(self.start_entries)
         self.tips: BufferTexture = self._createTexture(self._notEmpty(self.tip_entries), BufferTexture.Format.R32UI)
         self.joints: BufferTexture = self._createTexture(self._notEmpty(self.joint_entries), BufferTexture.Format.R32UI)
         self.starts: BufferTexture = self._createTexture(self._notEmpty(self.start_entries), BufferTexture.Format.R32UI)
         layer_data.releaseRenderData()  # It is in the GPU now
-
-        size = sum(texture.getSizeInBytes() for texture in self._textures)
-        Logger.log("d", "Uploaded %d points of toolpaths (%d tips, %d joints, %d starts) to the GPU, using %.1f MB", n, self.tip_count, self.joint_count, self.start_count, size / 1e6)
 
     @staticmethod
     def _notEmpty(values: numpy.ndarray) -> numpy.ndarray:

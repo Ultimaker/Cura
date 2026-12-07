@@ -25,7 +25,6 @@ class LineTypes:
     MoveWhileRetractingType: int = 12
     MoveWhileUnretractingType: int = 13
     StationaryRetractUnretract: int = 14
-    NumberOfTypes: int = 15
 
     TravelTypes: tuple[int, ...] = (MoveUnretractedType, MoveRetractedType, MoveWhileRetractingType, MoveWhileUnretractingType)
     """The types of the travel moves."""
