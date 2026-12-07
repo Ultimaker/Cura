@@ -4,7 +4,7 @@
 - Add a checkbox to easily disable the model checker
 
 * Bug fixes:
-- Fixed a security vulnerability where opening a specially crafted file from an untrusted source could cause code to run on your computer without your knowledge. This affects all Cura versions up to and including 5.14.0. For details, see CVE-2024-8374.
+- Fixed a security vulnerability where opening a specially crafted file from an untrusted source could cause code to run on your computer without your knowledge. This affects all Cura versions up to and including 5.14.0.
 - Fixed a UI layout issue where the action buttons to install a missing plugin were hidden, when loading a project file
 
 [5.14]
