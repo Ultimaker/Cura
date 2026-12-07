@@ -40,8 +40,8 @@ class _EntryRange(NamedTuple):
     lower_layers_last: int  # The last entry of the layers below the current one (that are the first ones), -1 if there is none
 
 
-class _LegacyElementOffsets(NamedTuple):
-    """The first element of each layer in the mesh of the compatibility mode, see LayerData.getLegacyMeshData()"""
+class _CompatibilityElementOffsets(NamedTuple):
+    """The first element of each layer in the mesh of the compatibility mode, see LayerData.getCompatibilityMeshData()"""
     layer_data: LayerData
     layers: list[int]
     offsets: numpy.ndarray
@@ -64,7 +64,7 @@ class SimulationPass(RenderPass):
         self._start_shader: ShaderProgram | None = None
         self._gpu_data: LayerGpuData | None = None  # The LayerGpuData of the layer data that is shown, with this layer data
         self._gpu_layer_data: LayerData | None = None
-        self._legacy_offsets: _LegacyElementOffsets | None = None  # For the layer data that is shown in the compatibility mode
+        self._compatibility_offsets: _CompatibilityElementOffsets | None = None  # For the layer data that is shown in the compatibility mode
         self._tool_handle_shader = None
         self._nozzle_shader = None
         self._disabled_shader = None
@@ -248,17 +248,17 @@ class SimulationPass(RenderPass):
 
     def _renderCompatibility(self, node: SceneNode, layer_data: LayerData, current_layer: int, current_path: float) -> None:
         """Render the layers with the line mesh of the compatibility mode, the current layer until the head."""
-        if self._legacy_offsets is None or self._legacy_offsets.layer_data is not layer_data:
-            counts = layer_data.getLegacyElementCounts()
+        if self._compatibility_offsets is None or self._compatibility_offsets.layer_data is not layer_data:
+            counts = layer_data.getCompatibilityElementCounts()
             offsets = numpy.concatenate(([0], numpy.cumsum(list(counts.values())))).astype(numpy.int64)
-            self._legacy_offsets = _LegacyElementOffsets(layer_data, list(counts.keys()), offsets)
-        layers, offsets = self._legacy_offsets.layers, self._legacy_offsets.offsets
+            self._compatibility_offsets = _CompatibilityElementOffsets(layer_data, list(counts.keys()), offsets)
+        layers, offsets = self._compatibility_offsets.layers, self._compatibility_offsets.offsets
         start = int(offsets[bisect.bisect_left(layers, self._layer_view.getMinimumLayer())])
         end = int(offsets[bisect.bisect_left(layers, current_layer)])
         # The last segment can be partial, it is shown entirely
         current_layer_end = end + min(int(math.ceil(current_path)) * 2, int(layer_data.getLayerSegmentCount(current_layer)) * 2)
 
-        mesh = layer_data.getLegacyMeshData()
+        mesh = layer_data.getCompatibilityMeshData()
         layers_batch = RenderBatch(self._current_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (start, end), backface_cull = True)
         layers_batch.addItem(node.getWorldTransformation(), mesh)
         layers_batch.render(self._scene.getActiveCamera())

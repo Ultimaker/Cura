@@ -79,7 +79,7 @@ class LayerData:
         self._path_index_of_layer_start: numpy.ndarray = path_index_of_layer_start
 
         self._segment_entries_cache: tuple[int, numpy.ndarray, numpy.ndarray] | None = None
-        self._legacy_mesh_data: MeshData | None = None
+        self._compatibility_mesh_data: MeshData | None = None
         self._render_data: LayerRenderData | None = None
         self._render_data_lock: threading.Lock = threading.Lock()
         self._type_statistics: dict[int, numpy.ndarray] = self._calculateTypeStatistics()
@@ -260,11 +260,11 @@ class LayerData:
                 self._render_data.dimensions = None
                 self._render_data.meta = None
 
-    def getLegacyMeshData(self) -> MeshData:
+    def getCompatibilityMeshData(self) -> MeshData:
         """The segments as a mesh of lines, for the compatibility mode: two vertices for each segment, with the attributes of the shader.
-        The range of indices of each layer are given by :py:meth:`getLegacyElementCounts`."""
+        The range of indices of each layer are given by :py:meth:`getCompatibilityElementCounts`."""
 
-        if self._legacy_mesh_data is None:
+        if self._compatibility_mesh_data is None:
             entries = numpy.flatnonzero((self.flags & self.FlagEndPoint) == 0)
             vertices = numpy.empty((len(entries) * 2, 3), dtype = numpy.float32)
             vertices[0::2] = self.points[entries]
@@ -278,11 +278,11 @@ class LayerData:
                 "line_types": {"value": perVertex(self.line_types), "opengl_name": "a_line_type", "opengl_type": "float"},
                 "print_attributes": {"value": perVertex(self.print_attributes), "opengl_name": "a_print_attributes", "opengl_type": "float"}
             }
-            self._legacy_mesh_data = MeshData(vertices = vertices, indices = numpy.arange(len(vertices), dtype = numpy.int32), attributes = attributes)
-        return self._legacy_mesh_data
+            self._compatibility_mesh_data = MeshData(vertices = vertices, indices = numpy.arange(len(vertices), dtype = numpy.int32), attributes = attributes)
+        return self._compatibility_mesh_data
 
-    def getLegacyElementCounts(self) -> dict[int, int]:
-        """The number of indices of each layer in the mesh of :py:meth:`getLegacyMeshData`, in layer order."""
+    def getCompatibilityElementCounts(self) -> dict[int, int]:
+        """The number of indices of each layer in the mesh of :py:meth:`getCompatibilityMeshData`, in layer order."""
         return {int(number): int(count) * 2 for number, count in zip(self._layer_numbers, self._layer_segment_counts)}
 
     # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createLayerMesh
