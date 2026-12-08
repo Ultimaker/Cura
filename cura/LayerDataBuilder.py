@@ -111,7 +111,10 @@ class LayerDataBuilder:
     @staticmethod
     def _buildFlagsAndExtruders(entry_count: int, path_starts: numpy.ndarray, path_extruders: list[int]) -> tuple[numpy.ndarray, numpy.ndarray]:
         """The flags (see LayerData.Flag*) and the extruders of all the entries, from the first entry and the extruder of each path."""
-        path_ends = numpy.append(path_starts[1:], entry_count).astype(numpy.int64)  # The first entry after each path
+        if len(path_starts) == 0:
+            return numpy.zeros(0, dtype = numpy.uint8), numpy.zeros(0, dtype = numpy.uint8)
+
+        path_ends = numpy.append(path_starts[1:], entry_count)  # The first entry after each path
         flags = numpy.zeros(entry_count, dtype = numpy.uint8)
         flags[path_starts] |= LayerData.FlagFirstPoint
         flags[path_ends - 2] |= LayerData.FlagLastSegment
