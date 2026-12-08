@@ -401,3 +401,14 @@ class SimulationPass(RenderPass):
             self._shadow = False
             self._old_current_layer = 0
             self._old_current_path = 0.0
+
+        if ((self._gpu_data is not None or self._compatibility_offsets is not None) and
+                not any(node.callDecoration("getLayerData") for node in DepthFirstIterator(self._scene.getRoot()))):
+            # Layer data has been removed, drop the associated gpu data
+            if self._gpu_data is not None:
+                OpenGL.getInstance().activateContext()  # The textures can only be destroyed with the context current
+                self._gpu_data.destroy()
+
+            self._gpu_data = None
+            self._gpu_layer_data = None
+            self._compatibility_offsets = None
