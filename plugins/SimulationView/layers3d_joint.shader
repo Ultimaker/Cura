@@ -33,7 +33,8 @@ vertex41core =
             return;
         }
         float side = (dot(vec3(-normal2.z, 0.0, normal2.x), normal) > 0.0) ? -1.0 : 1.0;  // The outer side is the one the path turns away from
-        vec3 up = vec3(0.0, 1.0, 0.0);
+        vec3 up_sum = segmentUp(start, end, normal) + segmentUp(start2, end2, normal2);
+        vec3 up = length(up_sum) > 0.001 ? normalize(up_sum) : segmentUp(start, end, normal);
         vec3 bisector = side * (normal + normal2);
         vec3 outer = length(bisector) > 0.001 ? normalize(bisector) : normalize(end - start);  // For a complete U-turn, the front
         vec3 corner1 = end + side * normal * size_x;  // The ring corners of the two tubes, at their exact position

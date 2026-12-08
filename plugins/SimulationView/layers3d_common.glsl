@@ -208,6 +208,13 @@ void segmentGeometry(int entry, out vec3 start, out vec3 end, out float size_x, 
     normal = (delta.x == 0.0 && delta.z == 0.0) ? normalize(vec3(1.0, 0.0, -1.0)) : normalize(vec3(delta.z, 0.0, -delta.x));
 }
 
+// The direction perpendicular to a segment and to its horizontal normal, that points to the top (for a vertical segment, it is horizontal).
+// With the normal, it makes the axes of the section of the tube.
+vec3 segmentUp(vec3 start, vec3 end, vec3 normal)
+{
+    return normalize(cross(end - start, normal));
+}
+
 // Is the extrusion segment connected to the segment that follows it (at_end) or precedes it, in its path, so that there is no free end?
 bool connected(int entry, bool at_end)
 {

@@ -43,7 +43,7 @@ vertex41core =
         segmentGeometry(entry, start, end, size_x, size_y, normal);
         vec3 center = at_end ? end : start;
         vec3 head = normalize(end - start);
-        vec3 up = vec3(0.0, 1.0, 0.0);
+        vec3 up = segmentUp(start, end, normal);
         vec3 position;
         vec3 vertex_normal;
         if (id == 0) { position = center - normal * size_x; vertex_normal = -normal; }
