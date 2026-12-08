@@ -82,8 +82,13 @@ class LayerGpuData:
 
         total = layer_data.getEntryCount()
 
-        # The limit of the size of the textures, and the number of vertices that can be drawn at once (a signed 32 bits integer)
-        limit = min(BufferTexture.getMaxTexelCount(), (2 ** 31 - 1) // cls.TubeVertexCount)
+        # Limit both point entries and tip candidates, as well as the draw's vertex count.
+        texture_limit = BufferTexture.getMaxTexelCount()
+        limit = min(texture_limit, (2 ** 31 - 1) // cls.TubeVertexCount)
+        tip_entries = layer_data.getRenderData().tip_entries
+        if len(tip_entries) > texture_limit:
+            # Exclude the entry containing the first tip that would exceed the texture limit.
+            limit = min(limit, int(tip_entries[texture_limit]) // 2)
         if total <= limit:
             return total
 
