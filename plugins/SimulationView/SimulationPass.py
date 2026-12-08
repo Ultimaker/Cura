@@ -55,6 +55,7 @@ class SimulationPass(RenderPass):
 
         self._layer_shader = None  # The shaders of the compatibility mode
         self._layer_shadow_shader = None
+        self._top_layers_shader: ShaderProgram | None = None  # Draws the meshes of the top layers of the compatibility mode, with their vertex colors
         self._current_shader = None # This shader will be the shadow or the normal depending if the user wants to see the paths or the layers
         self._shadow: bool = False  # Same for the 3D shaders: draw the layers below the current one as a shadow
         self._shaders: list[ShaderProgram] = []
@@ -94,6 +95,7 @@ class SimulationPass(RenderPass):
                 # The colors by line type are selected by the shader, out of the line type and print attributes of each segment.
                 # The compatibility mode shows the line type colors darker.
                 self._layer_shader.setUniformValueArray("u_line_type_colors", LineTypes.getColorPalette(0.5))
+                self._top_layers_shader = OpenGL.getInstance().createShaderProgram(Resources.getPath(Resources.Shaders, "default.shader"))
                 self._shaders = [self._layer_shader, self._layer_shadow_shader]
             else:
                 self._tube_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_tube.shader"))
@@ -216,17 +218,8 @@ class SimulationPass(RenderPass):
                     self._old_current_layer = self._layer_view.getCurrentLayer()
                     self._old_current_path = self._layer_view.getCurrentPath()
 
-                # Create a new batch that is not range-limited
-                batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid)
-
-                if self._compatibility_mode and self._layer_view.getCurrentLayerMesh():
-                    batch.addItem(node.getWorldTransformation(), self._layer_view.getCurrentLayerMesh())
-
-                if self._compatibility_mode and self._layer_view.getCurrentLayerJumps():
-                    batch.addItem(node.getWorldTransformation(), self._layer_view.getCurrentLayerJumps())
-
-                if len(batch.items) > 0:
-                    batch.render(self._scene.getActiveCamera())
+                if self._compatibility_mode:
+                    self._renderCompatibilityTopLayers(node)
 
         # The nozzle is drawn when once we know the correct position of the head,
         # but the user is not using the layer slider, and the compatibility mode is not enabled
@@ -268,6 +261,19 @@ class SimulationPass(RenderPass):
         current_layer_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (end, current_layer_end))
         current_layer_batch.addItem(node.getWorldTransformation(), mesh)
         current_layer_batch.render(self._scene.getActiveCamera())
+
+    def _renderCompatibilityTopLayers(self, node: SceneNode) -> None:
+        """Render the meshes of the top layers and of the travel moves of the current layer in the compatibility mode: they have their own colors."""
+        batch = RenderBatch(self._top_layers_shader, type = RenderBatch.RenderType.Solid)
+
+        if self._layer_view.getCurrentLayerMesh():
+            batch.addItem(node.getWorldTransformation(), self._layer_view.getCurrentLayerMesh())
+
+        if self._layer_view.getCurrentLayerJumps():
+            batch.addItem(node.getWorldTransformation(), self._layer_view.getCurrentLayerJumps())
+
+        if len(batch.items) > 0:
+            batch.render(self._scene.getActiveCamera())
 
     def _getGpuData(self, layer_data: LayerData) -> LayerGpuData:
         """The data of the layer data in the GPU, uploaded the first time and replacing the one of the previous layer data."""
