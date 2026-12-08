@@ -1,122 +1,124 @@
 # Copyright (c) 2015 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
-from .Layer import Layer
-from .LayerPolygon import LayerPolygon
-from UM.Mesh.MeshBuilder import MeshBuilder
-from .LayerData import LayerData
-
 import numpy
-from typing import Dict, Optional
+
+from cura.LayerData import LayerData
 
 
-class LayerDataBuilder(MeshBuilder):
-    """Builder class for constructing a :py:class:`cura.LayerData.LayerData` object"""
+class LayerDataBuilder:
+    """Builds the :py:class:`cura.LayerData.LayerData` of the toolpaths, path after path."""
 
     def __init__(self) -> None:
-        super().__init__()
-        self._layers = {}  # type: Dict[int, Layer]
-        self._element_counts = {}  # type: Dict[int, int]
+        self._paths: dict[int, list[tuple]] = {}  # The paths of each layer
+        self._heights: dict[int, float] = {}
+        self._thicknesses: dict[int, float] = {}
 
     def addLayer(self, layer: int) -> None:
-        if layer not in self._layers:
-            self._layers[layer] = Layer(layer)
-
-    def getLayer(self, layer: int) -> Optional[Layer]:
-        return self._layers.get(layer)
-
-    def getLayers(self) -> Dict[int, Layer]:
-        return self._layers
-
-    def getElementCounts(self) -> Dict[int, int]:
-        return self._element_counts
+        """Declare a layer, that can stay empty."""
+        if layer not in self._paths:
+            self._paths[layer] = []
 
     def setLayerHeight(self, layer: int, height: float) -> None:
-        if layer not in self._layers:
-            self.addLayer(layer)
-
-        self._layers[layer].setHeight(height)
+        """Set the height of a layer, in the unit of the source: microns for the engine, mm for g-code."""
+        self.addLayer(layer)
+        self._heights[layer] = height
 
     def setLayerThickness(self, layer: int, thickness: float) -> None:
-        if layer not in self._layers:
-            self.addLayer(layer)
+        """Set the thickness of a layer, in the same unit as its height."""
+        self.addLayer(layer)
+        self._thicknesses[layer] = thickness
 
-        self._layers[layer].setThickness(thickness)
+    def addPath(self, layer: int, extruder: int, points: numpy.ndarray, line_types: numpy.ndarray, line_widths: numpy.ndarray,
+                line_thicknesses: numpy.ndarray, line_feedrates: numpy.ndarray, print_attributes: numpy.ndarray | None = None) -> None:
+        """Add a path to a layer. The arrays are not copied, they should not be modified after this.
 
-    def build(self, material_color_map, line_type_brightness = 1.0):
+        :param layer: The number of the layer.
+        :param extruder: The extruder of the path.
+        :param points: The N + 1 points of the path, (N + 1, 3).
+        :param line_types: The types of the N segments, see LineTypes.
+        :param line_widths: The widths of the N segments.
+        :param line_thicknesses: The thicknesses of the N segments.
+        :param line_feedrates: The feedrates of the N segments.
+        :param print_attributes: The print attribute flags of the N segments (see PrintSegmentAttributes), no attribute if not given.
+        """
+        if len(points) < 2:
+            return  # No segment
+
+        self.addLayer(layer)
+        self._paths[layer].append((extruder, points, line_types, line_widths, line_thicknesses, line_feedrates, print_attributes))
+
+    def build(self, material_color_map: numpy.ndarray) -> LayerData:
         """Return the layer data as :py:class:`cura.LayerData.LayerData`.
 
         :param material_color_map: [r, g, b, a] for each extruder row.
-        :param line_type_brightness: compatibility layer view uses line type brightness of 0.5
         """
 
-        vertex_count = 0
-        index_count = 0
-        for layer, data in self._layers.items():
-            vertex_count += data.lineMeshVertexCount()
-            index_count += data.lineMeshElementCount()
+        layer_numbers = sorted(self._paths)
+        entry_count = sum(len(path[1]) for layer in layer_numbers for path in self._paths[layer])
 
-        vertices = numpy.empty((vertex_count, 3), numpy.float32)
-        line_dimensions = numpy.empty((vertex_count, 2), numpy.float32)
-        colors = numpy.empty((vertex_count, 4), numpy.float32)
-        indices = numpy.empty((index_count, 2), numpy.int32)
-        feedrates = numpy.empty((vertex_count), numpy.float32)
-        extruders = numpy.empty((vertex_count), numpy.float32)
-        line_types = numpy.empty((vertex_count), numpy.float32)
+        points = numpy.zeros((entry_count, 3), dtype = numpy.float32)
+        line_widths = numpy.zeros(entry_count, dtype = numpy.float32)
+        line_thicknesses = numpy.zeros(entry_count, dtype = numpy.float32)
+        line_feedrates = numpy.zeros(entry_count, dtype = numpy.float32)
+        line_types = numpy.zeros(entry_count, dtype = numpy.uint8)
+        print_attributes = numpy.zeros(entry_count, dtype = numpy.uint8)  # Only the 8 first flags of PrintSegmentAttributes
+        arrays = (points, line_types, line_widths, line_thicknesses, line_feedrates, print_attributes)
+        path_starts, path_extruders, layer_starts = self._fillArrays(layer_numbers, arrays)
 
-        vertex_offset = 0
-        index_offset = 0
-        for layer, data in sorted(self._layers.items()):
-            vertex_offset, index_offset = data.build(vertex_offset, index_offset, vertices, colors, line_dimensions, feedrates, extruders, line_types, indices)
-            self._element_counts[layer] = data.elementCount
+        path_starts = numpy.array(path_starts, dtype = numpy.int64)
+        flags, extruders = self._buildFlagsAndExtruders(entry_count, path_starts, path_extruders)
 
-        self.addVertices(vertices)
-        colors[:, 0:3] *= line_type_brightness
-        self.addColors(colors)
-        self.addIndices(indices.flatten())
+        return LayerData(points, line_widths, line_thicknesses, line_feedrates, line_types, extruders, print_attributes, flags,
+                         path_starts, numpy.array(layer_numbers, dtype = numpy.int64), numpy.array(layer_starts, dtype = numpy.int64),
+                         numpy.array([self._heights.get(layer, 0.0) for layer in layer_numbers], dtype = numpy.float64),
+                         numpy.array([self._thicknesses.get(layer, 0.0) for layer in layer_numbers], dtype = numpy.float64),
+                         numpy.asarray(material_color_map, dtype = numpy.float32))
 
-        # Note: we're using numpy indexing here.
-        # See also: https://docs.scipy.org/doc/numpy/reference/arrays.indexing.html
-        material_colors = numpy.zeros((line_dimensions.shape[0], 4), dtype=numpy.float32)
-        for extruder_nr in range(material_color_map.shape[0]):
-            material_colors[extruders == extruder_nr] = material_color_map[extruder_nr]
-        # Set material_colors with indices where line_types (also numpy array) == MoveUnretractedType
-        material_colors[line_types == LayerPolygon.MoveUnretractedType] = colors[line_types == LayerPolygon.MoveUnretractedType]
-        material_colors[line_types == LayerPolygon.MoveRetractedType] = colors[line_types == LayerPolygon.MoveRetractedType]
-        material_colors[line_types == LayerPolygon.MoveWhileRetractingType] = colors[
-            line_types == LayerPolygon.MoveWhileRetractingType]
-        material_colors[line_types == LayerPolygon.MoveWhileUnretractingType] = colors[
-            line_types == LayerPolygon.MoveWhileUnretractingType]
+    def _fillArrays(self, layer_numbers: list[int], arrays: tuple[numpy.ndarray, ...]) -> tuple[list[int], list[int], list[int]]:
+        """Copy the paths of the layers, one after the other, in the arrays of the entries.
 
-        attributes = {
-            "line_dimensions": {
-                "value": line_dimensions,
-                "opengl_name": "a_line_dim",
-                "opengl_type": "vector2f"
-                },
-            "extruders": {
-                "value": extruders,
-                "opengl_name": "a_extruder",
-                "opengl_type": "float"  # Strangely enough, the type has to be float while it is actually an int.
-                },
-            "colors": {
-                "value": material_colors,
-                "opengl_name": "a_material_color",
-                "opengl_type": "vector4f"
-                },
-            "line_types": {
-                "value": line_types,
-                "opengl_name": "a_line_type",
-                "opengl_type": "float"
-                },
-            "feedrates": {
-                "value": feedrates,
-                "opengl_name": "a_feedrate",
-                "opengl_type": "float"
-                }
-            }
+        :param arrays: The points, line types, widths, thicknesses, feedrates and print attributes of the entries.
+        :return: The first entry of each path, the extruder of each path, and the first entry of each layer followed by the number of entries.
+        """
+        points, line_types, line_widths, line_thicknesses, line_feedrates, print_attributes = arrays
+        path_starts = []
+        path_extruders = []
+        layer_starts = []
+        offset = 0
 
-        return LayerData(vertices=self.getVertices(), normals=self.getNormals(), indices=self.getIndices(),
-                        colors=self.getColors(), uvs=self.getUVCoordinates(), file_name=self.getFileName(),
-                        center_position=self.getCenterPosition(), layers=self._layers,
-                        element_counts=self._element_counts, attributes=attributes)
+        for layer in layer_numbers:
+            layer_starts.append(offset)
+
+            for extruder, path_points, path_types, widths, thicknesses, feedrates, attributes in self._paths[layer]:
+                end = offset + len(path_points) - 1  # The end point of the last segment has its entry too
+                points[offset:end + 1] = path_points
+                line_types[offset:end] = path_types.ravel()
+                line_widths[offset:end] = widths.ravel()
+                line_thicknesses[offset:end] = thicknesses.ravel()
+                line_feedrates[offset:end] = feedrates.ravel()
+
+                if attributes is not None and len(attributes) > 0:  # One value for all the segments, or one for each one
+                    print_attributes[offset:end] = attributes
+
+                path_starts.append(offset)
+                path_extruders.append(extruder)
+                offset = end + 1
+
+        layer_starts.append(offset)
+        return path_starts, path_extruders, layer_starts
+
+    @staticmethod
+    def _buildFlagsAndExtruders(entry_count: int, path_starts: numpy.ndarray, path_extruders: list[int]) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """The flags (see LayerData.Flag*) and the extruders of all the entries, from the first entry and the extruder of each path."""
+        if len(path_starts) == 0:
+            return numpy.zeros(0, dtype = numpy.uint8), numpy.zeros(0, dtype = numpy.uint8)
+
+        path_ends = numpy.append(path_starts[1:], entry_count)  # The first entry after each path
+        flags = numpy.zeros(entry_count, dtype = numpy.uint8)
+        flags[path_starts] |= LayerData.FlagFirstPoint
+        flags[path_ends - 2] |= LayerData.FlagLastSegment
+        flags[path_ends - 1] |= LayerData.FlagEndPoint
+        extruders = numpy.repeat(numpy.array(path_extruders, dtype = numpy.uint8), path_ends - path_starts)
+
+        return flags, extruders

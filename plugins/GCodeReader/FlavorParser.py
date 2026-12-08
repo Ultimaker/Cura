@@ -17,7 +17,7 @@ from UM.i18n import i18nCatalog
 from cura.CuraApplication import CuraApplication
 from cura.LayerDataBuilder import LayerDataBuilder
 from cura.LayerDataDecorator import LayerDataDecorator
-from cura.LayerPolygon import LayerPolygon
+from cura.LineTypes import LineTypes
 from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Scene.GCodeListDecorator import GCodeListDecorator
 from cura.Settings.ExtruderManager import ExtruderManager
@@ -57,7 +57,7 @@ class FlavorParser:
     def _clearValues(self) -> None:
         self._extruder_number = 0
         self._extrusion_length_offset = [0] * self.MAX_EXTRUDER_COUNT # type: List[float]
-        self._layer_type = LayerPolygon.Inset0Type
+        self._layer_type = LineTypes.Inset0Type
         self._layer_number = 0
         self._previous_z = 0 # type: float
         self._layer_data_builder = LayerDataBuilder()
@@ -112,9 +112,6 @@ class FlavorParser:
             self._layer_data_builder.addLayer(self._layer_number)
             self._layer_data_builder.setLayerHeight(self._layer_number, path[0][2])
             self._layer_data_builder.setLayerThickness(self._layer_number, layer_thickness)
-            this_layer = self._layer_data_builder.getLayer(self._layer_number)
-            if not this_layer:
-                return False
         except ValueError:
             return False
         count = len(path)
@@ -133,20 +130,17 @@ class FlavorParser:
             if i > 0:
                 line_feedrates[i - 1] = point[3]
                 line_types[i - 1] = point[5]
-                if point[5] in [LayerPolygon.MoveUnretractedType,
-                                LayerPolygon.MoveRetractedType,
-                                LayerPolygon.MoveWhileRetractingType,
-                                LayerPolygon.MoveWhileUnretractingType]:
+                if point[5] in [LineTypes.MoveUnretractedType,
+                                LineTypes.MoveRetractedType,
+                                LineTypes.MoveWhileRetractingType,
+                                LineTypes.MoveWhileUnretractingType]:
                     line_widths[i - 1] = 0.1
                     line_thicknesses[i - 1] = 0.0 # Travels are set as zero thickness lines
                 else:
                     line_widths[i - 1] = self._calculateLineWidth(points[i], points[i-1], extrusion_values[i], extrusion_values[i-1], layer_thickness)
             i += 1
 
-        this_poly = LayerPolygon(self._extruder_number, line_types, points, line_widths, line_thicknesses, line_feedrates)
-        this_poly.buildCache()
-
-        this_layer.polygons.append(this_poly)
+        self._layer_data_builder.addPath(self._layer_number, self._extruder_number, points, line_types, line_widths, line_thicknesses, line_feedrates)
         return True
 
     def _createEmptyLayer(self, layer_number: int) -> None:
@@ -199,7 +193,7 @@ class FlavorParser:
                 path.append([x, y, z, f, new_extrusion_value + self._extrusion_length_offset[self._extruder_number], self._layer_type])  # extrusion
                 self._previous_extrusion_value = new_extrusion_value
             else:
-                path.append([x, y, z, f, new_extrusion_value + self._extrusion_length_offset[self._extruder_number], LayerPolygon.MoveRetractedType])  # retraction
+                path.append([x, y, z, f, new_extrusion_value + self._extrusion_length_offset[self._extruder_number], LineTypes.MoveRetractedType])  # retraction
             e[self._extruder_number] = new_extrusion_value
 
             # Only when extruding we can determine the latest known "layer height" which is the difference in height between extrusions
@@ -208,9 +202,9 @@ class FlavorParser:
                 self._current_layer_thickness = z - self._previous_z # allow a tiny overlap
                 self._previous_z = z
         elif self._previous_extrusion_value > e[self._extruder_number]:
-            path.append([x, y, z, f, e[self._extruder_number] + self._extrusion_length_offset[self._extruder_number], LayerPolygon.MoveRetractedType])
+            path.append([x, y, z, f, e[self._extruder_number] + self._extrusion_length_offset[self._extruder_number], LineTypes.MoveRetractedType])
         else:
-            path.append([x, y, z, f, e[self._extruder_number] + self._extrusion_length_offset[self._extruder_number], LayerPolygon.MoveUnretractedType])
+            path.append([x, y, z, f, e[self._extruder_number] + self._extrusion_length_offset[self._extruder_number], LineTypes.MoveUnretractedType])
         return self._position(x, y, z, f, e)
 
 
@@ -397,21 +391,21 @@ class FlavorParser:
             if line.find(self._type_keyword) == 0:
                 type = line[len(self._type_keyword):].strip()
                 if type == "WALL-INNER":
-                    self._layer_type = LayerPolygon.InsetXType
+                    self._layer_type = LineTypes.InsetXType
                 elif type == "WALL-OUTER":
-                    self._layer_type = LayerPolygon.Inset0Type
+                    self._layer_type = LineTypes.Inset0Type
                 elif type == "SKIN":
-                    self._layer_type = LayerPolygon.SkinType
+                    self._layer_type = LineTypes.SkinType
                 elif type == "SKIRT":
-                    self._layer_type = LayerPolygon.SkirtType
+                    self._layer_type = LineTypes.SkirtType
                 elif type == "SUPPORT":
-                    self._layer_type = LayerPolygon.SupportType
+                    self._layer_type = LineTypes.SupportType
                 elif type == "FILL":
-                    self._layer_type = LayerPolygon.InfillType
+                    self._layer_type = LineTypes.InfillType
                 elif type == "SUPPORT-INTERFACE":
-                    self._layer_type = LayerPolygon.SupportInterfaceType
+                    self._layer_type = LineTypes.SupportInterfaceType
                 elif type == "PRIME-TOWER":
-                    self._layer_type = LayerPolygon.PrimeTowerType
+                    self._layer_type = LineTypes.PrimeTowerType
                 else:
                     Logger.log("w", "Encountered a unknown type (%s) while parsing g-code.", type)
 
@@ -422,7 +416,7 @@ class FlavorParser:
                     self._createPolygon(self._current_layer_thickness, current_path, self._extruder_offsets.get(self._extruder_number, [0, 0]))
                     current_path.clear()
                     # Start the new layer at the end position of the last layer
-                    current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LayerPolygon.MoveUnretractedType])
+                    current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LineTypes.MoveUnretractedType])
 
                     # When using a raft, the raft layers are stored as layers < 0, it mimics the same behavior
                     # as in ProcessSlicedLayersJob
@@ -464,9 +458,9 @@ class FlavorParser:
 
                     # When changing tool, store the end point of the previous path, then process the code and finally
                     # add another point with the new position of the head.
-                    current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LayerPolygon.MoveUnretractedType])
+                    current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LineTypes.MoveUnretractedType])
                     current_position = self.processTCode(global_stack, T, line, current_position, current_path)
-                    current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LayerPolygon.MoveUnretractedType])
+                    current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LineTypes.MoveUnretractedType])
 
             if line.startswith("M"):
                 M = self._getInt(line, "M")

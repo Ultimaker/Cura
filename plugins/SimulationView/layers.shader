@@ -11,17 +11,39 @@ vertex =
     attribute highp float a_extruder;
     attribute highp float a_line_type;
     attribute highp vec4 a_vertex;
-    attribute lowp vec4 a_color;
+    attribute highp float a_print_attributes;
     attribute lowp vec4 a_material_color;
 
     varying lowp vec4 v_color;
     varying float v_line_type;
 
+    // Color of the segments, by line type and color variant (see LineTypes.getColorPalette(), NumberOfColorVariants is 3)
+    uniform highp vec4 u_line_type_colors[45];
+
+    // Selects the color of a segment out of its line type and its print attributes (flags of PrintSegmentAttributes: 1 is overhanging, 2 is bridging)
+    // This has to be consistent with LineTypes.getColorPalette()
+    vec4 lineTypeColor(float line_type, float print_attributes)
+    {
+        float type_index = min(floor(line_type + 0.5), 14.0);
+        bool overhanging = mod(print_attributes, 2.0) > 0.5;
+        bool bridging = mod(floor(print_attributes * 0.5), 2.0) > 0.5;
+        int variant = 0;
+        if (type_index == 1.0 || type_index == 2.0)  // Inset0Type and InsetXType
+        {
+            variant = bridging ? 2 : (overhanging ? 1 : 0);
+        }
+        else if (type_index == 3.0 && bridging)  // SkinType
+        {
+            variant = 1;
+        }
+        return u_line_type_colors[int(type_index) * 3 + variant];
+    }
+
     void main()
     {
         gl_Position = u_projectionMatrix * u_viewMatrix * u_modelMatrix * a_vertex;
         // shade the color depending on the extruder index
-        v_color = a_color;
+        v_color = lineTypeColor(a_line_type, a_print_attributes);
         // 8, 9, 12 and 13 are travel moves
         if ((a_line_type != 8.0) && (a_line_type != 9.0) && (a_line_type != 12.0) && (a_line_type != 13.0)) {
             v_color = (a_extruder == u_active_extruder) ? v_color : vec4(u_shade_factor * v_color.rgb, v_color.a);
@@ -92,16 +114,38 @@ vertex41core =
     in highp float a_extruder;
     in highp float a_line_type;
     in highp vec4 a_vertex;
-    in lowp vec4 a_color;
+    in highp float a_print_attributes;
     in lowp vec4 a_material_color;
 
     out lowp vec4 v_color;
     out float v_line_type;
 
+    // Color of the segments, by line type and color variant (see LineTypes.getColorPalette(), NumberOfColorVariants is 3)
+    uniform highp vec4 u_line_type_colors[45];
+
+    // Selects the color of a segment out of its line type and its print attributes (flags of PrintSegmentAttributes: 1 is overhanging, 2 is bridging)
+    // This has to be consistent with LineTypes.getColorPalette()
+    vec4 lineTypeColor(float line_type, float print_attributes)
+    {
+        float type_index = min(floor(line_type + 0.5), 14.0);
+        bool overhanging = mod(print_attributes, 2.0) > 0.5;
+        bool bridging = mod(floor(print_attributes * 0.5), 2.0) > 0.5;
+        int variant = 0;
+        if (type_index == 1.0 || type_index == 2.0)  // Inset0Type and InsetXType
+        {
+            variant = bridging ? 2 : (overhanging ? 1 : 0);
+        }
+        else if (type_index == 3.0 && bridging)  // SkinType
+        {
+            variant = 1;
+        }
+        return u_line_type_colors[int(type_index) * 3 + variant];
+    }
+
     void main()
     {
         gl_Position = u_projectionMatrix * u_viewMatrix * u_modelMatrix * a_vertex;
-        v_color = a_color;
+        v_color = lineTypeColor(a_line_type, a_print_attributes);
         if ((a_line_type != 8) && (a_line_type != 9) && (a_line_type != 12) && (a_line_type != 13)) {
             v_color = (a_extruder == u_active_extruder) ? v_color : vec4(u_shade_factor * v_color.rgb, v_color.a);
         }
@@ -170,7 +214,7 @@ u_projectionMatrix = projection_matrix
 
 [attributes]
 a_vertex = vertex
-a_color = color
+a_print_attributes = print_attributes
 a_extruder = extruder
 a_line_type = line_type
 a_material_color = material_color
