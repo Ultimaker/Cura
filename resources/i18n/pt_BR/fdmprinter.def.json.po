@@ -92,9 +92,7 @@ msgstr "Camadas adaptativas fazem a computação das alturas de camada depender 
 
 msgctxt "infill_wall_line_count description"
 msgid "Add extra walls around the infill area. Such walls can make top/bottom skin lines sag down less which means you need less top/bottom skin layers for the same quality at the cost of some extra material.\nThis feature can combine with the Connect Infill Polygons to connect all the infill into a single extrusion path without the need for travels or retractions if configured right."
-msgstr ""
-"Adiciona paredes extras em torno da área de preenchimento. Tais paredes podem fazer filetes de contorno de topo e base afundarem menos, o que significa que você precisará de menos camadas de contorno de topo e base para a mesma qualidade, à custa de algum material extra."
-"Este recurso pode combinar com o Conectar Polígonos de Preenchimento para conectar todo o preenchimento em um único caminho de extrusão sem a necessidade de percursos ou retrações se os ajustes forem consistentes."
+msgstr "Adiciona paredes extras em torno da área de preenchimento. Tais paredes podem fazer filetes de contorno de topo e base afundarem menos, o que significa que você precisará de menos camadas de contorno de topo e base para a mesma qualidade, à custa de algum material extra.\nEste recurso pode combinar com o Conectar Polígonos de Preenchimento para conectar todo o preenchimento em um único caminho de extrusão sem a necessidade de percursos ou retrações se os ajustes forem consistentes."
 
 msgctxt "platform_adhesion description"
 msgid "Adhesion"
@@ -1226,13 +1224,11 @@ msgstr "Sabor de G-Code"
 
 msgctxt "machine_end_gcode description"
 msgid "G-code commands to be executed at the very end - separated by \n."
-msgstr ""
-"Comandos G-Code a serem executados no final da impressão - separados por \\ n."
+msgstr "Comandos G-Code a serem executados no final da impressão - separados por \\n."
 
 msgctxt "machine_start_gcode description"
 msgid "G-code commands to be executed at the very start - separated by \n."
-msgstr ""
-"Comandos G-Code a serem executados no início da impressão - separados por \\ n."
+msgstr "Comandos G-Code a serem executados no início da impressão - separados por \\n."
 
 msgctxt "material_guid description"
 msgid "GUID of the material. This is set automatically."
@@ -1996,9 +1992,7 @@ msgstr "Faz a posição de purga do extrusor absoluta ao invés de relativa à �
 
 msgctxt "layer_0_z_overlap description"
 msgid "Make the first and second layer of the model overlap in the Z direction to compensate for the filament lost in the airgap. All models above the first model layer will be shifted down by this amount.\nIt may be noted that sometimes the second layer is printed below initial layer because of this setting. This is intended behavior"
-msgstr ""
-"Faz a primeira e segunda camadas do modelo se sobreporem na direção Z para compensar pelo filamento perdido no vão de ar. Todos os modelos sobre a primeira camada de modelo serão deslocados pra baixo por essa quantidade."
-"Deve ser notado que algumas vezes a segunda camada é impressa abaixo da camada inicial por causa deste ajuste. Este é o comportamento pretendido"
+msgstr "Faz a primeira e segunda camadas do modelo se sobreporem na direção Z para compensar pelo filamento perdido no vão de ar. Todos os modelos sobre a primeira camada de modelo serão deslocados pra baixo por essa quantidade.\nDeve ser notado que algumas vezes a segunda camada é impressa abaixo da camada inicial por causa deste ajuste. Este é o comportamento pretendido"
 
 msgctxt "meshfix description"
 msgid "Make the meshes more suited for 3D printing."
@@ -4186,9 +4180,7 @@ msgstr "A distância horizontal entre o primeiro filete de brim e o contorno da 
 
 msgctxt "skirt_gap description"
 msgid "The horizontal distance between the skirt and the first layer of the print.\nThis is the minimum distance. Multiple skirt lines will extend outwards from this distance."
-msgstr ""
-"A distância horizontal entre o skirt a primeira camada da impressão."
-"Esta é a distância mínima. Linhas múltiplas de skirt estenderão além desta distância."
+msgstr "A distância horizontal entre o skirt a primeira camada da impressão.\nEsta é a distância mínima. Linhas múltiplas de skirt estenderão além desta distância."
 
 msgctxt "lightning_infill_straightening_angle description"
 msgid "The infill lines are straightened out to save on printing time. This is the maximum angle of overhang allowed across the length of the infill line."
