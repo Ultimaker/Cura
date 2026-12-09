@@ -7,7 +7,7 @@
 ------------------------------------------------------------------------------------------------------------------------------
     Authored By: GregValiant (Greg Foresi) September of 2026
     This script is strictly for use in 'One-at-a-Time' mode.
-    ~ This script will take the ';LAYER:0's' (and any raft layers) of each model and group them into a new single layer.  That group will become ";LAYER:0" and will print completely before each separate print is completed in the normal "One-at-a-Time" mode.
+    ~ This script will take the ';LAYER:0's' (and any raft layers) of each model and group them into a new single layer.  That group will become ";LAYER:0" and will print completely (in 'All-at-Once' mode) before each separate print is completed in 'One-at-a-Time' mode.
     ~ Please note:  Layers will be moved around and re-ordered.  That might confuse other post processors that are using the Layer Count.  The layers will also be renumbered so the Cura Preview of the Gcode file will be correct.
 
     Rules:
@@ -39,6 +39,17 @@ class BaseLayersFirst(Script):
                     "type": "bool",
                     "default_value": true,
                     "enabled": true
+                },
+                "script_option":
+                {
+                    "label": "Script Options",
+                    "description": "'Base Layers 1st' will shuffle the 'Initial Layers' of a One-at-a-Time file so that all the Layer:0s (and any raft layers) print first.  'Renumber Only' will simply renumber the layers so the file will preview as an 'One-at-a-Time' file.  Either option allows the Gcode to preview correctly in Cura.",
+                    "type": "enum",
+                    "options": {
+                        "base_layers_first": "Base Layers 1st",
+                        "renumber_only": "Renumber Only" },
+                    "default_value": "base_layers_first",
+                    "enabled": "base_layers_first_enabled"
                 }
             }
         }"""
@@ -48,7 +59,7 @@ class BaseLayersFirst(Script):
         script_is_enabled = bool(self.getSettingValueByKey("base_layers_first_enabled"))
         if not script_is_enabled:
             data[0] += ";  [Base Layers First] Not enabled\n"
-            Logger.info(f"\n\n[Base Layers First] Not enabled\n")
+            Logger.info(f"\n[Base Layers First] Not enabled")
             return data
 
         # Exit if the data has already been post-processed, or if it is a Gcode file.
@@ -90,6 +101,12 @@ class BaseLayersFirst(Script):
             data[0] += ";  [Base Layers First] Did not run.  Print Sequence must be 'One At A Time'.\n"
             return data
 
+        # If the script_option is renumber only...
+        script_option = self.getSettingValueByKey("script_option")
+        if script_option == "renumber_only" and one_at_a_time:
+            self._RenumberOnly(data)
+            return data
+
         # Define additional variables.
         self.speed_z_hop = int(self.extruder[self.active_extruder].getProperty("speed_z_hop", "value") * 60)
         self.max_accel_z = self.extruder[self.active_extruder].getProperty("machine_max_acceleration_z", "value")
@@ -104,6 +121,11 @@ class BaseLayersFirst(Script):
         self.has_heated_bed = self.global_stack.getProperty("machine_heated_bed", "value")
         self.layer_0_total_time = 0.0
         self.new_travel_list = []
+        if "UltiGCode" in self.global_stack.getProperty("machine_gcode_flavor", "value"):
+            self.UltiGCode = True
+        else:
+            self.UltiGCode = False
+        self.machine_nozzle_temp_enabled = self.global_stack.getProperty("machine_nozzle_temp_enabled", "value")
         absolute_extrusion = not bool(self.global_stack.getProperty("relative_extrusion", "value"))
 
         # A check to insure the user knows that 'Raft' combined with 'PauseAtHeight' doesn't work.  The script will exit.
@@ -129,7 +151,7 @@ class BaseLayersFirst(Script):
 
         # If the bed adhesion is set to 'Raft' then the Z needs to be synced.
         if self.raft_enabled:
-            data = self._FixHeightOfRaft(data)
+            data = self._FixHeightWithRaft(data)
 
         # Add the "extrude from" location to each portion of the new layer:0 to insure continuity
         data = self._ExtrudeFromLocation(data)
@@ -149,14 +171,14 @@ class BaseLayersFirst(Script):
 
         # Combine all raft layers and all layer 0's as the new Layer:0
         layer_0_result = self._AssembleLayer0String(data)
-        layer_0_str = layer_0_result[0]
-        data = layer_0_result[1]
+        data = layer_0_result[0]
+        layer_0_str = layer_0_result[1]
 
         # This goes here because it has to run after the layer_0_str is defined.
         if not self.raft_enabled:
-            new_code = self._FixHeightWithoutRaft(layer_0_str, data)
-            layer_0_str = new_code[0]
-            data = new_code[1]
+            new_code = self._FixHeightWithoutRaft(data, layer_0_str)
+            data = new_code[0]
+            layer_0_str = new_code[1]
 
         # Go through the new combined LAYER:0 and remove any extraneous Layer:0 lines.
         new_code = self._FixLayer0String(data, layer_0_str)
@@ -166,9 +188,11 @@ class BaseLayersFirst(Script):
         # Fix the elapsed times to sync with the layer re-ordering.
         data = self._FixInitLayerTimes(data, layer_0_str)
 
-        # 1. Set the temperatures for Layer:0 to 'Initial Layer Print Temperature' and 'Initial Layer Bed Temperature' and then reset to 'Print/Bed Temps' for Layer:1.
-        # 2. The original LAYER:0 is replaced with the 'layer_0_str' in this function.
-        data[2] = self._SetTemperatures(layer_0_str)
+        # Re-insert the 'Initial Layer Print Temperature' and 'Initial Layer Bed Temperature' in Layer:0.
+        layer_0_str = self._SetTemperatures(layer_0_str)
+
+        # Replace the original LAYER:0 with the 'layer_0_str'.
+        data[2] = layer_0_str
 
         # Remove the temporary delta time from the layer:0 elapsed time line
         data[2] = self._FixTimeLine(data[2])
@@ -241,13 +265,15 @@ class BaseLayersFirst(Script):
                 break
             if ";LAYER:" in alt_data[index]:
                 lines = layer.split("\n")
-                        lines.insert(1, e_list[index])
+                lines.insert(1, e_list[index])
                 alt_data[index] = "\n".join(lines)
         return alt_data
 
     def _AdjustLayer1Height(self, alt_data):
         # This gets the actual Layer:1 height from the move at the end of Layer:0 and copies it to the start of layer:1 to sync the Z.
         for index, layer in enumerate(alt_data):
+            if index < 2:
+                continue
             if ";LAYER:1\n" in alt_data[index]:
                 prev_lines = alt_data[index-1].split("\n")
                 prev_lines.reverse()
@@ -300,6 +326,9 @@ class BaseLayersFirst(Script):
                 continue
             lines = layer.split("\n")
             for ldex, line in enumerate(lines):
+                # Break when 'Pause' code is encountered so the temperature lines are not removed.
+                if ";TYPE:CUSTOM" in line:
+                    break
                 try:
                     if lines[ldex].startswith("M104 S") or lines[ldex].startswith("M109 S") or lines[ldex].startswith("M140"):
                         indices_to_delete.append(ldex)
@@ -380,7 +409,7 @@ class BaseLayersFirst(Script):
         layer_0_str = "\n".join(layer_0_list)
         layer_0_str += new_time_str
         alt_data.insert(2, layer_0_str)
-        return layer_0_str, alt_data
+        return alt_data, layer_0_str
 
     def _FixLayer0String(self, alt_data, layer_0_str):
         # Go through the new Initial Layer and fix all the other Time Elapsed lines
@@ -398,6 +427,7 @@ class BaseLayersFirst(Script):
             if ";LAYER:0" in line or ";LAYER:-" in line:
                 start_now = True
                 add_z_move = True
+            layer_0_str = "\n".join(layer_0_list)
         return alt_data, layer_0_str
 
     def _FixInitLayerTimes(self, alt_data, layer_0_str):
@@ -417,14 +447,14 @@ class BaseLayersFirst(Script):
         return alt_data
 
     def _AddTravelLines(self, alt_data):
-        # Insert the lateral move line and the vertical move line before the start of each 'lAYER:1'
+        # Insert the lateral move line and the vertical move line at the start of each 'LAYER:1'
         count = 0
         for num, layer in enumerate(alt_data):
             if ";LAYER:1\n" in layer:
-                lines = alt_data[num-1].split("\n")
-                lines.insert(len(lines)-2, f"{self.new_travel_list[count]}")
+                lines = alt_data[num].split("\n")
+                lines.insert(1, f"{self.new_travel_list[count]}")
                 count += 1
-                alt_data[num-1] = "\n".join(lines)
+                alt_data[num] = "\n".join(lines)
         return alt_data
 
     def _RenumberLayers(self, alt_data):
@@ -439,7 +469,7 @@ class BaseLayersFirst(Script):
             alt_data[num] = "\n".join(lines)
 
         # Add a comment to the Layer:0 line
-        replacement_str = ";LAYER:0 ; BLF Combined layer (all LAYER:0's"
+        replacement_str = ";LAYER:0\n;    layer_0 is now a ; BLF Combined layer (all LAYER:0's"
         if self.raft_enabled:
             replacement_str += " and raft layers)\n"
         else:
@@ -450,8 +480,12 @@ class BaseLayersFirst(Script):
     def _SetTemperatures(self, layer_0_str):
         # The layer temperatures are re-inserted here
         layer_0_list = layer_0_str.split("\n")
-        init_insertion_string = f"M104 S{round(self.matl_print_temp_0)}; BLF Print Temp Initial Layer"
-        main_insertion_string = f"M104 S{round(self.matl_print_temp)}; BLF Print Temp"
+        init_insertion_string = ""
+        main_insertion_string = ""
+        # Don't make the insertion if the firmware is UltiGcode or if temperature is not enabled
+        if not self.UltiGCode and self.machine_nozzle_temp_enabled:
+            init_insertion_string = f"M104 S{round(self.matl_print_temp_0)}; BLF Print Temp Initial Layer"
+            main_insertion_string = f"M104 S{round(self.matl_print_temp)}; BLF Print Temp"
         if self.has_heated_bed:
             init_insertion_string += f"\nM140 S{round(self.matl_bed_temp_0)}; BLF Bed Temp Initial Layer"
             main_insertion_string += f"\nM140 S{round(self.matl_bed_temp)}; BLF Bed Temp"
@@ -460,9 +494,9 @@ class BaseLayersFirst(Script):
         layer_0_str = "\n".join(layer_0_list)
         return layer_0_str
 
-    def _FixTimeLine(self, lay_0):
+    def _FixTimeLine(self, new_layer_0):
         # Fix the TIME_ELAPSED line at the end of new lAYER:0.
-        lines = lay_0.split("\n")
+        lines = new_layer_0.split("\n")
         for index, line in enumerate(lines):
             if index < 3:
                 continue
@@ -470,10 +504,10 @@ class BaseLayersFirst(Script):
                 lines.pop(index)
             if "TIME_DELTA:" in line:
                 lines[index] = line.split("TIME_DELTA:")[0].strip()
-        lay_0 = "\n".join(lines)
-        return lay_0
+        new_layer_0 = "\n".join(lines)
+        return new_layer_0
 
-    def _FixHeightOfRaft(self, alt_data):
+    def _FixHeightWithRaft(self, alt_data):
         # When Raft is enabled the top can vary and consequently each LAYER:1 Z height must be adjusted prior to shuffling layers
         for index, layer in enumerate(alt_data):
             if index < 2:
@@ -496,7 +530,7 @@ class BaseLayersFirst(Script):
                                     break
         return alt_data
 
-    def _FixHeightWithoutRaft(self, layer_0_str, alt_data):
+    def _FixHeightWithoutRaft(self, alt_data, layer_0_str):
         # When Raft is NOT enabled.
         counter = layer_0_str.count("MESH:NONMESH") - 1
         lines = layer_0_str.split("\n")
@@ -529,7 +563,7 @@ class BaseLayersFirst(Script):
                         break
                 lines.reverse()
                 alt_data[index] = "\n".join(lines)
-        return layer_0_str, alt_data
+        return alt_data, layer_0_str
 
     def _FormatString(self, any_gcode_str: str):
         # I like when things are neat and lined up.  Makes the Gcode easier to read.
@@ -549,3 +583,11 @@ class BaseLayersFirst(Script):
                 temp_lines[temp_index] = temp_line[1:].replace(temp_line[1:].split(";")[0], ";" + temp_line[1:].split(";")[0] + str(" " * (gap_len - 1 - len(temp_line[1:].split(";")[0]))), 1)
         any_gcode_str = "\n".join(temp_lines)
         return any_gcode_str
+
+    def _RenumberOnly(self, alt_data):
+        lay_num = 0
+        for index, layer in enumerate(alt_data):
+            if ";LAYER:" in layer:
+                alt_data[index] = re.sub(";LAYER:(-?\d+)", f";LAYER:{lay_num}", layer)
+                lay_num += 1
+        return alt_data
