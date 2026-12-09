@@ -26,6 +26,8 @@ class ModelChecker(QObject, Extension):
     onUpdated = pyqtSignal()
     """Signal that gets emitted when a warning is computed."""
 
+    _show_model_warning_preference = "view/show_model_warning"
+
     def __init__(self) -> None:
         super().__init__()
 
@@ -34,8 +36,11 @@ class ModelChecker(QObject, Extension):
         self._caution_message = Message("", #Message text gets set when the message gets shown, to display the models in question.
             lifetime = 0,
             title = catalog.i18nc("@info:title", "3D Model Assistant"),
+            option_text = catalog.i18nc("@info:option_text", "Do not show this message again"),
+            option_state = False,
             message_type = Message.MessageType.WARNING)
         self._caution_message.actionTriggered.connect(self._onMessageActionTriggered)
+        self._caution_message.optionToggled.connect(self._onMessagePreference)
 
         self._change_timer = QTimer()
         self._change_timer.setInterval(200)
@@ -45,6 +50,7 @@ class ModelChecker(QObject, Extension):
         Application.getInstance().initializationFinished.connect(self._pluginsInitialized)
         Application.getInstance().getController().getScene().sceneChanged.connect(self._onChanged)
         Application.getInstance().globalContainerStackChanged.connect(self._onChanged)
+        Application.getInstance().getPreferences().addPreference(self._show_model_warning_preference, True)
 
         self._unhandled_slice = False
         Application.getInstance().getBackend().backendStateChange.connect(self._onSliceState)
@@ -52,11 +58,16 @@ class ModelChecker(QObject, Extension):
         self._last_checker_job = None
         self._current_warnings = {}
 
+    def _onMessagePreference(self, checked: bool) -> None:
+        Application.getInstance().getPreferences().setValue(self._show_model_warning_preference, not checked)
+
     def _onSliceState(self, state: BackendState) -> None:
         self._unhandled_slice |= (state == BackendState.Processing)
         self._onChanged()
 
     def _onChanged(self, *args, **kwargs) -> None:
+        if not Application.getInstance().getPreferences().getValue(self._show_model_warning_preference):
+            return
         if len(args) != 0 and isinstance(args[0], Camera):  # Ignore camera updates.
             return
         self._change_timer.start()

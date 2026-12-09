@@ -2412,7 +2412,7 @@
                     "default_value": 0.1,
                     "minimum_value": "resolveOrValue('layer_height') / 2 if infill_line_distance > 0 else -999999",
                     "maximum_value_warning": "0.75 * machine_nozzle_size",
-                    "maximum_value": "resolveOrValue('layer_height') * 8 if infill_line_distance > 0 else 999999",
+                    "maximum_value": "(resolveOrValue('layer_height') if (infill_pattern == 'concentric') else (resolveOrValue('layer_height') * 8) if infill_line_distance > 0 else 999999)",
                     "value": "resolveOrValue('layer_height')",
                     "enabled": "infill_sparse_density > 0",
                     "limit_to_extruder": "infill_extruder_nr",
@@ -2509,7 +2509,7 @@
                     "maximum_value": "math.sqrt(machine_max_feedrate_x ** 2 + machine_max_feedrate_y ** 2)",
                     "maximum_value_warning": "300",
                     "default_value": 15,
-                    "value": "bridge_skin_speed",
+                    "value": "bridge_skin_speed if (bridge_settings_enabled) else (speed_infill / 2)",
                     "enabled": "skin_support",
                     "settable_per_mesh": true,
                     "settable_per_extruder": true
@@ -2520,7 +2520,7 @@
                     "description": "When printing skin support regions, the amount of material extruded is multiplied by this value.",
                     "unit": "%",
                     "default_value": 60,
-                    "value": "bridge_skin_material_flow",
+                    "value": "bridge_skin_material_flow if (bridge_settings_enabled) else infill_material_flow",
                     "type": "float",
                     "minimum_value": "5",
                     "minimum_value_warning": "50",
@@ -2535,7 +2535,7 @@
                     "description": "The density of the skin support layer. Values less than 100 will increase the gaps between the lines.",
                     "unit": "%",
                     "default_value": 100,
-                    "value": "bridge_skin_density",
+                    "value": "bridge_skin_density if (bridge_settings_enabled) else 50",
                     "type": "float",
                     "minimum_value": "5",
                     "minimum_value_warning": "20",
@@ -2552,7 +2552,7 @@
                     "minimum_value": "0",
                     "maximum_value": "100",
                     "default_value": 100,
-                    "value": "bridge_fan_speed",
+                    "value": "bridge_fan_speed if (bridge_settings_enabled) else (100 if (cool_fan_enabled) else 0)",
                     "type": "float",
                     "enabled": "skin_support and cool_fan_enabled",
                     "settable_per_mesh": true,
@@ -2563,7 +2563,7 @@
                     "label": "Interlace Skin Support Lines",
                     "description": "When enabled, skin support lines will be printed interlaced, i.e. in 2 monotonic passes so that adjacent lines won't be printed just after each other. The lines of the first pass then have more time to cool down and are stronger when the second pass is added.",
                     "default_value": false,
-                    "value": "bridge_interlace_lines",
+                    "value": "bridge_interlace_lines if (bridge_settings_enabled) else False",
                     "type": "bool",
                     "enabled": "skin_support",
                     "settable_per_mesh": true,
@@ -5750,7 +5750,7 @@
                     "maximum_value_warning": "support_line_distance / support_line_width",
                     "enabled": "support_line_distance > 0 and support_pattern != 'zigzag'",
                     "limit_to_extruder": "support_infill_extruder_nr",
-                    "settable_per_mesh": true
+                    "settable_per_mesh": false
                 },
                 "support_interface_wall_count":
                 {
@@ -9257,7 +9257,7 @@
                 "wall_overhang_angle":
                 {
                     "label": "Overhanging Wall Angle",
-                    "description": "Walls that overhang more than this angle will be printed using overhanging wall settings. When the value is 90, no walls will be treated as overhanging. Overhang that gets supported by support will not be treated as overhang either. Furthermore, any line that's less than half overhanging will also not be treated as overhang.",
+                    "description": "Walls that overhang more than this angle will be printed using overhanging wall settings. When the value is 90, no walls will be treated as overhanging. Furthermore, any line that's less than half overhanging will also not be treated as overhang.",
                     "unit": "\u00b0",
                     "type": "float",
                     "minimum_value": "0",
