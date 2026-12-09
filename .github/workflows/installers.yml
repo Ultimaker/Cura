@@ -26,6 +26,10 @@ on:
         type: boolean
 
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   installers:
     name: Create installers

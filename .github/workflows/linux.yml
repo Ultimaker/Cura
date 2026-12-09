@@ -36,6 +36,10 @@ on:
           - ubuntu-24.04
           - self-hosted-Ubuntu24-X64
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   linux-installer:
     uses: ultimaker/cura-workflows/.github/workflows/cura-installer-linux.yml@main
