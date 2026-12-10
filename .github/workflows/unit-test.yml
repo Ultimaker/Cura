@@ -60,7 +60,5 @@ jobs:
     uses: ultimaker/cura-workflows/.github/workflows/unit-test.yml@main
     with:
       test_use_pytest: true
-      conan_extra_args: >-
-        -c 'tools.cmake.cmaketoolchain:extra_variables={"CMAKE_POLICY_VERSION_MINIMUM": {"value": "3.5", "cache": True, "type": "STRING"}}'
       package_overrides: ${{ needs.find-ticket-packages.outputs.package_overrides || '' }}
     secrets: inherit
