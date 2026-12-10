@@ -11,6 +11,7 @@ from UM.FastConfigParser import FastConfigParser
 from cura.CuraApplication import CuraApplication  # To compare against the current SettingVersion.
 from UM.Settings.DefinitionContainer import DefinitionContainer
 from UM.Settings.InstanceContainer import InstanceContainer
+from UM.Settings.SettingFunction import SettingFunction
 from UM.VersionUpgradeManager import VersionUpgradeManager
 
 
@@ -148,6 +149,24 @@ def test_validateVariantProfiles(file_name):
     except Exception as e:
         # File can't be read, header sections missing, whatever the case, this shouldn't happen!
         assert False, "Got an exception while reading the file {file_name}: {err}".format(file_name = file_name, err = str(e))
+
+
+@pytest.mark.parametrize("file_name", quality_filepaths + variant_filepaths + intent_filepaths)
+def test_formulasAreAccepted(file_name):
+    """Every formula in a profile must be accepted by the setting function sandbox.
+
+    Profiles are also loaded from 3MF files, so the sandbox must not reject formulas that we ship ourselves.
+    """
+
+    CuraApplication._initializeSettingFunctions(MagicMock())  # Registers the same operators that are available in the application.
+
+    with open(file_name, encoding = "utf-8") as data:
+        result = InstanceContainer._readAndValidateSerialized(data.read())
+
+    values = result["values"] if "values" in result else {}
+    for key, value in values.items():
+        if value.strip().startswith("="):
+            assert SettingFunction(value[1:]).isValid(), f"The formula of {key} in {file_name} is not accepted: {value}"
 
 
 @pytest.mark.parametrize("file_name", quality_filepaths + variant_filepaths + intent_filepaths)
