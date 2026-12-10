@@ -248,7 +248,7 @@
         "support_interface_height": { "default_value": 0.8 },
         "support_interface_pattern": { "default_value": "lines" },
         "support_material_flow": { "value": "max(0, material_flow - 5)" },
-        "support_z_distance": { "default_value": 0.18 },
+        "support_z_distance": { "default_value": "layer_height" },
         "switch_extruder_retraction_amount": { "value": 16.5 },
         "switch_extruder_retraction_speeds": { "default_value": 28.0 },
         "top_skin_preshrink": { "value": 0.0 },
