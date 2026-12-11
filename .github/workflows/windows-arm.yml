@@ -35,6 +35,10 @@ on:
         options:
           - self-hosted-Windows-ARM64
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   windows-installer:
     uses: ultimaker/cura-workflows/.github/workflows/cura-installer-windows-arm.yml@main

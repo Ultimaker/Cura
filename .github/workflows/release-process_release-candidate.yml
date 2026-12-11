@@ -19,6 +19,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: write
+  id-token: write
 jobs:
   parse-version:
     name: Parse input version string
