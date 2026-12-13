@@ -165,16 +165,18 @@ class ThreeMFWriter(MeshWriter):
                 # Don't try to compress texture file, because the PNG is pretty much as compact as it will get
                 archive.writestr(texture_file, packed_texture)
 
-                savitar_mesh_data.setUVCoordinatesPerVertexAsBytes(uv_coordinates_array, texture_path, scene)
+                # OPC part names must be absolute (leading slash), otherwise strict parsers (e.g. Windows Explorer thumbnail handler) reject the package
+                texture_part_name = f"/{texture_path}"
+                savitar_mesh_data.setUVCoordinatesPerVertexAsBytes(uv_coordinates_array, texture_part_name, scene)
 
                 # Add texture relation to model relations file
                 if model_relations_element is not None:
                     ET.SubElement(model_relations_element, "Relationship",
-                                  Target=texture_path, Id=f"rel{len(model_relations_element)+1}",
+                                  Target=texture_part_name, Id=f"rel{len(model_relations_element)+1}",
                                   Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dtexture")
 
                 if content_types_element is not None:
-                    ET.SubElement(content_types_element, "Override", PartName=texture_path,
+                    ET.SubElement(content_types_element, "Override", PartName=texture_part_name,
                                   ContentType="application/vnd.ms-package.3dmanufacturing-3dmodeltexture")
 
             savitar_node.setMeshData(savitar_mesh_data)
