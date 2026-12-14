@@ -93,7 +93,7 @@ class LayerGpuData:
             return total
 
         count = 0
-        for layer_number in layer_data.getLayers():
+        for layer_number in range(layer_data.getLayerCount()):
             layer_end = layer_data.getLayerEntryRange(layer_number)[1]
 
             if layer_end > limit:

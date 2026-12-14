@@ -54,8 +54,8 @@ class LayerDataBuilder:
         :param material_color_map: [r, g, b, a] for each extruder row.
         """
 
-        layer_numbers = sorted(self._paths)
-        entry_count = sum(len(path[1]) for layer in layer_numbers for path in self._paths[layer])
+        layer_numbers = list(range(max(self._paths) + 1)) if self._paths else []  # The layers that were not declared are empty
+        entry_count = sum(len(path[1]) for layer in self._paths for path in self._paths[layer])
 
         points = numpy.zeros((entry_count, 3), dtype = numpy.float32)
         line_widths = numpy.zeros(entry_count, dtype = numpy.float32)
@@ -70,7 +70,7 @@ class LayerDataBuilder:
         flags, extruders = self._buildFlagsAndExtruders(entry_count, path_starts, path_extruders)
 
         return LayerData(points, line_widths, line_thicknesses, line_feedrates, line_types, extruders, print_attributes, flags,
-                         path_starts, numpy.array(layer_numbers, dtype = numpy.int64), numpy.array(layer_starts, dtype = numpy.int64),
+                         path_starts, numpy.array(layer_starts, dtype = numpy.int64),
                          numpy.array([self._heights.get(layer, 0.0) for layer in layer_numbers], dtype = numpy.float64),
                          numpy.array([self._thicknesses.get(layer, 0.0) for layer in layer_numbers], dtype = numpy.float64),
                          numpy.asarray(material_color_map, dtype = numpy.float32))

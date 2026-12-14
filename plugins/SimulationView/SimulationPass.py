@@ -21,7 +21,6 @@ from cura.LayerData import LayerData
 from cura.LayerRenderData import LayerRenderData
 from cura.LineTypes import LineTypes
 
-import bisect
 import os.path
 import numpy
 from typing import NamedTuple
@@ -43,7 +42,6 @@ class _EntryRange(NamedTuple):
 class _CompatibilityElementOffsets(NamedTuple):
     """The first element of each layer in the mesh of the compatibility mode, see LayerData.getCompatibilityMeshData()"""
     layer_data: LayerData
-    layers: list[int]
     offsets: numpy.ndarray
 
 
@@ -242,13 +240,12 @@ class SimulationPass(RenderPass):
     def _renderCompatibility(self, node: SceneNode, layer_data: LayerData, current_layer: int, current_path: float) -> None:
         """Render the layers with the line mesh of the compatibility mode, the current layer until the head."""
         if self._compatibility_offsets is None or self._compatibility_offsets.layer_data is not layer_data:
-            counts = layer_data.getCompatibilityElementCounts()
-            offsets = numpy.concatenate(([0], numpy.cumsum(list(counts.values())))).astype(numpy.int64)
-            self._compatibility_offsets = _CompatibilityElementOffsets(layer_data, list(counts.keys()), offsets)
+            self._compatibility_offsets = _CompatibilityElementOffsets(layer_data, layer_data.getCompatibilityElementOffsets())
 
-        layers, offsets = self._compatibility_offsets.layers, self._compatibility_offsets.offsets
-        start = int(offsets[bisect.bisect_left(layers, self._layer_view.getMinimumLayer())])
-        end = int(offsets[bisect.bisect_left(layers, current_layer)])
+        offsets = self._compatibility_offsets.offsets
+        layer_count = layer_data.getLayerCount()
+        start = int(offsets[min(max(self._layer_view.getMinimumLayer(), 0), layer_count)])
+        end = int(offsets[min(max(current_layer, 0), layer_count)])
 
         # The last segment can be partial, it is shown entirely
         current_layer_end = end + min(int(math.ceil(current_path)) * 2, int(layer_data.getLayerSegmentCount(current_layer)) * 2)
@@ -309,16 +306,16 @@ class SimulationPass(RenderPass):
     def _getEntryRange(self, layer_data: LayerData, current_layer: int, current_path: float) -> _EntryRange:
         """The entries that are drawn: the layers are one after the other in the entries, so the layers below the current one (from the
         minimum layer) and the current layer until the head make a single range."""
-        layers = layer_data.getLayers()
+        layer_count = layer_data.getLayerCount()
         first = -1
         last = -1
         lower_layers_last = -1
-        first_layer_index = bisect.bisect_left(layers, self._layer_view.getMinimumLayer())
-        last_layer_index = bisect.bisect_left(layers, current_layer) - 1
+        first_layer = min(max(self._layer_view.getMinimumLayer(), 0), layer_count)
+        last_layer = min(max(current_layer, 0), layer_count) - 1
 
-        if first_layer_index <= last_layer_index:
-            first = layer_data.getLayerEntryRange(layers[first_layer_index])[0]
-            last = layer_data.getLayerEntryRange(layers[last_layer_index])[1] - 1
+        if first_layer <= last_layer:
+            first = layer_data.getLayerEntryRange(first_layer)[0]
+            last = layer_data.getLayerEntryRange(last_layer)[1] - 1
             lower_layers_last = last
 
         partial_entry = -1

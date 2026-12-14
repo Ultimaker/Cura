@@ -1,6 +1,5 @@
 # Copyright (c) 2021 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
-import math
 import sys
 
 from PyQt6.QtCore import Qt
@@ -314,7 +313,7 @@ class SimulationView(CuraView):
             has_gcode_decorator = node.getDecorator(GCodeListDecorator) is not None
             
             # Process all layers at once
-            for layer_id in layer_data.getLayers():
+            for layer_id in range(layer_data.getLayerCount()):
                 # If node has GCodeListDecorator, heights are already in millimeters (from gcode)
                 if has_gcode_decorator:
                     # Special case for layer 0: FlavorParser may get wrong Z coordinate (startup position)
@@ -619,7 +618,7 @@ class SimulationView(CuraView):
             self.setActivity(True)
             min_layer_number = sys.maxsize
             max_layer_number = -sys.maxsize
-            for layer_id in layer_data.getLayers():
+            for layer_id in range(layer_data.getLayerCount()):
 
                 # If a layer doesn't contain any segments, skip it (for infill meshes taller than print objects
                 if layer_data.getLayerSegmentCount(layer_id) < 1:

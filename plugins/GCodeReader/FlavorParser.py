@@ -373,7 +373,7 @@ class FlavorParser:
         current_path = [] #type: List[List[float]]
         min_layer_number = 0
         negative_layers = 0
-        previous_layer = 0
+        previous_layer = -1
         self._previous_extrusion_value = 0.0
 
         for line in stream.split("\n"):
@@ -431,6 +431,7 @@ class FlavorParser:
                     # In case there is a gap in the layer count, empty layers are created
                     for empty_layer in range(previous_layer + 1, layer_number):
                         self._createEmptyLayer(empty_layer)
+                    self._layer_data_builder.addLayer(layer_number)  # Even if its path is invalid, the layers have to be contiguous
 
                     self._layer_number = layer_number
                     previous_layer = layer_number

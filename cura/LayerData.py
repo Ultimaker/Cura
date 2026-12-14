@@ -35,7 +35,7 @@ class LayerData:
     def __init__(self, points: numpy.ndarray, line_widths: numpy.ndarray, line_thicknesses: numpy.ndarray,
                  line_feedrates: numpy.ndarray, line_types: numpy.ndarray, extruders: numpy.ndarray,
                  print_attributes: numpy.ndarray, flags: numpy.ndarray, path_starts: numpy.ndarray,
-                 layer_numbers: numpy.ndarray, layer_starts: numpy.ndarray, layer_heights: numpy.ndarray,
+                 layer_starts: numpy.ndarray, layer_heights: numpy.ndarray,
                  layer_thicknesses: numpy.ndarray, material_colors: numpy.ndarray) -> None:
         """Use the builder to create the layer data.
 
@@ -50,7 +50,6 @@ class LayerData:
         :param print_attributes: The print attributes flags of the segments, see PrintSegmentAttributes (uint8).
         :param flags: The flags of the entries, see the Flag* constants (uint8).
         :param path_starts: The index of the first entry of each path, in increasing order.
-        :param layer_numbers: The numbers of the layers, in increasing order.
         :param layer_starts: The index of the first entry of each layer, followed by the total number of entries.
         :param layer_heights: The heights of the layers, as given by the source (microns for the engine, mm for g-code).
         :param layer_thicknesses: The thicknesses of the layers, with the same unit as the heights.
@@ -65,13 +64,12 @@ class LayerData:
         self.print_attributes: numpy.ndarray = print_attributes
         self.flags: numpy.ndarray = flags
         self.path_starts: numpy.ndarray = path_starts
-        self._layer_numbers: numpy.ndarray = layer_numbers
         self._layer_starts: numpy.ndarray = layer_starts
         self._layer_heights: numpy.ndarray = layer_heights
         self._layer_thicknesses: numpy.ndarray = layer_thicknesses
         self.material_colors: numpy.ndarray = material_colors
 
-        self._layer_indices: dict[int, int] = {int(number): index for index, number in enumerate(layer_numbers)}
+        self._layer_count: int = len(layer_starts) - 1  # The layers are numbered from 0 without gaps, so the number of a layer is its index
         # The number of paths of each layer, to know the number of segments of each layer: one entry is the end point of each path
         path_index_of_layer_start = numpy.searchsorted(path_starts, layer_starts, side = "left")
         self._layer_segment_counts: numpy.ndarray = numpy.diff(layer_starts) - numpy.diff(path_index_of_layer_start)
@@ -87,39 +85,36 @@ class LayerData:
         """The total number of entries, the points of all the paths."""
         return len(self.points)
 
-    def getLayers(self) -> list[int]:
-        """The numbers of the layers, in increasing order. Some of them can be empty."""
-        return [int(number) for number in self._layer_numbers]
+    def getLayerCount(self) -> int:
+        """The number of layers, some of them can be empty. They are numbered from 0 to this number (excluded), without gaps."""
+        return self._layer_count
 
     def hasLayer(self, layer_number: int) -> bool:
-        return layer_number in self._layer_indices
+        return 0 <= layer_number < self._layer_count
 
     def getLayerHeight(self, layer_number: int) -> float:
         """The height of a layer, as given by the source: in microns for the engine, in mm for g-code."""
-        return float(self._layer_heights[self._layer_indices[layer_number]])
+        return float(self._layer_heights[layer_number])
 
     def getLayerThickness(self, layer_number: int) -> float:
         """The thickness of a layer, with the same unit as its height."""
-        return float(self._layer_thicknesses[self._layer_indices[layer_number]])
+        return float(self._layer_thicknesses[layer_number])
 
     def getLayerEntryRange(self, layer_number: int) -> tuple[int, int]:
         """The range of entries of the layer: from the first entry (included) to the last one (excluded)."""
-        index = self._layer_indices[layer_number]
-        return int(self._layer_starts[index]), int(self._layer_starts[index + 1])
+        return int(self._layer_starts[layer_number]), int(self._layer_starts[layer_number + 1])
 
     def getLayerSegmentCount(self, layer_number: int) -> int:
         """The number of line segments of a layer."""
-        index = self._layer_indices.get(layer_number)
-        return 0 if index is None else int(self._layer_segment_counts[index])
+        return int(self._layer_segment_counts[layer_number]) if self.hasLayer(layer_number) else 0
 
     def _getLayerPaths(self, layer_number: int) -> tuple[numpy.ndarray, numpy.ndarray]:
         """The first entry of each path of the layer and the cumulated number of segments at the end of each path"""
         if self._segment_entries_cache is not None and self._segment_entries_cache[0] == layer_number:
             return self._segment_entries_cache[1], self._segment_entries_cache[2]
 
-        index = self._layer_indices[layer_number]
-        layer_end = self._layer_starts[index + 1]
-        starts = self.path_starts[self._path_index_of_layer_start[index]:self._path_index_of_layer_start[index + 1]]
+        layer_end = self._layer_starts[layer_number + 1]
+        starts = self.path_starts[self._path_index_of_layer_start[layer_number]:self._path_index_of_layer_start[layer_number + 1]]
         ends = numpy.concatenate((starts[1:], [layer_end]))
         cumulated_segments = numpy.cumsum(ends - starts - 1)  # A path has one entry more than segments
         self._segment_entries_cache = (layer_number, starts, cumulated_segments)
@@ -275,7 +270,7 @@ class LayerData:
 
     def getCompatibilityMeshData(self) -> MeshData:
         """The segments as a mesh of lines, for the compatibility mode: two vertices for each segment, with the attributes of the shader.
-        The range of indices of each layer are given by `getCompatibilityElementCounts`."""
+        The range of indices of each layer are given by `getCompatibilityElementOffsets`."""
 
         if self._compatibility_mesh_data is None:
             entries = numpy.flatnonzero((self.flags & self.FlagEndPoint) == 0)
@@ -295,9 +290,9 @@ class LayerData:
 
         return self._compatibility_mesh_data
 
-    def getCompatibilityElementCounts(self) -> dict[int, int]:
-        """The number of indices of each layer in the mesh of `getCompatibilityMeshData`, in layer order."""
-        return {int(number): int(count) * 2 for number, count in zip(self._layer_numbers, self._layer_segment_counts)}
+    def getCompatibilityElementOffsets(self) -> numpy.ndarray:
+        """The index of the first element of each layer in the mesh of `getCompatibilityMeshData`, followed by the total number of elements."""
+        return numpy.concatenate(([0], numpy.cumsum(self._layer_segment_counts * 2))).astype(numpy.int64)
 
     # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createCompatibilityLayerMesh
     __index_pattern: numpy.ndarray = numpy.array([[0, 3, 2, 0, 1, 3]], dtype = numpy.int32)
