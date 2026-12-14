@@ -6,7 +6,6 @@ vertex =
 
     uniform lowp float u_active_extruder;
     uniform lowp float u_shade_factor;
-    uniform highp int u_layer_view_type;
 
     attribute highp float a_extruder;
     attribute highp float a_line_type;
@@ -89,7 +88,6 @@ vertex41core =
 
     uniform lowp float u_active_extruder;
     uniform lowp float u_shade_factor;
-    uniform highp int u_layer_view_type;
 
     in highp float a_extruder;
     in highp float a_line_type;
@@ -159,8 +157,6 @@ fragment41core =
 [defaults]
 u_active_extruder = 0.0
 u_shade_factor = 0.60
-u_layer_view_type = 0
-u_extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
 
 u_show_travel_moves = 0
 u_show_helpers = 1
