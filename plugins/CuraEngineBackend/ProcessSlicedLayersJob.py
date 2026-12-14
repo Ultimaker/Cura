@@ -54,18 +54,19 @@ class ProcessSlicedLayersJob(Job):
         self._build_plate_number = None
 
     @staticmethod
-    def _getLayerPoints(layer) -> list:
+    def _getLayerPoints(layer, polygons: list) -> list:
         """Get the points of all the paths of a layer, as 3D points in the front-end coordinates system.
 
         The points of the 3D paths are converted all at once, which is much faster than doing it path by path.
 
         :param layer: The layer message sent by the engine.
+        :param polygons: The path segment messages of the layer.
         :return: One array of points for each path of the layer.
         """
 
-        layer_points = [None] * len(layer.path_segment)
+        layer_points = [None] * len(polygons)
         points_3d = []
-        for path_index, polygon in enumerate(layer.path_segment):
+        for path_index, polygon in enumerate(polygons):
             points = numpy.frombuffer(polygon.points, dtype = "f4")  # Convert bytearray to numpy array
             if polygon.point_type == 0:  # Point2D
                 points = points.reshape((-1, 2))  # We get a linear list of pairs that make up the points, so make numpy interpret them correctly.
@@ -150,7 +151,7 @@ class ProcessSlicedLayersJob(Job):
         min_layer_number = sys.maxsize
         negative_layers = 0
         for layer in self._layers:
-            if len(layer.path_segment) > 0:
+            if layer.repeatedMessageCount("path_segment") > 0:
                 if layer.id < min_layer_number:
                     min_layer_number = layer.id
                 if layer.id < 0:
@@ -176,9 +177,10 @@ class ProcessSlicedLayersJob(Job):
             layer_data.setLayerHeight(abs_layer_number, layer.height)
             layer_data.setLayerThickness(abs_layer_number, layer.thickness)
 
-            layer_points = self._getLayerPoints(layer)
+            polygons = [layer.getRepeatedMessage("path_segment", path_index) for path_index in range(layer.repeatedMessageCount("path_segment"))]
+            layer_points = self._getLayerPoints(layer, polygons)
 
-            for path_index, polygon in enumerate(layer.path_segment):
+            for path_index, polygon in enumerate(polygons):
 
                 extruder = polygon.extruder
 
