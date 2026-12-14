@@ -711,7 +711,7 @@ class SimulationView(CuraView):
                 self._min_thickness = min(ranges["min_thickness"], self._min_thickness)
             else:
                 # Sometimes, when importing a GCode the line thicknesses are zero and so the minimum (avoiding the zero) can't be calculated.
-                Logger.log("w", "Min thickness can't be calculated because all the values are zero")
+                Logger.warning("Min thickness can't be calculated because all the values are zero")
 
             if "min_flow_rate" in ranges:
                 self._min_flow_rate = min(ranges["min_flow_rate"], self._min_flow_rate)
