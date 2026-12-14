@@ -7,7 +7,7 @@ from cura.LayerData import LayerData
 
 
 class LayerDataBuilder:
-    """Builds the :py:class:`cura.LayerData.LayerData` of the toolpaths, path after path."""
+    """Builds the `cura.LayerData.LayerData` of the toolpaths, path after path."""
 
     def __init__(self) -> None:
         self._paths: dict[int, list[tuple]] = {}  # The paths of each layer
@@ -49,7 +49,7 @@ class LayerDataBuilder:
         self._paths[layer].append((extruder, points, line_types, line_widths, line_thicknesses, line_feedrates, print_attributes))
 
     def build(self, material_color_map: numpy.ndarray) -> LayerData:
-        """Return the layer data as :py:class:`cura.LayerData.LayerData`.
+        """Return the layer data as `cura.LayerData.LayerData`.
 
         :param material_color_map: [r, g, b, a] for each extruder row.
         """

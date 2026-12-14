@@ -275,7 +275,7 @@ class LayerData:
 
     def getCompatibilityMeshData(self) -> MeshData:
         """The segments as a mesh of lines, for the compatibility mode: two vertices for each segment, with the attributes of the shader.
-        The range of indices of each layer are given by :py:meth:`getCompatibilityElementCounts`."""
+        The range of indices of each layer are given by `getCompatibilityElementCounts`."""
 
         if self._compatibility_mesh_data is None:
             entries = numpy.flatnonzero((self.flags & self.FlagEndPoint) == 0)
@@ -296,7 +296,7 @@ class LayerData:
         return self._compatibility_mesh_data
 
     def getCompatibilityElementCounts(self) -> dict[int, int]:
-        """The number of indices of each layer in the mesh of :py:meth:`getCompatibilityMeshData`, in layer order."""
+        """The number of indices of each layer in the mesh of `getCompatibilityMeshData`, in layer order."""
         return {int(number): int(count) * 2 for number, count in zip(self._layer_numbers, self._layer_segment_counts)}
 
     # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createCompatibilityLayerMesh

@@ -11,7 +11,7 @@ from cura.LayerData import LayerData
 
 
 class LayerGpuData:
-    """The toolpaths of a :py:class:`cura.LayerData.LayerData`, as buffer textures in the memory of the GPU, to be read by the shaders of
+    """The toolpaths of a `cura.LayerData.LayerData`, as buffer textures in the memory of the GPU, to be read by the shaders of
     the 3D layer view (layers3d_*.shader).
 
     The first textures hold the entries of the layer data, 24 bytes for each one: the positions (RGB32F), the dimensions of
@@ -20,7 +20,7 @@ class LayerGpuData:
     The other ones are lists of the places where something has to be added to the tubes of the segments, that depend only on the
     toolpaths: the tips of the ends of the paths, the joints of the turns and the cubes that mark some starts of paths (R32UI).
 
-    All of this is calculated by :py:class:`cura.LayerRenderData.LayerRenderData`: this class only uploads the data.
+    All of this is calculated by `cura.LayerRenderData.LayerRenderData`: this class only uploads the data.
 
     There is a limit to the size of a buffer texture: when the data is too big, only the first layers that fit are uploaded.
     """

@@ -35,7 +35,7 @@ class _Chunk(NamedTuple):
 
 
 class LayerRenderData:
-    """The data that the 3D layer view needs in addition to the arrays of the :py:class:`cura.LayerData.LayerData` to render it, calculated
+    """The data that the 3D layer view needs in addition to the arrays of the `cura.LayerData.LayerData` to render it, calculated
     from them. It does not depend on OpenGL, so it can be created by any thread, as soon as the layer data exists.
 
     * The dimensions of the segments, as half floats (width, thickness, feedrate, unused), for each entry.
@@ -44,7 +44,7 @@ class LayerRenderData:
       the free ends of the paths, the joints at the turns, and the cubes that mark some of the starts of the paths. They are sorted.
       A tip is in the list as the entry of its segment * 2, + 1 for the tip at the end of the segment.
 
-    The positions of the entries are the ones of the layer data (:py:attr:`cura.LayerData.LayerData.points`).
+    The positions of the entries are the ones of the layer data (`cura.LayerData.LayerData.points`).
 
     To keep the processing as fast as possible, the entries are processed by chunks of consecutive entries: each one is handled by a thread,
     and the temporary arrays only have its size.
