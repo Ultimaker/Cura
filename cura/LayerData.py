@@ -170,15 +170,15 @@ class LayerData:
         start = self.points[entry]
         return start + (self.points[entry + 1] - start) * ratio
 
-    # The statistics of the segments of each line type, in this order: minimum and maximum feedrate, minimum and maximum width, maximum thickness,
-    # minimum of the non-zero thicknesses, minimum and maximum flow rate.
-    __statistics_chunk_size: int = 1 << 22
-
     def _calculateTypeStatistics(self) -> dict[int, numpy.ndarray]:
-        """Calculate the statistics of the segments of each line type once, so that the ranges of values of the visible ones can be found quickly."""
+        """
+        Calculate the statistics of the segments of each line type once, so that the ranges of values of the visible ones can be found quickly.
+        The statistics of the segments of each line type are stored in this order: minimum and maximum feedrate, minimum and maximum width,
+        maximum thickness, # minimum of the non-zero thicknesses, minimum and maximum flow rate.
+        """
 
         def chunk_statistics(begin: int) -> dict[int, numpy.ndarray]:
-            end = min(begin + self.__statistics_chunk_size, len(self.points))
+            end = min(begin + LayerRenderData.ChunkSize, len(self.points))
             is_segment = (self.flags[begin:end] & self.FlagEndPoint) == 0
             types = self.line_types[begin:end]
             result = {}
@@ -196,7 +196,7 @@ class LayerData:
 
             return result
 
-        begins = list(range(0, len(self.points), self.__statistics_chunk_size))
+        begins = list(range(0, len(self.points), LayerRenderData.ChunkSize))
 
         if len(begins) <= 1:
             chunk_results = [chunk_statistics(begin) for begin in begins]
