@@ -31,9 +31,9 @@ class LayerData:
     FlagEndPoint: int = 4  # The entry is the end point of a path: it does not start a segment.
 
     # The columns of the type statistics that hold a minimum: they are merged with numpy.minimum.
-    _StatisticsMinimumColumns: numpy.ndarray = numpy.array([0, 2, 5, 6])
+    __statistics_minimum_columns: numpy.ndarray = numpy.array([0, 2, 5, 6])
     # The columns of the type statistics that hold a maximum: they are merged with numpy.maximum.
-    _StatisticsMaximumColumns: numpy.ndarray = numpy.array([1, 3, 4, 7])
+    __statistics_maximum_columns: numpy.ndarray = numpy.array([1, 3, 4, 7])
 
     def __init__(self, points: numpy.ndarray, line_widths: numpy.ndarray, line_thicknesses: numpy.ndarray,
                  line_feedrates: numpy.ndarray, line_types: numpy.ndarray, extruders: numpy.ndarray,
@@ -115,11 +115,11 @@ class LayerData:
             return self._segment_entries_cache[1], self._segment_entries_cache[2]
 
         layer_end = self._layer_starts[layer_number + 1]
-        starts = self.path_starts[self._path_index_of_layer_start[layer_number]:self._path_index_of_layer_start[layer_number + 1]]
-        ends = numpy.concatenate((starts[1:], [layer_end]))
-        cumulated_segments = numpy.concatenate(([0], numpy.cumsum(ends - starts - 1)))  # A path has one entry more than segments
-        self._segment_entries_cache = (layer_number, starts, cumulated_segments)
-        return starts, cumulated_segments
+        layer_path_starts = self.path_starts[self._path_index_of_layer_start[layer_number]:self._path_index_of_layer_start[layer_number + 1]]
+        layer_path_ends = numpy.concatenate((layer_path_starts[1:], [layer_end]))
+        cumulated_segments = numpy.concatenate(([0], numpy.cumsum(layer_path_ends - layer_path_starts - 1)))  # A path has one entry more than segments
+        self._segment_entries_cache = (layer_number, layer_path_starts, cumulated_segments)
+        return layer_path_starts, cumulated_segments
 
     def getSegmentEntry(self, layer_number: int, segment_index: int) -> int:
         """The entry of a segment of a layer.
@@ -130,20 +130,20 @@ class LayerData:
         segment_count = self.getLayerSegmentCount(layer_number)
         if segment_count == 0:
             return -1
-        starts, segments_before = self._getLayerPaths(layer_number)
+        layer_path_starts, segments_before = self._getLayerPaths(layer_number)
         segment_index = min(max(segment_index, 0), segment_count - 1)
         path = numpy.searchsorted(segments_before, segment_index, side = "right") - 1
-        return int(starts[path] + segment_index - segments_before[path])
+        return int(layer_path_starts[path] + segment_index - segments_before[path])
 
     def getLayerSegmentEntries(self, layer_number: int) -> numpy.ndarray:
         """The entries that start a segment, in the layer."""
-        start, end = self.getLayerEntryRange(layer_number)
-        return start + numpy.flatnonzero((self.flags[start:end] & self.FlagEndPoint) == 0)
+        layer_first_entry, layer_end_entry = self.getLayerEntryRange(layer_number)
+        return layer_first_entry + numpy.flatnonzero((self.flags[layer_first_entry:layer_end_entry] & self.FlagEndPoint) == 0)
 
     def getLayerSegmentLengths(self, layer_number: int) -> numpy.ndarray:
         """The lengths of all the segments of a layer, in mm."""
-        entries = self.getLayerSegmentEntries(layer_number)
-        return numpy.linalg.norm(self.points[entries + 1] - self.points[entries], axis = 1)
+        segment_entries = self.getLayerSegmentEntries(layer_number)
+        return numpy.linalg.norm(self.points[segment_entries + 1] - self.points[segment_entries], axis = 1)
 
     def getLayerSegmentFeedrates(self, layer_number: int) -> numpy.ndarray:
         """The feedrates of all the segments of a layer."""
@@ -160,16 +160,16 @@ class LayerData:
         if segment_count == 0:
             return None
 
-        segment = int(numpy.floor(path))
-        ratio = path - segment
+        segment_index = int(numpy.floor(path))
+        segment_ratio = path - segment_index
 
-        if segment >= segment_count:
-            segment = segment_count - 1
-            ratio = 1.0
+        if segment_index >= segment_count:
+            segment_index = segment_count - 1
+            segment_ratio = 1.0
 
-        entry = self.getSegmentEntry(layer_number, segment)
-        start = self.points[entry]
-        return start + (self.points[entry + 1] - start) * ratio
+        segment_entry = self.getSegmentEntry(layer_number, segment_index)
+        segment_start = self.points[segment_entry]
+        return segment_start + (self.points[segment_entry + 1] - segment_start) * segment_ratio
 
     def _calculateTypeStatistics(self) -> dict[int, numpy.ndarray]:
         """
@@ -180,32 +180,32 @@ class LayerData:
 
         def chunk_statistics(begin: int, end: int) -> dict[int, numpy.ndarray]:
             is_segment = (self.flags[begin:end] & self.FlagEndPoint) == 0
-            types = self.line_types[begin:end]
-            result = {}
+            entry_types = self.line_types[begin:end]
+            type_statistics = {}
 
-            for line_type in numpy.unique(types[is_segment]):
-                selected = is_segment & (types == line_type)
-                feedrates = self.line_feedrates[begin:end][selected]
-                widths = self.line_widths[begin:end][selected]
-                thicknesses = self.line_thicknesses[begin:end][selected]
+            for line_type in numpy.unique(entry_types[is_segment]):
+                of_line_type = is_segment & (entry_types == line_type)
+                feedrates = self.line_feedrates[begin:end][of_line_type]
+                widths = self.line_widths[begin:end][of_line_type]
+                thicknesses = self.line_thicknesses[begin:end][of_line_type]
                 flow_rates = feedrates * widths * thicknesses
                 non_zero_thicknesses = thicknesses[thicknesses != 0]
-                result[int(line_type)] = numpy.array([
+                type_statistics[int(line_type)] = numpy.array([
                     feedrates.min(), feedrates.max(), widths.min(), widths.max(), thicknesses.max(),
                     non_zero_thicknesses.min() if non_zero_thicknesses.size > 0 else numpy.inf, flow_rates.min(), flow_rates.max()], dtype = numpy.float64)
 
-            return result
+            return type_statistics
 
         statistics: dict[int, numpy.ndarray] = {}
-        for chunk_result in LayerChunks.map(len(self.points), chunk_statistics):
-            for line_type, values in chunk_result.items():
+        for chunk_type_statistics in LayerChunks.map(len(self.points), chunk_statistics):
+            for line_type, chunk_values in chunk_type_statistics.items():
                 if line_type not in statistics:
-                    statistics[line_type] = values
+                    statistics[line_type] = chunk_values
                 else:
-                    merged = statistics[line_type]
-                    minimums, maximums = self._StatisticsMinimumColumns, self._StatisticsMaximumColumns
-                    merged[minimums] = numpy.minimum(merged[minimums], values[minimums])
-                    merged[maximums] = numpy.maximum(merged[maximums], values[maximums])
+                    merged_values = statistics[line_type]
+                    minimum_columns, maximum_columns = self.__statistics_minimum_columns, self.__statistics_maximum_columns
+                    merged_values[minimum_columns] = numpy.minimum(merged_values[minimum_columns], chunk_values[minimum_columns])
+                    merged_values[maximum_columns] = numpy.maximum(merged_values[maximum_columns], chunk_values[maximum_columns])
 
         return statistics
 
@@ -218,52 +218,52 @@ class LayerData:
                  "flow_rate" (only of the extrusions), or None if no segment is visible. The values that cannot be calculated
                  are not in the dictionary.
         """
-        visible = [self._type_statistics[line_type] for line_type in set(int(t) for t in visible_line_types) if line_type in self._type_statistics]
+        visible_type_statistics = [self._type_statistics[line_type] for line_type in set(int(t) for t in visible_line_types) if line_type in self._type_statistics]
 
-        if not visible:
+        if not visible_type_statistics:
             return None
 
-        statistics = numpy.stack(visible)
-        result = {
-            "min_feedrate": float(statistics[:, 0].min()),
-            "max_feedrate": float(statistics[:, 1].max()),
-            "min_line_width": float(statistics[:, 2].min()),
-            "max_line_width": float(statistics[:, 3].max()),
-            "max_thickness": float(statistics[:, 4].max())
+        visible_statistics = numpy.stack(visible_type_statistics)
+        value_ranges = {
+            "min_feedrate": float(visible_statistics[:, 0].min()),
+            "max_feedrate": float(visible_statistics[:, 1].max()),
+            "min_line_width": float(visible_statistics[:, 2].min()),
+            "max_line_width": float(visible_statistics[:, 3].max()),
+            "max_thickness": float(visible_statistics[:, 4].max())
         }
-        min_thickness = float(statistics[:, 5].min())
+        min_thickness = float(visible_statistics[:, 5].min())
 
         if min_thickness != numpy.inf:
-            result["min_thickness"] = min_thickness
+            value_ranges["min_thickness"] = min_thickness
 
-        extrusions = [self._type_statistics[line_type] for line_type in set(int(t) for t in extrusion_line_types) if line_type in self._type_statistics]
+        extrusion_type_statistics = [self._type_statistics[line_type] for line_type in set(int(t) for t in extrusion_line_types) if line_type in self._type_statistics]
 
-        if extrusions:
-            extrusion_statistics = numpy.stack(extrusions)
-            result["min_flow_rate"] = float(extrusion_statistics[:, 6].min())
-            result["max_flow_rate"] = float(extrusion_statistics[:, 7].max())
+        if extrusion_type_statistics:
+            extrusion_statistics = numpy.stack(extrusion_type_statistics)
+            value_ranges["min_flow_rate"] = float(extrusion_statistics[:, 6].min())
+            value_ranges["max_flow_rate"] = float(extrusion_statistics[:, 7].max())
 
-        return result
+        return value_ranges
 
     def getCompatibilityMeshData(self) -> MeshData:
         """The segments as a mesh of lines, for the compatibility mode: two vertices for each segment, with the attributes of the shader.
         The range of indices of each layer are given by `getCompatibilityElementOffsets`."""
 
         if self._compatibility_mesh_data is None:
-            entries = numpy.flatnonzero((self.flags & self.FlagEndPoint) == 0)
-            vertices = numpy.empty((len(entries) * 2, 3), dtype = numpy.float32)
-            vertices[0::2] = self.points[entries]
-            vertices[1::2] = self.points[entries + 1]
+            segment_entries = numpy.flatnonzero((self.flags & self.FlagEndPoint) == 0)
+            segment_vertices = numpy.empty((len(segment_entries) * 2, 3), dtype = numpy.float32)
+            segment_vertices[0::2] = self.points[segment_entries]
+            segment_vertices[1::2] = self.points[segment_entries + 1]
 
-            def perVertex(values: numpy.ndarray) -> numpy.ndarray:
-                return numpy.repeat(values[entries].astype(numpy.float32), 2)
+            def perVertex(entry_values: numpy.ndarray) -> numpy.ndarray:
+                return numpy.repeat(entry_values[segment_entries].astype(numpy.float32), 2)
 
             attributes = {
                 "extruders": {"value": perVertex(self.extruders), "opengl_name": "a_extruder", "opengl_type": "float"},
                 "line_types": {"value": perVertex(self.line_types), "opengl_name": "a_line_type", "opengl_type": "float"},
                 "print_attributes": {"value": perVertex(self.print_attributes), "opengl_name": "a_print_attributes", "opengl_type": "float"}
             }
-            self._compatibility_mesh_data = MeshData(vertices = vertices, indices = numpy.arange(len(vertices), dtype = numpy.int32), attributes = attributes)
+            self._compatibility_mesh_data = MeshData(vertices = segment_vertices, indices = numpy.arange(len(segment_vertices), dtype = numpy.int32), attributes = attributes)
 
         return self._compatibility_mesh_data
 
@@ -271,10 +271,10 @@ class LayerData:
         """The index of the first element of each layer in the mesh of `getCompatibilityMeshData`, followed by the total number of elements."""
         return numpy.concatenate(([0], numpy.cumsum(self._layer_segment_counts * 2))).astype(numpy.int64)
 
-    # Defines the two triplets of local point indices to use to draw the two faces for each line segment in createCompatibilityLayerMesh
-    __index_pattern: numpy.ndarray = numpy.array([[0, 3, 2, 0, 1, 3]], dtype = numpy.int32)
-    __jump_types: tuple[int, ...] = (LineTypes.NoneType, ) + LineTypes.TravelTypes
-    __flat_types: tuple[int, ...] = (LineTypes.SkinType, LineTypes.InfillType, LineTypes.SupportInfillType, LineTypes.SupportInterfaceType)
+    # The two triplets of local point indices that make the two faces of the ribbon (4 points) of a segment, in createCompatibilityLayerMesh
+    __ribbon_face_indices: numpy.ndarray = numpy.array([[0, 3, 2, 0, 1, 3]], dtype = numpy.int32)
+    __jump_line_types: tuple[int, ...] = (LineTypes.NoneType, ) + LineTypes.TravelTypes  # Drawn as jumps: the travel moves and the segments without type
+    __flat_surface_line_types: tuple[int, ...] = (LineTypes.SkinType, LineTypes.InfillType, LineTypes.SupportInfillType, LineTypes.SupportInterfaceType)  # Their ribbons are lowered a little, to not hide the ones that are drawn on them
 
     def createCompatibilityLayerMesh(self, layer_number: int) -> MeshData:
         """Create a mesh with the extrusions of a layer (not the travel moves) for the top layers of the compatibility mode, as flat ribbons, with the color of their type."""
@@ -285,47 +285,47 @@ class LayerData:
         return self._createCompatibilityLayerMeshOrJumps(layer_number, False)
 
     def _createCompatibilityLayerMeshOrJumps(self, layer_number: int, make_mesh: bool) -> MeshData:
-        builder = MeshBuilder()
+        mesh_builder = MeshBuilder()
 
-        entries = self.getLayerSegmentEntries(layer_number)
-        line_types = self.line_types[entries]
-        is_jump = numpy.isin(line_types, self.__jump_types)
-        keep = numpy.logical_not(is_jump) if make_mesh else is_jump
-        entries = entries[keep]
-        line_types = line_types[keep]
-        line_count = len(entries)
+        segment_entries = self.getLayerSegmentEntries(layer_number)
+        line_types = self.line_types[segment_entries]
+        is_jump = numpy.isin(line_types, self.__jump_line_types)
+        kept_segments = numpy.logical_not(is_jump) if make_mesh else is_jump
+        segment_entries = segment_entries[kept_segments]
+        line_types = line_types[kept_segments]
+        segment_count = len(segment_entries)
 
-        if line_count == 0:
-            return builder.build()
+        if segment_count == 0:
+            return mesh_builder.build()
 
-        start_points = self.points[entries].copy()
-        end_points = self.points[entries + 1].copy()
+        start_points = self.points[segment_entries].copy()
+        end_points = self.points[segment_entries + 1].copy()
 
         # Shift the heights according to previous implementation.
         if make_mesh:
-            shifted = numpy.isin(line_types, self.__flat_types)
-            start_points[shifted, 1] -= 0.01
-            end_points[shifted, 1] -= 0.01
+            lowered_segments = numpy.isin(line_types, self.__flat_surface_line_types)
+            start_points[lowered_segments, 1] -= 0.01
+            end_points[lowered_segments, 1] -= 0.01
         else:
             start_points[:, 1] += 0.01
             end_points[:, 1] += 0.01
 
         # The horizontal normals, scaled by half the line widths to offset the points
-        delta = end_points - start_points
-        lengths = numpy.hypot(delta[:, 0], delta[:, 2])
-        lengths[lengths == 0.0] = 1.0
-        normals = numpy.zeros_like(delta)
-        normals[:, 0] = -delta[:, 2] / lengths
-        normals[:, 2] = delta[:, 0] / lengths
-        normals *= (self.line_widths[entries] / 2)[:, numpy.newaxis]
+        segment_deltas = end_points - start_points
+        segment_lengths = numpy.hypot(segment_deltas[:, 0], segment_deltas[:, 2])
+        segment_lengths[segment_lengths == 0.0] = 1.0
+        segment_normals = numpy.zeros_like(segment_deltas)
+        segment_normals[:, 0] = -segment_deltas[:, 2] / segment_lengths
+        segment_normals[:, 2] = segment_deltas[:, 0] / segment_lengths
+        segment_normals *= (self.line_widths[segment_entries] / 2)[:, numpy.newaxis]
 
         # Create 4 points to draw each line segment: the start and end points, moved to both sides
-        f_points = numpy.stack((start_points - normals, end_points - normals, start_points + normals, end_points + normals), axis = 1).reshape((-1, 3))
-        f_indices = (self.__index_pattern + numpy.arange(0, 4 * line_count, 4, dtype = numpy.int32).reshape((-1, 1))).reshape((-1, 3))
-        default_colors = numpy.array([variants[0] for variants in LineTypes.getColorMap()], dtype = numpy.float32)
-        f_colors = numpy.repeat(default_colors[line_types], 4, 0)
+        ribbon_vertices = numpy.stack((start_points - segment_normals, end_points - segment_normals, start_points + segment_normals, end_points + segment_normals), axis = 1).reshape((-1, 3))
+        ribbon_faces = (self.__ribbon_face_indices + numpy.arange(0, 4 * segment_count, 4, dtype = numpy.int32).reshape((-1, 1))).reshape((-1, 3))
+        line_type_colors = numpy.array([variants[0] for variants in LineTypes.getColorMap()], dtype = numpy.float32)
+        ribbon_colors = numpy.repeat(line_type_colors[line_types], 4, 0)
 
-        builder.reserveFaceAndVertexCount(2 * line_count, 4 * line_count)
-        builder.addFacesWithColor(f_points, f_indices, f_colors)
+        mesh_builder.reserveFaceAndVertexCount(2 * segment_count, 4 * segment_count)
+        mesh_builder.addFacesWithColor(ribbon_vertices, ribbon_faces, ribbon_colors)
 
-        return builder.build()
+        return mesh_builder.build()

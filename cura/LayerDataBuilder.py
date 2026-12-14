@@ -85,27 +85,27 @@ class LayerDataBuilder:
         path_starts = []
         path_extruders = []
         layer_starts = []
-        offset = 0
+        entry_offset = 0
 
         for layer in layer_numbers:
-            layer_starts.append(offset)
+            layer_starts.append(entry_offset)
 
             for extruder, path_points, path_types, widths, thicknesses, feedrates, attributes in self._paths.get(layer, ()):
-                end = offset + len(path_points) - 1  # The end point of the last segment has its entry too
-                points[offset:end + 1] = path_points
-                line_types[offset:end] = path_types.ravel()
-                line_widths[offset:end] = widths.ravel()
-                line_thicknesses[offset:end] = thicknesses.ravel()
-                line_feedrates[offset:end] = feedrates.ravel()
+                path_end = entry_offset + len(path_points) - 1  # The end point of the last segment has its entry too
+                points[entry_offset:path_end + 1] = path_points
+                line_types[entry_offset:path_end] = path_types.ravel()
+                line_widths[entry_offset:path_end] = widths.ravel()
+                line_thicknesses[entry_offset:path_end] = thicknesses.ravel()
+                line_feedrates[entry_offset:path_end] = feedrates.ravel()
 
                 if attributes is not None and len(attributes) > 0:  # One value for all the segments, or one for each one
-                    print_attributes[offset:end] = attributes
+                    print_attributes[entry_offset:path_end] = attributes
 
-                path_starts.append(offset)
+                path_starts.append(entry_offset)
                 path_extruders.append(extruder)
-                offset = end + 1
+                entry_offset = path_end + 1
 
-        layer_starts.append(offset)
+        layer_starts.append(entry_offset)
         return path_starts, path_extruders, layer_starts
 
     @staticmethod

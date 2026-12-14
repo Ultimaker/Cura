@@ -60,12 +60,12 @@ class LayerGpuData:
     TipVertexCount: int = 12
     StartVertexCount: int = 14
 
-    _TextureUnitPositions: int = 0
-    _TextureUnitDimensions: int = 1
-    _TextureUnitMeta: int = 2
-    _TextureUnitTips: int = 3
-    _TextureUnitJoints: int = 4
-    _TextureUnitStarts: int = 5
+    __texture_unit_positions: int = 0
+    __texture_unit_dimensions: int = 1
+    __texture_unit_meta: int = 2
+    __texture_unit_tips: int = 3
+    __texture_unit_joints: int = 4
+    __texture_unit_starts: int = 5
 
     def __init__(self, layer_data: LayerData) -> None:
         """Upload the layer data. An OpenGL context has to be current."""
@@ -99,16 +99,16 @@ class LayerGpuData:
         """Find the places of the tips, joints and starts of the toolpaths, as sorted uint32 lists: the tips at the free ends of the paths (the
         entry of the segment * 2, + 1 for the tip at the end of the segment), the joints at the turns (the entry of the first segment of the turn)
         and the cubes that mark some starts of paths (the entry of the first segment). It can take a second for a big model."""
-        count = layer_data.getEntryCount()
+        entry_count = layer_data.getEntryCount()
 
         def find_in_chunk(begin: int, end: int) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
             # One more entry before and two after, to see the segments that are around the ones of this chunk
-            return LayerGpuData._findPlacesInChunk(layer_data, max(begin - 1, 0), min(end + 2, count), begin, end)
+            return LayerGpuData._findPlacesInChunk(layer_data, max(begin - 1, 0), min(end + 2, entry_count), begin, end)
 
-        results = LayerChunks.map(count, find_in_chunk)
-        lists = [numpy.concatenate([result[i] for result in results]) if results else numpy.zeros(0, dtype = numpy.uint32) for i in range(3)]
+        chunk_places = LayerChunks.map(entry_count, find_in_chunk)
+        place_lists = [numpy.concatenate([result[i] for result in chunk_places]) if chunk_places else numpy.zeros(0, dtype = numpy.uint32) for i in range(3)]
 
-        return lists[0], lists[1], lists[2]
+        return place_lists[0], place_lists[1], place_lists[2]
 
     @staticmethod
     def _packEntries(layer_data: LayerData, entry_count: int) -> tuple[numpy.ndarray, numpy.ndarray]:
@@ -137,19 +137,19 @@ class LayerGpuData:
         flags = layer_data.flags[begin:end]
         types = layer_data.line_types[begin:end]
         points = layer_data.points[begin:end]
-        size = end - begin
+        window_size = end - begin
 
         is_segment = (flags & LayerData.FlagEndPoint) == 0
         extrusion = is_segment & ~_TRAVEL_TABLE[types]
-        degenerate = numpy.zeros(size, dtype = bool)  # The segments without length are not drawn
+        degenerate = numpy.zeros(window_size, dtype = bool)  # The segments without length are not drawn
         degenerate[:-1] = numpy.all(points[1:] == points[:-1], axis = 1)
         degenerate &= is_segment
         usable = extrusion & ~degenerate
 
         # The segments next to the ones that are drawn: the tips that depend on the user settings (the visibility) are found by the shader
-        previous_differs = numpy.ones(size, dtype = bool)
+        previous_differs = numpy.ones(window_size, dtype = bool)
         previous_differs[1:] = (types[1:] != types[:-1]) | degenerate[:-1]
-        next_differs = numpy.ones(size, dtype = bool)
+        next_differs = numpy.ones(window_size, dtype = bool)
         next_differs[:-1] = (types[:-1] != types[1:]) | degenerate[1:]
 
         chunk = _Chunk(types, points, usable, (flags & LayerData.FlagFirstPoint) != 0, (flags & LayerData.FlagLastSegment) != 0,
@@ -214,29 +214,29 @@ class LayerGpuData:
     def _getUploadedEntryCount(cls, layer_data: LayerData, tip_entries: numpy.ndarray) -> int:
         """The number of entries that can be given to the GPU: all of them, or only the ones of the first layers when they are too many"""
 
-        total = layer_data.getEntryCount()
+        total_entry_count = layer_data.getEntryCount()
 
         # Limit both point entries and tip candidates, as well as the draw's vertex count.
         texture_limit = BufferTexture.getMaxTexelCount()
-        limit = min(texture_limit, (2 ** 31 - 1) // cls.TubeVertexCount)
+        entry_limit = min(texture_limit, (2 ** 31 - 1) // cls.TubeVertexCount)
         if len(tip_entries) > texture_limit:
             # Exclude the entry containing the first tip that would exceed the texture limit.
-            limit = min(limit, int(tip_entries[texture_limit]) // 2)
-        if total <= limit:
-            return total
+            entry_limit = min(entry_limit, int(tip_entries[texture_limit]) // 2)
+        if total_entry_count <= entry_limit:
+            return total_entry_count
 
-        count = 0
+        uploaded_entry_count = 0
         for layer_number in range(layer_data.getLayerCount()):
             layer_end = layer_data.getLayerEntryRange(layer_number)[1]
 
-            if layer_end > limit:
+            if layer_end > entry_limit:
                 break
 
-            count = layer_end
+            uploaded_entry_count = layer_end
 
-        Logger.error(f"There are too many segments to show them all in the layer view: {total} points of toolpaths, and the limit of this machine is {limit}. Only the first {count} are shown.")
+        Logger.error(f"There are too many segments to show them all in the layer view: {total_entry_count} points of toolpaths, and the limit of this machine is {entry_limit}. Only the first {uploaded_entry_count} are shown.")
 
-        return count
+        return uploaded_entry_count
 
     def bind(self, shader: ShaderProgram) -> None:
         """Set the textures of the data to the shader, that gets all of them whatever the ones it really uses"""
@@ -244,12 +244,12 @@ class LayerGpuData:
         if self.entry_count == 0:
             return
 
-        shader.setTexture(self._TextureUnitPositions, self._positions)
-        shader.setTexture(self._TextureUnitDimensions, self._dimensions)
-        shader.setTexture(self._TextureUnitMeta, self._meta)
-        shader.setTexture(self._TextureUnitTips, self._tips)
-        shader.setTexture(self._TextureUnitJoints, self._joints)
-        shader.setTexture(self._TextureUnitStarts, self._starts)
+        shader.setTexture(self.__texture_unit_positions, self._positions)
+        shader.setTexture(self.__texture_unit_dimensions, self._dimensions)
+        shader.setTexture(self.__texture_unit_meta, self._meta)
+        shader.setTexture(self.__texture_unit_tips, self._tips)
+        shader.setTexture(self.__texture_unit_joints, self._joints)
+        shader.setTexture(self.__texture_unit_starts, self._starts)
 
     def destroy(self) -> None:
         """Free the GPU memory. An OpenGL context has to be current."""
