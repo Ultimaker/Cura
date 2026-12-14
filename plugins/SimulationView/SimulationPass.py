@@ -50,11 +50,9 @@ class SimulationPass(RenderPass):
     def __init__(self, width, height):
         super().__init__("simulationview", width, height)
 
-        self._layer_shader = None  # The shaders of the compatibility mode
-        self._layer_shadow_shader = None
+        self._layer_shader = None  # The shader of the compatibility mode
         self._top_layers_shader: ShaderProgram | None = None  # Draws the meshes of the top layers of the compatibility mode, with their vertex colors
-        self._current_shader = None # This shader will be the shadow or the normal depending if the user wants to see the paths or the layers
-        self._shadow: bool = False  # Same for the 3D shaders: draw the layers below the current one as a shadow
+        self._shadow: bool = False  # In the 3D mode, draw the layers below the current one as a shadow
         self._shaders: list[ShaderProgram] = []
         self._tube_shader: ShaderProgram | None = None  # The shaders of the 3D mode
         self._joint_shader: ShaderProgram | None = None
@@ -87,13 +85,11 @@ class SimulationPass(RenderPass):
             plugin_path = PluginRegistry.getInstance().getPluginPath("SimulationView")
             if self._compatibility_mode:
                 self._layer_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers.shader"))
-                self._layer_shadow_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers_shadow.shader"))
-                self._current_shader = self._layer_shader
                 # The colors by line type are selected by the shader, out of the line type and print attributes of each segment.
                 # The compatibility mode shows the line type colors darker.
                 self._layer_shader.setUniformValueArray("u_line_type_colors", LineTypes.getColorPalette(0.5))
                 self._top_layers_shader = OpenGL.getInstance().createShaderProgram(Resources.getPath(Resources.Shaders, "default.shader"))
-                self._shaders = [self._layer_shader, self._layer_shadow_shader]
+                self._shaders = [self._layer_shader]
             else:
                 self._tube_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_tube.shader"))
                 self._joint_shader = OpenGL.getInstance().createShaderProgram(os.path.join(plugin_path, "layers3d_joint.shader"))
@@ -199,11 +195,9 @@ class SimulationPass(RenderPass):
 
                     # All the layers but the current selected layer are rendered first
                     if self._old_current_path != self._layer_view.getCurrentPath():
-                        self._current_shader = self._layer_shadow_shader
                         self._shadow = True
                         self._switching_layers = False
                     if not self._layer_view.isSimulationRunning() and self._old_current_layer != self._layer_view.getCurrentLayer():
-                        self._current_shader = self._layer_shader
                         self._shadow = False
                         self._switching_layers = True
 
@@ -250,7 +244,7 @@ class SimulationPass(RenderPass):
         current_layer_end = end_element + min(int(math.ceil(current_path)) * 2, int(layer_data.getLayerSegmentCount(current_layer)) * 2)
 
         compatibility_mesh = layer_data.getCompatibilityMeshData()
-        layers_batch = RenderBatch(self._current_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (first_element, end_element), backface_cull = True)
+        layers_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (first_element, end_element), backface_cull = True)
         layers_batch.addItem(node.getWorldTransformation(), compatibility_mesh)
         layers_batch.render(self._scene.getActiveCamera())
 
