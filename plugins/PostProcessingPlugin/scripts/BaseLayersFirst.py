@@ -3,13 +3,13 @@
                                             a post processor for UltiMaker Cura
                                         by GregValiant (Greg Foresi) November 2026
                                                (original concept by 'EdoFro')
-                                     released under the terms of the LGPLv3 or higher.
+                                     released under the terms of the LGPLv3 or higher
 ------------------------------------------------------------------------------------------------------------------------------
     Authored By: GregValiant (Greg Foresi) September of 2026
     This script is strictly for use in 'One-at-a-Time' Print Sequence.
     ~ This script will take the ';LAYER:0's' (and any raft layers) of each model and group them into a new single layer that will replace the original Layer:0.  That layer will print 'All at Once'.  Starting with the 2nd layer, all models will finish in 'One-at-a-Time' print sequence.
     ~ Please note:  Layers will be moved around and re-ordered.  That might confuse other post processors that are using the Layer Count.  The layers will also be renumbered so the Cura Preview of the Gcode file will be correct.
-    ~ Supports: Firmware Retraction, Relative Extrusion, Adaptive Layers, and Rafts.
+    ~ Supports: Firmware Retraction, both Absolute and Relative Extrusion, Adaptive Layers, and Rafts.
 
     Rules:
     * Because this is a post-processor; You must slice and save the Gcode and then open the Gcode file in Cura for the valid preview of how the file will actually print.
@@ -127,6 +127,7 @@ class BaseLayersFirst(Script):
         self.retraction_retract_speed = self.extruder[self.active_extruder].getProperty("retraction_retract_speed", "value") * 60
         self.retraction_prime_speed = self.extruder[self.active_extruder].getProperty("retraction_prime_speed", "value") * 60
         self.retraction_amount = self.extruder[self.active_extruder].getProperty("retraction_amount", "value")
+        self.firmware_retraction = bool(self.global_stack.getProperty("machine_firmware_retract", "value"))
 
         if "UltiGCode" in self.global_stack.getProperty("machine_gcode_flavor", "value"):
             self.UltiGCode = True
@@ -155,7 +156,7 @@ class BaseLayersFirst(Script):
             Message(title = "⚠️[Base Layers First]⚠️", text = "Should run BEFORE 'DisplayInfoOnLCD' to insure the layer numbers (used in the M117 and M118 lines) turn out correctly. Check the preview of the Gcode File to insure it is right.").show()
 
         """ Begin the real work
-        There are two situations and they are handled slightly diferently.  The new combined 'LAYER:0' and then the 'Rest of the File'. 
+        There are two situations and they are handled slightly diferently.  The new combined 'LAYER:0' and then the 'Rest of the File'.
         """
         # Insert 'G92 E' lines at the beginning of each layer to insure the E is synced after shuffling layers
         data = self._AdjustELocations(data)
@@ -163,7 +164,7 @@ class BaseLayersFirst(Script):
         # Sync the Z between layers
         data = self._AdjustLayer1Height(data)
 
-        # If the bed adhesion is set to 'Raft' then the Z needs to be synced.
+        # If the bed adhesion is set to 'Raft' then the Z needs additional attention
         if self.raft_enabled:
             data = self._FixHeightWithRaft(data)
 
@@ -177,7 +178,7 @@ class BaseLayersFirst(Script):
         # Strip the temperature lines as they get disordered by the layer shuffling (re-insert below with self._SetTemperatures)
         data = self._StripTemperatureLines(data)
 
-        # Calculate the 'layer_0_total_time' for the new combined layer.  Compute the time it takes for each individual layer to print.
+        # Calculate the 'layer_0_total_time' for the new combined layer.  Compute the time it takes for each individual layer to print
         data = self._CalculateTimeDeltas(data)
 
         # Add the rest of the layer time deltas.
@@ -203,16 +204,16 @@ class BaseLayersFirst(Script):
         # Re-insert the 'Initial Layer Print Temperature' and 'Initial Layer Bed Temperature' in Layer:0.
         layer_0_str = self._SetTemperatures(layer_0_str)
 
+        # Remove the temporary delta time from the layer_0_str elapsed time line
+        layer_0_str = self._FixTimeLine(layer_0_str)
+
         # Replace the original LAYER:0 with the 'layer_0_str'.
         data[2] = layer_0_str
-
-        # Remove the temporary delta time from the layer:0 elapsed time line
-        data[2] = self._FixTimeLine(data[2])
 
         # Add the extra travel lines between prints
         data = self._AddTravelLines(data)
 
-        # Re-number the layers so the Cura preview will show as 'One-at-a-Time' mode.
+        # Re-number the layers so the Cura Gcode preview will show as 'One-at-a-Time' mode.
         data = self._RenumberLayers(data)
 
         # Final check to insure that end-of-layer retractions are matched with start-of-next-layer primes
@@ -633,7 +634,13 @@ class BaseLayersFirst(Script):
         return alt_data
 
     def _BalanceRetractions(self, alt_data):
-        # Adds a retraction or prime at the points in the file were there are G92 E lines
+        '''
+        This fixes a condition that arises when the 'Spacing between models' and the 'Retraction Minimum Travel' don't match up after cutting the Gcode apart.
+        Adds either a retraction or prime at the points in the file were there are added G92 E reset lines and the retraction/primes are not paired.
+            1. There must not be any 'None-Reset-Unretract' or 'Retract-Reset-None' conditions
+            2. They must all be either 'None-Reset-None' or 'Retract-Reset-Unretract'
+        '''
+        # 1st check is for the layer Change/Model Change code
         for index, layer in enumerate(alt_data):
             if index < 2:
                 continue
@@ -643,14 +650,20 @@ class BaseLayersFirst(Script):
             prev_layer_list.reverse()
             retracted = False
             prime = False
+            if self.firmware_retraction:
+                retract_line = "G10"
+                prime_line = "G11"
+            else:
+                retract_line = f"G1 F{self.retraction_retract_speed} E-{self.retraction_amount}"
+                prime_line = f"G1 F{self.retraction_prime_speed} E{self.retraction_amount}"
             for line in prev_layer_list:
                 if line[0:3] in ["G1 ", "G2 ", "G3 "] and " E" in line:
                     if not " X" in line and not " Y" in line:
                         retracted = True
-                        next_e_move = f"M83 ; BLF Relative extrusion\nG1 F{self.retraction_prime_speed} E{self.retraction_amount}; BLF Unretract\n{self.final_extrusion_type}"
+                        next_e_move = f"M83 ; BLF Relative extrusion\n{prime_line}; BLF Unretract\n{self.final_extrusion_type}"
                     else:
                         retracted = False
-                        next_e_move = f"M83 ; BLF Relative extrusion\nG1 F{self.retraction_prime_speed} E-{self.retraction_amount}; BLF Retract\n{self.final_extrusion_type}"
+                        next_e_move = f"M83 ; BLF Relative extrusion\n{retract_line}; BLF Retract\n{self.final_extrusion_type}"
                     break
                 # If Firmware Retraction is enabled
                 if line[0:3] in ["G10","G11"]:
@@ -679,7 +692,8 @@ class BaseLayersFirst(Script):
                 e_line = existing_line.split("|")[0] + "; BLF Sync E"
             e_line = self._FormatString(e_line)
             alt_data[index] = alt_data[index].replace(existing_line, e_line)
-        # LAYER:0 may have multiple G92 lines in it and they must be checked to insure each retraction has a prime
+
+        # 2nd check is the new LAYER:0 (data[2]) which may have multiple G92 reset lines in it
         lines = alt_data[2].split("\n")
         for lineindex, line in enumerate(lines):
             if line.startswith("G92") and ("|T" in line or "|F" in line):
@@ -688,9 +702,11 @@ class BaseLayersFirst(Script):
                 while not found_it:
                     chk_line = lines[tempindex]
                     if chk_line.startswith(("G1 ", "G2 ", "G3")) and " E" in chk_line and (" X" in chk_line or " Y" in chk_line) or "G11" in chk_line:
+                        e_string = "G10" if self.firmware_retraction else f"G1 F{self.retraction_prime_speed} E-{self.retraction_amount}"
                         retracted = False
                         found_it = True
                     elif re.search(r"G1 F(\d+\.\d+|\d+) E(-?\d+\.\d+|-?\d+)$", chk_line) is not None or "G10" in chk_line:
+                        e_string = "G11" if self.firmware_retraction else f"G1 F{self.retraction_prime_speed} E{self.retraction_amount}"
                         retracted = True
                         found_it = True
                     tempindex -= 1
@@ -699,9 +715,9 @@ class BaseLayersFirst(Script):
                 # Cut off the True/False and add a retract or prime as required
                 retraction_string = line.split("|")[0]
                 if retracted and not was_retracted:
-                    retraction_string = f"M83 ; BLF Relative extrusion\nG1 F{self.retraction_prime_speed} E{self.retraction_amount}; BLF Unretract\n{self.final_extrusion_type}\n{retraction_string}"
+                    retraction_string = f"M83 ; BLF Relative extrusion\n{e_string}; BLF Unretract\n{self.final_extrusion_type}\n{retraction_string}"
                 if not retracted and was_retracted:
-                    retraction_string = f"M83 ; BLF Relative extrusion\nG1 F{self.retraction_prime_speed} E-{self.retraction_amount}; BLF Retract\n{self.final_extrusion_type}\n{retraction_string}"
+                    retraction_string = f"M83 ; BLF Relative extrusion\n{e_string}; BLF Retract\n{self.final_extrusion_type}\n{retraction_string}"
                 lines[lineindex] = self._FormatString(retraction_string + "; BLF Sync E")
         alt_data[2] = "\n".join(lines)
         return alt_data
