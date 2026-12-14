@@ -98,7 +98,7 @@ class SimulationView(CuraView):
         self._min_flow_rate = sys.float_info.max
         self._max_flow_rate = sys.float_info.min
         self._cumulative_line_duration_layer: Optional[int] = None
-        self._cumulative_line_duration: List[float] = []
+        self._cumulative_line_duration: numpy.ndarray = numpy.zeros(0)
 
         # Cache for layer heights to avoid recalculating on every query
         self._layer_heights_cache: dict[int, float] = {}
@@ -207,18 +207,8 @@ class SimulationView(CuraView):
         cumulative_line_duration = self.cumulativeLineDuration()
         if len(cumulative_line_duration) > 0:
             self._current_time = time
-            left_i = 0
-            right_i = len(cumulative_line_duration) - 1
-            total_duration = cumulative_line_duration[-1]
-            # make an educated guess about where to start
-            i = int(right_i * max(0.0, min(1.0, self._current_time / total_duration)))
-            # binary search for the correct path
-            while left_i < right_i:
-                if cumulative_line_duration[i] <= self._current_time:
-                    left_i = i + 1
-                else:
-                    right_i = i
-                i = int((left_i + right_i) / 2)
+            # the first path that ends after the current time, or the last one
+            i = min(int(numpy.searchsorted(cumulative_line_duration, self._current_time, side = "right")), len(cumulative_line_duration) - 1)
 
             left_value = cumulative_line_duration[i - 1] if i > 0 else 0.0
             right_value = cumulative_line_duration[i]
@@ -238,9 +228,8 @@ class SimulationView(CuraView):
 
         :param time_increase: The amount of time to advance (in seconds).
         """
-        total_duration = 0.0
-        if len(self.cumulativeLineDuration()) > 0:
-            total_duration = self.cumulativeLineDuration()[-1]
+        cumulative_line_duration = self.cumulativeLineDuration()
+        total_duration = cumulative_line_duration[-1] if len(cumulative_line_duration) > 0 else 0.0
 
         if self._current_time + time_increase > total_duration:
             # If we have reached the end of the simulation, go to the next layer.
@@ -254,11 +243,11 @@ class SimulationView(CuraView):
         else:
             self.setTime(self._current_time + time_increase)
 
-    def cumulativeLineDuration(self) -> List[float]:
+    def cumulativeLineDuration(self) -> numpy.ndarray:
         # Make sure _cumulative_line_duration is initialized properly
         if self.getCurrentLayer() != self._cumulative_line_duration_layer:
             #clear cache
-            self._cumulative_line_duration = []
+            self._cumulative_line_duration = numpy.zeros(0)
             layer_data = self.getLayerData()
 
             if layer_data is not None and layer_data.hasLayer(self.getCurrentLayer()):
@@ -268,7 +257,7 @@ class SimulationView(CuraView):
                 line_durations = numpy.full(len(line_lengths), 0.1)
                 moving = line_feedrates > 0.0
                 line_durations[moving] = line_lengths[moving] / line_feedrates[moving]
-                self._cumulative_line_duration = numpy.cumsum(line_durations / SimulationView.SIMULATION_FACTOR).tolist()
+                self._cumulative_line_duration = numpy.cumsum(line_durations / SimulationView.SIMULATION_FACTOR)
 
             # set current cached layer
             self._cumulative_line_duration_layer = self.getCurrentLayer()
@@ -669,7 +658,7 @@ class SimulationView(CuraView):
         self._max_thickness = sys.float_info.min
         self._min_flow_rate = sys.float_info.max
         self._max_flow_rate = sys.float_info.min
-        self._cumulative_line_duration = []
+        self._cumulative_line_duration = numpy.zeros(0)
 
         # The colour scheme is only influenced by the visible lines, so filter the lines by if they should be visible.
         visible_line_types = []
