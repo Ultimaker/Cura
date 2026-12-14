@@ -32,6 +32,11 @@ class LayerData:
     FlagLastSegment: int = 2  # The entry is the start of the last segment of a path.
     FlagEndPoint: int = 4  # The entry is the end point of a path: it does not start a segment.
 
+    # The columns of the type statistics that hold a minimum: they are merged with numpy.minimum.
+    _StatisticsMinimumColumns: numpy.ndarray = numpy.array([0, 2, 5, 6])
+    # The columns of the type statistics that hold a maximum: they are merged with numpy.maximum.
+    _StatisticsMaximumColumns: numpy.ndarray = numpy.array([1, 3, 4, 7])
+
     def __init__(self, points: numpy.ndarray, line_widths: numpy.ndarray, line_thicknesses: numpy.ndarray,
                  line_feedrates: numpy.ndarray, line_types: numpy.ndarray, extruders: numpy.ndarray,
                  print_attributes: numpy.ndarray, flags: numpy.ndarray, path_starts: numpy.ndarray,
@@ -174,7 +179,7 @@ class LayerData:
         """
         Calculate the statistics of the segments of each line type once, so that the ranges of values of the visible ones can be found quickly.
         The statistics of the segments of each line type are stored in this order: minimum and maximum feedrate, minimum and maximum width,
-        maximum thickness, # minimum of the non-zero thicknesses, minimum and maximum flow rate.
+        maximum thickness, minimum of the non-zero thicknesses, minimum and maximum flow rate.
         """
 
         def chunk_statistics(begin: int) -> dict[int, numpy.ndarray]:
@@ -211,8 +216,9 @@ class LayerData:
                     statistics[line_type] = values
                 else:
                     merged = statistics[line_type]
-                    merged[[0, 2, 5, 6]] = numpy.minimum(merged[[0, 2, 5, 6]], values[[0, 2, 5, 6]])
-                    merged[[1, 3, 4, 7]] = numpy.maximum(merged[[1, 3, 4, 7]], values[[1, 3, 4, 7]])
+                    minimums, maximums = self._StatisticsMinimumColumns, self._StatisticsMaximumColumns
+                    merged[minimums] = numpy.minimum(merged[minimums], values[minimums])
+                    merged[maximums] = numpy.maximum(merged[maximums], values[maximums])
 
         return statistics
 
