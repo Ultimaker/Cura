@@ -18,7 +18,6 @@ from UM.View.GL.ShaderProgram import ShaderProgram
 
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura.LayerData import LayerData
-from cura.LayerRenderData import LayerRenderData
 from cura.LineTypes import LineTypes
 
 import os.path
@@ -104,7 +103,7 @@ class SimulationPass(RenderPass):
                 self._layer_shader = self._tube_shader
                 for shader in self._shaders:
                     shader.setUniformValueArray("u_line_type_colors", LineTypes.getColorPalette(1.0))
-                self._joint_shader.setUniformValue("u_straight_dot", LayerRenderData.StraightTurnDot)
+                self._joint_shader.setUniformValue("u_straight_dot", LayerGpuData.StraightTurnDot)
         for shader in self._shaders:
             if self._compatibility_mode:
                 # Use extruder 0 if the extruder manager reports extruder index -1 (for single extrusion printers)

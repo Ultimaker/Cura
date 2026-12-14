@@ -2,14 +2,12 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 
 import numpy
-import threading
-from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Sequence
 
 from UM.Mesh.MeshBuilder import MeshBuilder
 from UM.Mesh.MeshData import MeshData
 
-from cura.LayerRenderData import LayerRenderData
+from cura.LayerChunks import LayerChunks
 from cura.LineTypes import LineTypes
 
 
@@ -82,8 +80,6 @@ class LayerData:
 
         self._segment_entries_cache: tuple[int, numpy.ndarray, numpy.ndarray] | None = None
         self._compatibility_mesh_data: MeshData | None = None
-        self._render_data: LayerRenderData | None = None
-        self._render_data_lock: threading.Lock = threading.Lock()
         self._type_statistics: dict[int, numpy.ndarray] = self._calculateTypeStatistics()
 
     def getEntryCount(self) -> int:
@@ -182,8 +178,7 @@ class LayerData:
         maximum thickness, minimum of the non-zero thicknesses, minimum and maximum flow rate.
         """
 
-        def chunk_statistics(begin: int) -> dict[int, numpy.ndarray]:
-            end = min(begin + LayerRenderData.ChunkSize, len(self.points))
+        def chunk_statistics(begin: int, end: int) -> dict[int, numpy.ndarray]:
             is_segment = (self.flags[begin:end] & self.FlagEndPoint) == 0
             types = self.line_types[begin:end]
             result = {}
@@ -201,16 +196,8 @@ class LayerData:
 
             return result
 
-        begins = list(range(0, len(self.points), LayerRenderData.ChunkSize))
-
-        if len(begins) <= 1:
-            chunk_results = [chunk_statistics(begin) for begin in begins]
-        else:
-            with ThreadPoolExecutor(max_workers = min(len(begins), LayerRenderData.MaxWorkers)) as executor:  # numpy releases the GIL on the big arrays
-                chunk_results = list(executor.map(chunk_statistics, begins))
-
         statistics: dict[int, numpy.ndarray] = {}
-        for chunk_result in chunk_results:
+        for chunk_result in LayerChunks.map(len(self.points), chunk_statistics):
             for line_type, values in chunk_result.items():
                 if line_type not in statistics:
                     statistics[line_type] = values
@@ -257,22 +244,6 @@ class LayerData:
             result["max_flow_rate"] = float(extrusion_statistics[:, 7].max())
 
         return result
-
-    def getRenderData(self) -> LayerRenderData:
-        """The data calculated to render the layer view. It is created the first time it is asked for, which can take a second for a big model."""
-        with self._render_data_lock:
-            if self._render_data is None:
-                self._render_data = LayerRenderData.create(self)
-            elif self._render_data.dimensions is None or self._render_data.meta is None:
-                self._render_data.dimensions, self._render_data.meta = LayerRenderData.pack(self)
-            return self._render_data
-
-    def releaseRenderData(self) -> None:
-        """Free the memory of the big arrays of the render data (they are calculated again if needed), for example once they are uploaded to the GPU."""
-        with self._render_data_lock:
-            if self._render_data is not None:
-                self._render_data.dimensions = None
-                self._render_data.meta = None
 
     def getCompatibilityMeshData(self) -> MeshData:
         """The segments as a mesh of lines, for the compatibility mode: two vertices for each segment, with the attributes of the shader.
