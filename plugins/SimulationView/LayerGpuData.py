@@ -101,7 +101,7 @@ class LayerGpuData:
 
             count = layer_end
 
-        Logger.log("w", "There are too many segments to show them all in the layer view: %d points of toolpaths, and the limit of this machine is %d. Only the first %d are shown.", total, limit, count)
+        Logger.error(f"There are too many segments to show them all in the layer view: {total} points of toolpaths, and the limit of this machine is {limit}. Only the first {count} are shown.")
 
         return count
 
