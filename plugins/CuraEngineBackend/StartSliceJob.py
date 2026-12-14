@@ -5,9 +5,10 @@ import uuid
 import numpy
 from enum import IntEnum
 import time
-from typing import Any, cast, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, cast, Dict, List, Optional, Set, Tuple
 import re
 import json
+import pyArcus as Arcus  # For typing.
 from PyQt6.QtCore import QCoreApplication
 
 from UM.Job import Job
@@ -32,7 +33,6 @@ from cura.Settings.ExtruderManager import ExtruderManager
 from cura.CuraVersion import CuraVersion
 from cura.Settings.GlobalStack import GlobalStack
 
-from .protocol import Cura_pb2 as CuraProto
 
 NON_PRINTING_MESH_SETTINGS = ["anti_overhang_mesh", "infill_mesh", "cutting_mesh"]
 
@@ -51,9 +51,13 @@ class StartJobResult(IntEnum):
 class StartSliceJob(Job):
     """Job class that builds up the message of scene data to send to CuraEngine."""
 
-    def __init__(self) -> None:
+    def __init__(self, create_message: Callable[[str], Arcus.PythonMessage]) -> None:
+        """
+        :param create_message: Function creating an empty message from its full type name, e.g. "cura.proto.Slice".
+        """
         super().__init__()
 
+        self._create_message = create_message
         self._scene: Scene = CuraApplication.getInstance().getController().getScene()
         self._is_cancelled: bool = False
         self._build_plate_number: Optional[int] = None
@@ -110,15 +114,12 @@ class StartSliceJob(Job):
         if len(group) == 0:
             return
 
-        # Fill the sub-message directly in the envelope, because building it separately would copy it when wrapping it
-        envelope = CuraProto.CuraClientMessage()
-        group_message = envelope.mesh_group
-        group_message.SetInParent()  # The message may stay empty, but it still has to be selected
+        group_message = self._create_message("cura.proto.MeshGroup")
         parent = group[0].getParent()
         if parent is not None and parent.callDecoration("isGroup"):
             self._handlePerObjectSettings(cast(CuraSceneNode, parent), group_message)
 
-        self.messageReady.emit(envelope)
+        self.messageReady.emit(group_message)
 
     def _prepareObjectMessage(self, object: SceneNode) -> None:
 
@@ -138,9 +139,7 @@ class StartSliceJob(Job):
         verts[:, [1, 2]] = verts[:, [2, 1]]
         verts[:, 1] *= -1
 
-        # Fill the sub-message directly in the envelope, because building it separately would copy all the mesh data when wrapping it
-        envelope = CuraProto.CuraClientMessage()
-        object_message = envelope.object
+        object_message = self._create_message("cura.proto.Object")
         object_message.id = id(object)
         object_message.name = object.getName()
         indices = mesh_data.getIndices()
@@ -149,11 +148,11 @@ class StartSliceJob(Job):
         else:
             flat_verts = numpy.array(verts)
 
-        object_message.vertices = flat_verts.tobytes()
+        object_message.vertices = flat_verts  # The array is read through the buffer protocol, no need to convert it to bytes first
 
         uv_coordinates = mesh_data.getUVCoordinates()
         if uv_coordinates is not None:
-            object_message.uv_coordinates = uv_coordinates.ravel().tobytes()
+            object_message.uv_coordinates = uv_coordinates.ravel()
 
         packed_texture = object.callDecoration("packTexture")
         if packed_texture is not None:
@@ -161,14 +160,12 @@ class StartSliceJob(Job):
 
         self._handlePerObjectSettings(cast(CuraSceneNode, object), object_message)
 
-        self.messageReady.emit(envelope)
+        self.messageReady.emit(object_message)
 
         Job.yieldThread()
 
     def _prepareSliceMessage(self, global_stack: GlobalStack) -> None:
-        # Fill the sub-message directly in the envelope, because building it separately would copy it when wrapping it
-        envelope = CuraProto.CuraClientMessage()
-        slice_message = envelope.slice
+        slice_message = self._create_message("cura.proto.Slice")
 
         self._buildGlobalSettingsMessage(slice_message)
         self._buildGlobalInheritsStackMessage(global_stack, slice_message)
@@ -204,14 +201,14 @@ class StartSliceJob(Job):
                 # also be used. For instance, if you have two plugins and each of them support a_generate and b_generate
                 # only one of each can actually be used (eg; plugin 1 does both, plugin 1 does a_generate and 2 does
                 # b_generate, etc).
-                plugin_message = slice_message.engine_plugins.add()
+                plugin_message = slice_message.addRepeatedMessage("engine_plugins")
                 plugin_message.id = slot
                 plugin_message.address = plugin.getAddress()
                 plugin_message.port = plugin.getPort()
                 plugin_message.plugin_name = plugin.getPluginId()
                 plugin_message.plugin_version = plugin.getVersion()
 
-        self.messageReady.emit(envelope)
+        self.messageReady.emit(slice_message)
 
     def run(self) -> None:
         """Runs the job that initiates the slicing."""
@@ -486,10 +483,10 @@ class StartSliceJob(Job):
             self._all_extruders_settings[str(extruder_nr)] = self._buildReplacementTokensExtruderStack(extruder_stack, material_preference_values)
             QCoreApplication.processEvents()  # Ensure that the GUI does not freeze.
 
-    def _buildExtruderMessage(self, stack: ContainerStack, slice_message: CuraProto.Slice) -> None:
+    def _buildExtruderMessage(self, stack: ContainerStack, slice_message: Arcus.PythonMessage) -> None:
         """Create extruder message from stack"""
 
-        message = slice_message.extruders.add()
+        message = slice_message.addRepeatedMessage("extruders")
         message.id = int(stack.getMetaDataEntry("position"))
         if not self._all_extruders_settings:
             self._cacheAllExtruderSettings()
@@ -503,6 +500,7 @@ class StartSliceJob(Job):
         global_definition = cast(ContainerInterface, cast(ContainerStack, stack.getNextStack()).getBottom())
         own_definition = cast(ContainerInterface, stack.getBottom())
 
+        settings_list_message = message.getMessage("settings")
         for key, value in settings.items():
             # Do not send settings that are not settable_per_extruder.
             # Since these can only be set in definition files, we only have to ask there.
@@ -515,12 +513,12 @@ class StartSliceJob(Job):
                 not settable_per_extruder_own:
                 continue
 
-            setting = message.settings.settings.add()
+            setting = settings_list_message.addRepeatedMessage("settings")
             setting.name = key
             setting.value = str(value).encode("utf-8")
             Job.yieldThread()
 
-    def _buildGlobalSettingsMessage(self, slice_message: CuraProto.Slice) -> None:
+    def _buildGlobalSettingsMessage(self, slice_message: Arcus.PythonMessage) -> None:
         """Sends all global settings to the engine.
 
         The settings are taken from the global stack. This does not include any
@@ -555,13 +553,14 @@ class StartSliceJob(Job):
         settings["nozzle_offsetting_for_disallowed_areas"] = CuraApplication.getInstance().getGlobalContainerStack().getMetaDataEntry("nozzle_offsetting_for_disallowed_areas", True)
 
         # Add all sub-messages for each individual setting.
+        global_settings_message = slice_message.getMessage("global_settings")
         for key, value in settings.items():
-            setting_message = slice_message.global_settings.settings.add()
+            setting_message = global_settings_message.addRepeatedMessage("settings")
             setting_message.name = key
             setting_message.value = str(value).encode("utf-8")
             Job.yieldThread()
 
-    def _buildGlobalInheritsStackMessage(self, stack: ContainerStack, slice_message: CuraProto.Slice) -> None:
+    def _buildGlobalInheritsStackMessage(self, stack: ContainerStack, slice_message: Arcus.PythonMessage) -> None:
         """Sends for some settings which extruder they should fallback to if not set.
 
         This is only set for settings that have the limit_to_extruder
@@ -574,12 +573,12 @@ class StartSliceJob(Job):
         for key in stack.getAllKeys():
             extruder_position = int(round(float(stack.getProperty(key, "limit_to_extruder"))))
             if extruder_position >= 0:  # Set to a specific extruder.
-                setting_extruder = slice_message.limit_to_extruder.add()
+                setting_extruder = slice_message.addRepeatedMessage("limit_to_extruder")
                 setting_extruder.name = key
                 setting_extruder.extruder = extruder_position
             Job.yieldThread()
 
-    def _handlePerObjectSettings(self, node: CuraSceneNode, message: CuraProto.MeshGroup | CuraProto.Object):
+    def _handlePerObjectSettings(self, node: CuraSceneNode, message: Arcus.PythonMessage):
         """Check if a node has per object settings and ensure that they are set correctly in the message
 
         :param node: Node to check.
@@ -607,7 +606,7 @@ class StartSliceJob(Job):
 
         # Get values for all changed settings
         for key in changed_setting_keys:
-            setting = message.settings.add()
+            setting = message.addRepeatedMessage("settings")
             setting.name = key
             extruder = int(round(float(stack.getProperty(key, "limit_to_extruder"))))
 
