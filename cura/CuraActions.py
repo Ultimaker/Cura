@@ -186,7 +186,7 @@ class CuraActions(QObject):
         area_center_z = (min_z + max_z) / 2
 
         # Find the top-level nodes (groups are moved as a whole).
-        top_nodes = []  # type: List[SceneNode]
+        top_nodes: List[SceneNode] = []
         for node in Selection.getAllSelectedObjects():
             current_node = node
             parent_node = current_node.getParent()
