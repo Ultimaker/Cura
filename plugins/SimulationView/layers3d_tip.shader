@@ -1,6 +1,7 @@
 [shaders]
 vertex41core =
     #version 410
+    #include "common.glsl"
     #include "layers3d_common.glsl"
 
     // The tip of a segment that has a free end: the end of a path, a neighbour segment that is hidden or of another kind, or the end of

@@ -1,6 +1,7 @@
 [shaders]
 vertex41core =
     #version 410
+    #include "common.glsl"
     #include "layers3d_common.glsl"
 
     // The joint on the outer side of a turn between two segments of a path: both segments are tubes that have their exact width, they

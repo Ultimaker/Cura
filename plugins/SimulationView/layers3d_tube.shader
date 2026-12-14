@@ -1,6 +1,7 @@
 [shaders]
 vertex41core =
     #version 410
+    #include "common.glsl"
     #include "layers3d_common.glsl"
 
     // The tube of a segment, as a triangle strip of 14 vertices: the 4 vertices of the ring at the start of the segment and the

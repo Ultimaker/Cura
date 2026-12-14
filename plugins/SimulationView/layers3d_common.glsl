@@ -4,6 +4,8 @@
 // there is one entry for each point of each path, and the entry of a point holds the data of the segment that starts at this point.
 // The segments are drawn as tubes with a diamond section, a "joint" fills the gap on the outer side of the turns between two
 // segments, and a "tip" closes the ends of the paths.
+//
+// common.glsl has to be included before this file: it declares u_line_type_colors and lineTypeColor().
 
 uniform highp mat4 u_modelMatrix;
 uniform highp mat4 u_viewMatrix;
@@ -25,7 +27,6 @@ uniform int u_show_skin;
 uniform int u_show_infill;
 uniform int u_shadow_last_entry;  // The entries up to this one are drawn as a shadow (the layers that are not the current one while the path is animated), -1 for none
 
-uniform highp vec4 u_line_type_colors[45];  // The colors by line type and variant, see LineTypes.getColorPalette()
 uniform highp vec4 u_extruder_colors[16];  // The material colors of the extruders
 
 uniform int u_first_entry;  // The range of entries that are drawn, both included
@@ -139,25 +140,6 @@ bool isTravelMove(int line_type)
     return (line_type == 8) || (line_type == 9) || (line_type == 12) || (line_type == 13);
 }
 
-// Selects the color of a segment out of its line type and its print attributes (flags of PrintSegmentAttributes: 1 is overhanging, 2 is bridging)
-// This has to be consistent with LineTypes.getColorPalette()
-vec4 lineTypeColor(int line_type, int print_attributes)
-{
-    int type_index = min(line_type, 14);
-    bool overhanging = (print_attributes & 1) != 0;
-    bool bridging = (print_attributes & 2) != 0;
-    int variant = 0;
-    if (type_index == 1 || type_index == 2)  // Inset0Type and InsetXType
-    {
-        variant = bridging ? 2 : (overhanging ? 1 : 0);
-    }
-    else if (type_index == 3 && bridging)  // SkinType
-    {
-        variant = 1;
-    }
-    return u_line_type_colors[type_index * 3 + variant];
-}
-
 vec3 entryPosition(int entry) { return texelFetch(u_positions, entry).xyz; }
 vec4 entryDimensions(int entry) { return texelFetch(u_dimensions, entry); }
 uvec4 entryMeta(int entry) { return texelFetch(u_meta, entry); }
@@ -243,9 +225,9 @@ vec4 segmentColor(int entry)
     int print_attributes = int(meta.z);
     switch (u_layer_view_type) {
         case 0:  // "Material color", except for the travel moves that keep the line type color
-            return isTravelMove(line_type) ? lineTypeColor(line_type, print_attributes) : u_extruder_colors[min(int(meta.y), 15)];
+            return isTravelMove(line_type) ? lineTypeColor(float(line_type), float(print_attributes)) : u_extruder_colors[min(int(meta.y), 15)];
         case 1:  // "Line type"
-            return lineTypeColor(line_type, print_attributes);
+            return lineTypeColor(float(line_type), float(print_attributes));
         case 2:  // "Speed", or technically 'Feedrate'
             return feedrateGradientColor(dimensions.z, u_min_feedrate, u_max_feedrate);
         case 3:  // "Layer thickness"

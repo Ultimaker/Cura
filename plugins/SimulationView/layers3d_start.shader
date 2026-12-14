@@ -1,6 +1,7 @@
 [shaders]
 vertex41core =
     #version 410
+    #include "common.glsl"
     #include "layers3d_common.glsl"
 
     // The cubes that mark the starts of some paths (the outer walls and the supports), as triangle strips of 14 vertices
