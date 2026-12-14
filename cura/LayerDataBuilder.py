@@ -66,11 +66,11 @@ class LayerDataBuilder:
         arrays = (points, line_types, line_widths, line_thicknesses, line_feedrates, print_attributes)
         path_starts, path_extruders, layer_starts = self._fillArrays(layer_numbers, arrays)
 
-        path_starts = numpy.array(path_starts, dtype = numpy.int64)
+        path_starts = numpy.array(path_starts, dtype = numpy.int32)
         flags, extruders = self._buildFlagsAndExtruders(entry_count, path_starts, path_extruders)
 
         return LayerData(points, line_widths, line_thicknesses, line_feedrates, line_types, extruders, print_attributes, flags,
-                         path_starts, numpy.array(layer_starts, dtype = numpy.int64),
+                         path_starts, numpy.array(layer_starts, dtype = numpy.int32),
                          numpy.array([self._heights.get(layer, 0.0) for layer in layer_numbers], dtype = numpy.float64),
                          numpy.array([self._thicknesses.get(layer, 0.0) for layer in layer_numbers], dtype = numpy.float64),
                          numpy.asarray(material_color_map, dtype = numpy.float32))
@@ -90,7 +90,7 @@ class LayerDataBuilder:
         for layer in layer_numbers:
             layer_starts.append(offset)
 
-            for extruder, path_points, path_types, widths, thicknesses, feedrates, attributes in self._paths[layer]:
+            for extruder, path_points, path_types, widths, thicknesses, feedrates, attributes in self._paths.get(layer, ()):
                 end = offset + len(path_points) - 1  # The end point of the last segment has its entry too
                 points[offset:end + 1] = path_points
                 line_types[offset:end] = path_types.ravel()

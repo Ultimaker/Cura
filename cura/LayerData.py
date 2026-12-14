@@ -109,14 +109,14 @@ class LayerData:
         return int(self._layer_segment_counts[layer_number]) if self.hasLayer(layer_number) else 0
 
     def _getLayerPaths(self, layer_number: int) -> tuple[numpy.ndarray, numpy.ndarray]:
-        """The first entry of each path of the layer and the cumulated number of segments at the end of each path"""
+        """The first entry of each path of the layer and the number of segments of the layer before each path (the first value is 0)"""
         if self._segment_entries_cache is not None and self._segment_entries_cache[0] == layer_number:
             return self._segment_entries_cache[1], self._segment_entries_cache[2]
 
         layer_end = self._layer_starts[layer_number + 1]
         starts = self.path_starts[self._path_index_of_layer_start[layer_number]:self._path_index_of_layer_start[layer_number + 1]]
         ends = numpy.concatenate((starts[1:], [layer_end]))
-        cumulated_segments = numpy.cumsum(ends - starts - 1)  # A path has one entry more than segments
+        cumulated_segments = numpy.concatenate(([0], numpy.cumsum(ends - starts - 1)))  # A path has one entry more than segments
         self._segment_entries_cache = (layer_number, starts, cumulated_segments)
         return starts, cumulated_segments
 
@@ -126,13 +126,13 @@ class LayerData:
         :param segment_index: The index of the segment in the layer, 0 is the first one. It is limited to the last segment.
         :return: The index of the entry that starts the segment, or -1 if the layer has no segment.
         """
-        if self.getLayerSegmentCount(layer_number) == 0:
+        segment_count = self.getLayerSegmentCount(layer_number)
+        if segment_count == 0:
             return -1
-        starts, cumulated_segments = self._getLayerPaths(layer_number)
-        segment_index = min(max(segment_index, 0), int(cumulated_segments[-1]) - 1)
-        path = int(numpy.searchsorted(cumulated_segments, segment_index, side = "right"))
-        segments_before = int(cumulated_segments[path - 1]) if path > 0 else 0
-        return int(starts[path]) + segment_index - segments_before
+        starts, segments_before = self._getLayerPaths(layer_number)
+        segment_index = min(max(segment_index, 0), segment_count - 1)
+        path = numpy.searchsorted(segments_before, segment_index, side = "right") - 1
+        return int(starts[path] + segment_index - segments_before[path])
 
     def getLayerSegmentEntries(self, layer_number: int) -> numpy.ndarray:
         """The entries that start a segment, in the layer."""
