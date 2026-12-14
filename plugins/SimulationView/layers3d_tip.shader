@@ -33,25 +33,30 @@ vertex41core =
             entry = u_last_entry;  // And end in the middle of a path
             at_end = true;
         }
+
         if (entry < u_first_entry || entry > u_last_entry || !segmentVisible(entry) || isTravelMove(int(entryMeta(entry).x)) || connected(entry, at_end))
         {
             discardVertex();
             return;
         }
+
         int id = at_end ? TIP_END[gl_VertexID] : TIP_START[gl_VertexID];
         vec3 start, end, normal;
         float size_x, size_y;
         segmentGeometry(entry, start, end, size_x, size_y, normal);
+
         vec3 center = at_end ? end : start;
         vec3 head = normalize(end - start);
         vec3 up = segmentUp(start, end, normal);
         vec3 position;
         vec3 vertex_normal;
+
         if (id == 0) { position = center - normal * size_x; vertex_normal = -normal; }
         else if (id == 1) { position = center + up * size_y; vertex_normal = up; }
         else if (id == 2) { position = center + normal * size_x; vertex_normal = normal; }
         else if (id == 3) { position = center - up * size_y; vertex_normal = -up; }
         else { position = at_end ? center + head * size_x : center - head * size_x; vertex_normal = at_end ? head : -head; }
+
         gl_Position = u_projectionMatrix * u_viewMatrix * vec4(position, 1.0);
         f_color = segmentColor(entry);
         f_vertex = center;

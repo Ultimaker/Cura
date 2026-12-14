@@ -18,19 +18,23 @@ vertex41core =
             discardVertex();
             return;
         }
+
         bool at_end = (ring_id & 1) == 1;
         int ring_vertex = ring_id >> 1;
         vec3 start, end, normal;
         float size_x, size_y;
         segmentGeometry(entry, start, end, size_x, size_y, normal);
+
         vec3 center = at_end ? end : start;
         vec3 up = segmentUp(start, end, normal);
         vec3 offset;
         vec3 vertex_normal;
+
         if (ring_vertex == 0) { offset = -normal * size_x; vertex_normal = -normal; }
         else if (ring_vertex == 1) { offset = up * size_y; vertex_normal = up; }
         else if (ring_vertex == 2) { offset = normal * size_x; vertex_normal = normal; }
         else { offset = -up * size_y; vertex_normal = -up; }
+
         gl_Position = u_projectionMatrix * u_viewMatrix * vec4(center + offset, 1.0);
         f_color = segmentColor(entry);
         f_vertex = center;

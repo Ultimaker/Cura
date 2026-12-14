@@ -21,9 +21,11 @@ vertex41core =
             discardVertex();
             return;
         }
+
         vec3 start, end, normal;
         float size_x, size_y;
         segmentGeometry(entry, start, end, size_x, size_y, normal);
+
         float w = max(0.05, size_x);
         float h = max(0.05, size_y);
         vec3 corner = CORNER[gl_VertexID];

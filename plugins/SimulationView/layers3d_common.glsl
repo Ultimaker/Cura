@@ -58,12 +58,14 @@ vec4 feedrateGradientColor(float abs_value, float min_value, float max_value)
     {
         value = (abs_value - min_value) / (max_value - min_value);
     }
+
     float red = value;
     float green = 1.0 - abs(1.0 - 4.0 * value);
     if (value > 0.375)
     {
         green = 0.5;
     }
+
     float blue = max(1.0 - 4.0 * value, 0.0);
     return vec4(red, green, blue, 1.0);
 }
@@ -79,12 +81,14 @@ vec4 layerThicknessGradientColor(float abs_value, float min_value, float max_val
     {
         value = (abs_value - min_value) / (max_value - min_value);
     }
+
     float red = min(max(4.0 * value - 2.0, 0.0), 1.0);
     float green = min(1.5*value, 0.75);
     if (value > 0.75)
     {
         green = value;
     }
+
     float blue = 0.75-abs(0.25-value);
     return vec4(red, green, blue, 1.0);
 }
@@ -100,12 +104,14 @@ vec4 lineWidthGradientColor(float abs_value, float min_value, float max_value)
     {
         value = (abs_value - min_value) / (max_value - min_value);
     }
+
     float red = value;
     float green = 1.0 - abs(1.0 - 4.0 * value);
     if(value > 0.375)
     {
         green = 0.5;
     }
+
     float blue = max(1.0 - 4.0 * value, 0.0);
     return vec4(red, green, blue, 1.0);
 }
@@ -128,6 +134,7 @@ vec4 flowRateGradientColor(float abs_value, float min_value, float max_value)
     {
       t = 2.0 * ((abs_value - min_value) / (max_value - min_value)) - 1;
     }
+
     float red = clamp(1.5 - abs(2.0 * t - 1.0));
     float green = clamp(1.5 - abs(2.0 * t));
     float blue = clamp(1.5 - abs(2.0 * t + 1.0));
@@ -152,14 +159,17 @@ bool segmentVisible(int entry)
     {
         return false;  // This is the end of a path, not the start of a segment
     }
+
     int line_type = int(meta.x);
     int extruder = int(meta.y);
     bool travel = isTravelMove(line_type);
+
     if (!travel && extruder < 16 && u_extruder_opacity[extruder % 4][extruder / 4] == 0.0) return false;
     if ((u_show_travel_moves == 0) && travel) return false;
     if ((u_show_helpers == 0) && ((line_type == 4) || (line_type == 5) || (line_type == 7) || (line_type == 10) || (line_type == 11))) return false;
     if ((u_show_skin == 0) && ((line_type == 1) || (line_type == 2) || (line_type == 3))) return false;
     if ((u_show_infill == 0) && (line_type == 6)) return false;
+
     return entryPosition(entry) != entryPosition(entry + 1);  // Nothing to draw for the segments without length
 }
 
@@ -170,12 +180,15 @@ void segmentGeometry(int entry, out vec3 start, out vec3 end, out float size_x, 
     float thickness = dimensions.y;
     vec3 p0 = entryPosition(entry);
     vec3 p1 = entryPosition(entry + 1);
+
     if (entry == u_partial_entry)
     {
         p1 = mix(p0, p1, u_partial_ratio);
     }
+
     start = (u_modelMatrix * vec4(p0.x, p0.y - thickness / 2.0, p0.z, 1.0)).xyz;  // The segments are drawn half a layer lower
     end = (u_modelMatrix * vec4(p1.x, p1.y - thickness / 2.0, p1.z, 1.0)).xyz;
+
     if (isTravelMove(int(entryMeta(entry).x)))
     {
         size_x = 0.05;  // The travel moves are thin tubes
@@ -186,6 +199,7 @@ void segmentGeometry(int entry, out vec3 start, out vec3 end, out float size_x, 
         size_x = dimensions.x / 2.0 + 0.01;  // radius, and make it nicely overlapping
         size_y = thickness / 2.0 + 0.01;
     }
+
     vec3 delta = end - start;
     normal = (delta.x == 0.0 && delta.z == 0.0) ? normalize(vec3(1.0, 0.0, -1.0)) : normalize(vec3(delta.z, 0.0, -delta.x));
 }
@@ -204,11 +218,13 @@ bool connected(int entry, bool at_end)
     {
         return false;  // End of the displayed range
     }
+
     uvec4 meta = entryMeta(entry);
     if (at_end ? ((meta.w & FLAG_LAST_SEGMENT) != 0u) : ((meta.w & FLAG_FIRST_POINT) != 0u))
     {
         return false;  // End of the path
     }
+
     int other = at_end ? entry + 1 : entry - 1;
     return segmentVisible(other) && !isTravelMove(int(entryMeta(other).x));
 }
@@ -219,10 +235,12 @@ vec4 segmentColor(int entry)
     {
         return vec4(0.4, 0.4, 0.4, 0.9);
     }
+
     uvec4 meta = entryMeta(entry);
     vec4 dimensions = entryDimensions(entry);
     int line_type = int(meta.x);
     int print_attributes = int(meta.z);
+
     switch (u_layer_view_type) {
         case 0:  // "Material color", except for the travel moves that keep the line type color
             return isTravelMove(line_type) ? lineTypeColor(float(line_type), float(print_attributes)) : u_extruder_colors[min(int(meta.y), 15)];
@@ -237,6 +255,7 @@ vec4 segmentColor(int entry)
         case 5:  // "Flow"
             return flowRateGradientColor(dimensions.x * dimensions.y * dimensions.z, u_min_flow_rate, u_max_flow_rate);
     }
+
     return vec4(1.0);
 }
 

@@ -22,17 +22,21 @@ vertex41core =
             discardVertex();
             return;
         }
+
         vec3 start, end, normal;
         float size_x, size_y;
         segmentGeometry(entry, start, end, size_x, size_y, normal);
+
         vec3 start2, end2, normal2;
         float size_x2, size_y2;
         segmentGeometry(entry + 1, start2, end2, size_x2, size_y2, normal2);
+
         if (dot(normal, normal2) > u_straight_dot)
         {
             discardVertex();
             return;
         }
+
         float side = (dot(vec3(-normal2.z, 0.0, normal2.x), normal) > 0.0) ? -1.0 : 1.0;  // The outer side is the one the path turns away from
         vec3 up_sum = segmentUp(start, end, normal) + segmentUp(start2, end2, normal2);
         vec3 up = length(up_sum) > 0.001 ? normalize(up_sum) : segmentUp(start, end, normal);
@@ -46,21 +50,26 @@ vertex41core =
         vec3 bottom = end - up * size_y_joint;
         bool flip = dot(cross(corner1 - top, extremity - top), outer + up) < 0.0;  // Keep the triangles facing outwards
         int id = JOINT[gl_VertexID];
+
         if (flip && (id == 2 || id == 3))
         {
             id = 5 - id;  // Reverses the winding of the triangles
         }
+
         vec3 position;
         vec3 vertex_normal;
         vec4 color;
+
         if (id == 0) { position = top; vertex_normal = up; }
         else if (id == 1) { position = bottom; vertex_normal = -up; }
         else if (id == 2) { position = corner1; vertex_normal = side * normal; }
         else if (id == 3) { position = corner2; vertex_normal = side * normal2; }
         else { position = extremity; vertex_normal = outer; }
+
         if (id == 2) { color = segmentColor(entry); }
         else if (id == 3) { color = segmentColor(entry + 1); }
         else { color = mix(segmentColor(entry), segmentColor(entry + 1), 0.5); }  // The colors are interpolated on the joint
+
         gl_Position = u_projectionMatrix * u_viewMatrix * vec4(position, 1.0);
         f_color = color;
         f_vertex = end;
