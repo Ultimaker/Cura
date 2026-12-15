@@ -4,8 +4,8 @@ These conventions apply to the Cura and Uranium repositories.
 
 ## Python code
 - Use new-style typing: annotations (`list[int]`, `X | None`) rather than `# type:` comments.
-- Private attributes, methods and constants (not used outside of their class or module) start with an underscore.
-- Class-level (static) variables that are private use a double underscore and `snake_case` (e.g. `__ribbon_face_indices`). The public ones are in `CamelCase` (e.g. `FlagFirstPoint`), as in `LineTypes`.
+- Use `CamelCase` for classes, `dromedaryCase` for methods, `snake_case` for variables (including member variables), and `ALL_CAPS` for constants.
+- Use no underscore prefix for public names, a single leading underscore for protected names, and a double leading underscore for private names (not accessible by name in subclasses).
 - Do not leave debug log lines in production code.
 - Give variables, attributes and constants a name that tells what they hold, not only their kind: avoid generic names like `vertices`, `indices`, `data`, `values`, `result` or `tmp` when something more specific can be said (e.g. `segment_vertices`, `ribbon_face_indices`). Keep the names short enough to stay readable.
 
