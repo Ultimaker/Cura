@@ -13,6 +13,9 @@ requirements:
 requirements_internal:
   - "fdm_materials/5.14.1"
   - "cura_private_data/5.14.0-alpha.0@internal/testing"
+requirements_enterprise:
+# NOTE: Will probably require setting the PAT to also cover the NativeCadPlugin repo.
+  - "native_cad_plugin/3.0.0"
 urls:
     default:
         cloud_api_root: "https://api.ultimaker.com"
