@@ -1,7 +1,8 @@
 
 > [!IMPORTANT]  
-> We switched to a new remote server for our Conan Artifacts.
-> please update your Conan Configuration
+> We switched to a 🔴NEW🔴, new remote server for our Conan Artifacts (again; **16 December 2026**).
+> 
+> Please update your Conan Configuration:
 > ```
 > conan config install https://github.com/ultimaker/conan-config.git
 > ```
