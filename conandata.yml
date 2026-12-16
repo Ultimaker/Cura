@@ -13,8 +13,6 @@ requirements:
 requirements_internal:
   - "fdm_materials/5.14.1"
   - "cura_private_data/5.14.0-alpha.0@internal/testing"
-requirements_enterprise:
-  - "native_cad_plugin/2.0.0"
 urls:
     default:
         cloud_api_root: "https://api.ultimaker.com"
