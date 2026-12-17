@@ -6,22 +6,23 @@ vertex =
 
     uniform lowp float u_active_extruder;
     uniform lowp float u_shade_factor;
-    uniform highp int u_layer_view_type;
 
     attribute highp float a_extruder;
     attribute highp float a_line_type;
     attribute highp vec4 a_vertex;
-    attribute lowp vec4 a_color;
+    attribute highp float a_print_attributes;
     attribute lowp vec4 a_material_color;
 
     varying lowp vec4 v_color;
     varying float v_line_type;
 
+    #include "common.glsl"
+
     void main()
     {
         gl_Position = u_projectionMatrix * u_viewMatrix * u_modelMatrix * a_vertex;
         // shade the color depending on the extruder index
-        v_color = a_color;
+        v_color = lineTypeColor(a_line_type, a_print_attributes);
         // 8, 9, 12 and 13 are travel moves
         if ((a_line_type != 8.0) && (a_line_type != 9.0) && (a_line_type != 12.0) && (a_line_type != 13.0)) {
             v_color = (a_extruder == u_active_extruder) ? v_color : vec4(u_shade_factor * v_color.rgb, v_color.a);
@@ -87,21 +88,22 @@ vertex41core =
 
     uniform lowp float u_active_extruder;
     uniform lowp float u_shade_factor;
-    uniform highp int u_layer_view_type;
 
     in highp float a_extruder;
     in highp float a_line_type;
     in highp vec4 a_vertex;
-    in lowp vec4 a_color;
+    in highp float a_print_attributes;
     in lowp vec4 a_material_color;
 
     out lowp vec4 v_color;
     out float v_line_type;
 
+    #include "common.glsl"
+
     void main()
     {
         gl_Position = u_projectionMatrix * u_viewMatrix * u_modelMatrix * a_vertex;
-        v_color = a_color;
+        v_color = lineTypeColor(a_line_type, a_print_attributes);
         if ((a_line_type != 8) && (a_line_type != 9) && (a_line_type != 12) && (a_line_type != 13)) {
             v_color = (a_extruder == u_active_extruder) ? v_color : vec4(u_shade_factor * v_color.rgb, v_color.a);
         }
@@ -155,8 +157,6 @@ fragment41core =
 [defaults]
 u_active_extruder = 0.0
 u_shade_factor = 0.60
-u_layer_view_type = 0
-u_extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
 
 u_show_travel_moves = 0
 u_show_helpers = 1
@@ -170,7 +170,7 @@ u_projectionMatrix = projection_matrix
 
 [attributes]
 a_vertex = vertex
-a_color = color
+a_print_attributes = print_attributes
 a_extruder = extruder
 a_line_type = line_type
 a_material_color = material_color
