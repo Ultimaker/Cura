@@ -26,6 +26,11 @@ from .NozzleNode import NozzleNode
 
 
 class SimulationPass(RenderPass):
+    # Which lines the layer shader draws; must match u_translucency_pass in layers3d.shader.
+    TRANSLUCENCY_PASS_ALL = 0
+    TRANSLUCENCY_PASS_OPAQUE = 1
+    TRANSLUCENCY_PASS_TRANSLUCENT = 2
+
     def __init__(self, width, height):
         super().__init__("simulationview", width, height)
 
@@ -77,6 +82,8 @@ class SimulationPass(RenderPass):
                 shader.setUniformValue("u_min_line_width", self._layer_view.getMinLineWidth())
                 shader.setUniformValue("u_max_flow_rate", self._layer_view.getMaxFlowRate())
                 shader.setUniformValue("u_min_flow_rate", self._layer_view.getMinFlowRate())
+                shader.setUniformValue("u_nozzle_size", self._layer_view.getNozzleSizes())
+                shader.setUniformValue("u_translucency_pass", self.TRANSLUCENCY_PASS_ALL)
                 shader.setUniformValue("u_layer_view_type", self._layer_view.getSimulationViewType())
                 shader.setUniformValue("u_extruder_opacity", self._layer_view.getExtruderOpacities())
                 shader.setUniformValue("u_show_travel_moves", self._layer_view.getShowTravelMoves())
@@ -92,6 +99,8 @@ class SimulationPass(RenderPass):
                 shader.setUniformValue("u_min_thickness", 0)
                 shader.setUniformValue("u_max_flow_rate", 1)
                 shader.setUniformValue("u_min_flow_rate", 0)
+                shader.setUniformValue("u_nozzle_size", [[0.4] * 4] * 4)
+                shader.setUniformValue("u_translucency_pass", self.TRANSLUCENCY_PASS_ALL)
                 shader.setUniformValue("u_max_line_width", 1)
                 shader.setUniformValue("u_min_line_width", 0)
                 shader.setUniformValue("u_layer_view_type", 1)
@@ -213,14 +222,10 @@ class SimulationPass(RenderPass):
                     prev_line_types = prev_line_types[0:layer_data._attributes["line_types"]["value"].size]
                     layer_data._attributes["prev_line_types"] =  {'opengl_type': 'float', 'value': prev_line_types, 'opengl_name': 'a_prev_line_type'}
 
-                    layers_batch = RenderBatch(self._current_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (start, end), backface_cull = True)
-                    layers_batch.addItem(node.getWorldTransformation(), layer_data)
-                    layers_batch.render(self._scene.getActiveCamera())
+                    self._renderLineBatch(self._current_shader, node, layer_data, (start, end), backface_cull = True)
 
                     # Current selected layer is rendered
-                    current_layer_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = (current_layer_start, current_layer_end))
-                    current_layer_batch.addItem(node.getWorldTransformation(), layer_data)
-                    current_layer_batch.render(self._scene.getActiveCamera())
+                    self._renderLineBatch(self._layer_shader, node, layer_data, (current_layer_start, current_layer_end))
 
                     # Last line may be partial
                     if vertex_after_head != not_a_vector and vertex_after_head != not_a_vector:
@@ -229,9 +234,7 @@ class SimulationPass(RenderPass):
                         self._layer_shader.setUniformValue("u_last_line_ratio", vertex_distance_ratio)
                         last_line_start = current_layer_end
                         last_line_end = current_layer_end + towards_next_vertex
-                        last_line_batch = RenderBatch(self._layer_shader, type = RenderBatch.RenderType.Solid, mode=RenderBatch.RenderMode.Lines, range = (last_line_start, last_line_end))
-                        last_line_batch.addItem(node.getWorldTransformation(), layer_data)
-                        last_line_batch.render(self._scene.getActiveCamera())
+                        self._renderLineBatch(self._layer_shader, node, layer_data, (last_line_start, last_line_end))
 
                     self._old_current_layer = self._layer_view.getCurrentLayer()
                     self._old_current_path = self._layer_view.getCurrentPath()
@@ -265,6 +268,36 @@ class SimulationPass(RenderPass):
             tool_handle_batch.render(self._scene.getActiveCamera())
 
         self.release()
+
+    def _renderLineBatch(self, shader, node, layer_data, line_range, backface_cull = False) -> None:
+        """Render a range of the line mesh.
+
+        In the line length view the lines come in two kinds: short lines that are drawn opaque, and long lines that are
+        drawn translucent. The translucent lines are blended in a second pass that doesn't write depth, so that they
+        never hide the highlighted short lines behind them.
+        """
+        camera = self._scene.getActiveCamera()
+        is_line_length_view = shader is self._layer_shader and self._layer_view.getSimulationViewType() == self._layer_view.LAYER_VIEW_TYPE_LINE_LENGTH
+
+        if not is_line_length_view:
+            batch = RenderBatch(shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = line_range, backface_cull = backface_cull)
+            batch.addItem(node.getWorldTransformation(), layer_data)
+            batch.render(camera)
+            return
+
+        shader.setUniformValue("u_translucency_pass", self.TRANSLUCENCY_PASS_OPAQUE)
+        opaque_batch = RenderBatch(shader, type = RenderBatch.RenderType.Solid, mode = RenderBatch.RenderMode.Lines, range = line_range, backface_cull = backface_cull)
+        opaque_batch.addItem(node.getWorldTransformation(), layer_data)
+        opaque_batch.render(camera)
+
+        shader.setUniformValue("u_translucency_pass", self.TRANSLUCENCY_PASS_TRANSLUCENT)
+        # Keep the alpha channel accumulating normally, as the composite pass blends the layer view using its alpha.
+        translucent_batch = RenderBatch(shader, type = RenderBatch.RenderType.Transparent, mode = RenderBatch.RenderMode.Lines, range = line_range, backface_cull = backface_cull,
+                                        state_setup_callback = lambda gl: gl.glBlendFuncSeparate(gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA))
+        translucent_batch.addItem(node.getWorldTransformation(), layer_data)
+        translucent_batch.render(camera)
+
+        shader.setUniformValue("u_translucency_pass", self.TRANSLUCENCY_PASS_ALL)
 
     def _onSceneChanged(self, changed_object: SceneNode):
         if changed_object.callDecoration("getLayerData"):  # Any layer data has changed.

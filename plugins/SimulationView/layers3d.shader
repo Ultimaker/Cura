@@ -14,6 +14,7 @@ vertex41core =
     uniform lowp float u_min_line_width;
     uniform lowp float u_max_flow_rate;
     uniform lowp float u_min_flow_rate;
+    uniform highp mat4 u_nozzle_size;  // nozzle diameter per extruder, same layout as u_extruder_opacity
     uniform lowp int u_layer_view_type;
     uniform lowp mat4 u_extruder_opacity;  // currently only for max 16 extruders, others always visible
 
@@ -32,6 +33,7 @@ vertex41core =
     in highp float a_prev_line_type;
     in highp float a_line_type;
     in highp float a_feedrate;
+    in highp float a_line_length;
     in highp float a_thickness;
 
     out lowp vec4 v_color;
@@ -111,6 +113,20 @@ vertex41core =
         return vec4(red, green, blue, 1.0);
     }
 
+    // Highlights micro-segments: lines shorter than the nozzle diameter run from red (shortest) over yellow to green (just
+    // under the nozzle diameter). Longer lines are faded out, so they don't distract from the short ones.
+    vec4 lineLengthColor(float line_length, float nozzle_size)
+    {
+        if (nozzle_size <= 0.0 || line_length >= nozzle_size)
+        {
+            return vec4(0.6, 0.6, 0.6, 0.25);
+        }
+        float value = line_length / nozzle_size;
+        float red = min(2.0 - 2.0 * value, 1.0);
+        float green = min(2.0 * value, 1.0);
+        return vec4(red, green, 0.0, 1.0);
+    }
+
     float clamp(float v)
     {
         float t = v < 0.0 ? 0.0 : v;
@@ -168,6 +184,12 @@ vertex41core =
                 float flow_rate =  a_line_dim.x * a_line_dim.y * a_feedrate;
                 v_color = flowRateGradientColor(flow_rate, u_min_flow_rate, u_max_flow_rate);
                 break;
+            case 6:  // "Line length"
+            {
+                int extruder = int(a_extruder);
+                v_color = lineLengthColor(a_line_length, u_nozzle_size[extruder % 4][extruder / 4]);
+                break;
+            }
         }
 
         v_vertex = world_space_vert.xyz;
@@ -198,6 +220,7 @@ geometry41core =
     uniform int u_show_skin;
     uniform int u_show_infill;
     uniform int u_show_starts;
+    uniform int u_translucency_pass;  // 0: all lines, 1: only opaque lines, 2: only translucent lines
 
     layout(lines) in;
     layout(triangle_strip, max_vertices = 40) out;
@@ -257,6 +280,12 @@ geometry41core =
             return;
         }
         if ((u_show_infill == 0) && (v_line_type[0] == 6)) {
+            return;
+        }
+        if ((u_translucency_pass == 1) && (v_color[1].a < 0.99)) {
+            return;
+        }
+        if ((u_translucency_pass == 2) && (v_color[1].a >= 0.99)) {
             return;
         }
 
@@ -463,6 +492,9 @@ u_max_feedrate = 1
 u_min_thickness = 0
 u_max_thickness = 1
 
+u_nozzle_size = [[0.4, 0.4, 0.4, 0.4], [0.4, 0.4, 0.4, 0.4], [0.4, 0.4, 0.4, 0.4], [0.4, 0.4, 0.4, 0.4]]
+u_translucency_pass = 0
+
 u_last_vertex = [0.0, 0.0, 0.0]
 u_next_vertex = [0.0, 0.0, 0.0]
 u_last_line_ratio = 1.0
@@ -484,4 +516,5 @@ a_material_color = material_color
 a_prev_line_type = prev_line_type
 a_line_type = line_type
 a_feedrate = feedrate
+a_line_length = line_length
 a_thickness = thickness

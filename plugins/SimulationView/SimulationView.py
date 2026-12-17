@@ -33,6 +33,7 @@ from cura.CuraView import CuraView
 from cura.LayerPolygon import LayerPolygon  # To distinguish line types.
 from cura.Scene.ConvexHullNode import ConvexHullNode
 from cura.CuraApplication import CuraApplication
+from cura.Settings.ExtruderManager import ExtruderManager
 
 from .NozzleNode import NozzleNode
 from .SimulationPass import SimulationPass
@@ -40,7 +41,7 @@ from .SimulationViewProxy import SimulationViewProxy
 import numpy
 import os.path
 
-from typing import Optional, TYPE_CHECKING, List, cast
+from typing import Dict, Optional, TYPE_CHECKING, List, cast
 
 if TYPE_CHECKING:
     from UM.Scene.SceneNode import SceneNode
@@ -48,6 +49,8 @@ if TYPE_CHECKING:
     from UM.Settings.ContainerStack import ContainerStack
 
 catalog = i18nCatalog("cura")
+
+_DEFAULT_NOZZLE_SIZE = 0.4  # Used for the "line length" view when the nozzle size of an extruder is unknown.
 
 
 class SimulationView(CuraView):
@@ -58,6 +61,7 @@ class SimulationView(CuraView):
     LAYER_VIEW_TYPE_LINE_TYPE = 1
     LAYER_VIEW_TYPE_FEEDRATE = 2
     LAYER_VIEW_TYPE_THICKNESS = 3
+    LAYER_VIEW_TYPE_LINE_LENGTH = 6
     SIMULATION_FACTOR = 2
 
     _no_layers_warning_preference = "view/no_layers_warning"
@@ -98,6 +102,7 @@ class SimulationView(CuraView):
         self._min_line_width = sys.float_info.max
         self._min_flow_rate = sys.float_info.max
         self._max_flow_rate = sys.float_info.min
+        self._max_nozzle_size = 0.0
         self._cumulative_line_duration_layer: Optional[int] = None
         self._cumulative_line_duration: List[float] = []
 
@@ -156,7 +161,7 @@ class SimulationView(CuraView):
         return OpenGLContext.isLegacyOpenGL() or bool(Application.getInstance().getPreferences().getValue("view/force_layer_view_compatibility_mode"))
 
     def _resetSettings(self) -> None:
-        self._layer_view_type = 0  # type: int # 0 is material color, 1 is color by linetype, 2 is speed, 3 is layer thickness
+        self._layer_view_type = 0  # type: int # 0 is material color, 1 is color by linetype, 2 is speed, 3 is layer thickness, 4 is line width, 5 is flow, 6 is line length
         self._extruder_count = 0
         self._extruder_opacity = [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
         self._show_travel_moves = False
@@ -614,6 +619,33 @@ class SimulationView(CuraView):
             return 0.0  # If it's still max-float, there are no measurements. Use 0 then.
         return self._min_flow_rate
 
+    @staticmethod
+    def _getActiveNozzleSizes() -> Dict[int, float]:
+        """Nozzle diameter of each active extruder, by extruder position."""
+        nozzle_sizes = {}
+        for stack in ExtruderManager.getInstance().getActiveExtruderStacks():
+            nozzle_size = stack.getProperty("machine_nozzle_size", "value")
+            if nozzle_size:
+                nozzle_sizes[stack.position] = float(nozzle_size)
+        return nozzle_sizes
+
+    def getNozzleSizes(self) -> Matrix:
+        """Nozzle diameter per extruder, in the same matrix layout as the extruder opacities.
+
+        Extruders without a known nozzle size fall back to the default, so a threshold is always available.
+        """
+        sizes = [[_DEFAULT_NOZZLE_SIZE] * 4 for _ in range(4)]
+        for position, nozzle_size in self._getActiveNozzleSizes().items():
+            if 0 <= position <= 15:
+                sizes[position // 4][position % 4] = nozzle_size
+        return Matrix(sizes)
+
+    def getMaxNozzleSize(self) -> float:
+        """The largest nozzle diameter of the active extruders, used as the upper end of the line length legend."""
+        if self._max_nozzle_size <= 0:
+            return _DEFAULT_NOZZLE_SIZE
+        return self._max_nozzle_size
+
     def calculateMaxLayers(self) -> None:
         """
         Calculates number of layers, triggers signals if the number of layers changed and makes sure the top layers are
@@ -673,6 +705,7 @@ class SimulationView(CuraView):
         old_max_thickness = self._max_thickness
         old_min_flow_rate = self._min_flow_rate
         old_max_flow_rate = self._max_flow_rate
+        old_max_nozzle_size = self._max_nozzle_size
 
         self._min_feedrate = sys.float_info.max
         self._max_feedrate = sys.float_info.min
@@ -682,6 +715,7 @@ class SimulationView(CuraView):
         self._max_thickness = sys.float_info.min
         self._min_flow_rate = sys.float_info.max
         self._max_flow_rate = sys.float_info.min
+        self._max_nozzle_size = max(self._getActiveNozzleSizes().values(), default = 0.0)
         self._cumulative_line_duration = []
 
         # The colour scheme is only influenced by the visible lines, so filter the lines by if they should be visible.
@@ -741,7 +775,8 @@ class SimulationView(CuraView):
         if old_min_feedrate != self._min_feedrate or old_max_feedrate != self._max_feedrate \
                 or old_min_linewidth != self._min_line_width or old_max_linewidth != self._max_line_width \
                 or old_min_thickness != self._min_thickness or old_max_thickness != self._max_thickness \
-                or old_min_flow_rate != self._min_flow_rate or old_max_flow_rate != self._max_flow_rate:
+                or old_min_flow_rate != self._min_flow_rate or old_max_flow_rate != self._max_flow_rate \
+                or old_max_nozzle_size != self._max_nozzle_size:
             self.colorSchemeLimitsChanged.emit()
 
     def calculateMaxPathsOnLayer(self, layer_num: int) -> None:

@@ -64,6 +64,7 @@ class LayerPolygon:
         self._line_widths = line_widths
         self._line_thicknesses = line_thicknesses
         self._line_feedrates = line_feedrates
+        self._line_lengths: Optional[numpy.ndarray] = None  # Calculated lazily from the points.
 
         self._vertex_begin = 0
         self._vertex_end = 0
@@ -123,7 +124,8 @@ class LayerPolygon:
 
     def build(self, vertex_offset: int, index_offset: int, vertices: numpy.ndarray,
               colors: numpy.ndarray, line_dimensions: numpy.ndarray, feedrates: numpy.ndarray,
-              extruders: numpy.ndarray, line_types: numpy.ndarray, indices: numpy.ndarray) -> None:
+              line_lengths: numpy.ndarray, extruders: numpy.ndarray, line_types: numpy.ndarray,
+              indices: numpy.ndarray) -> None:
         """Set all the arrays provided by the function caller, representing the LayerPolygon
 
         The arrays are either by vertex or by indices.
@@ -134,6 +136,7 @@ class LayerPolygon:
         :param colors: vertex numpy array to be filled
         :param line_dimensions: vertex numpy array to be filled
         :param feedrates: vertex numpy array to be filled
+        :param line_lengths: vertex numpy array to be filled
         :param extruders: vertex numpy array to be filled
         :param line_types: vertex numpy array to be filled
         :param indices: index numpy array to be filled
@@ -171,6 +174,9 @@ class LayerPolygon:
 
         # Create an array with feedrates for each line
         feedrates[self._vertex_begin:self._vertex_end] = numpy.tile(self._line_feedrates, (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
+
+        # Create an array with the length of each line segment
+        line_lengths[self._vertex_begin:self._vertex_end] = numpy.tile(self.lineLengths.reshape((-1, 1)), (1, 2)).reshape((-1, 1))[needed_points_list.ravel()][:, 0]
 
         extruders[self._vertex_begin:self._vertex_end] = self._extruder
 
@@ -217,8 +223,10 @@ class LayerPolygon:
 
     @property
     def lineLengths(self):
-        data_array = numpy.array(self._data)
-        return numpy.linalg.norm(data_array[1:] - data_array[:-1], axis=1)
+        if self._line_lengths is None:
+            data_array = numpy.array(self._data)
+            self._line_lengths = numpy.linalg.norm(data_array[1:] - data_array[:-1], axis=1)
+        return self._line_lengths
 
     @property
     def data(self):
