@@ -26,6 +26,7 @@ Item
 
     property alias deleteSelection: deleteSelectionAction
     property alias centerSelection: centerSelectionAction
+    property alias centerSelectionInPrintableArea: centerSelectionInPrintableAreaAction
     property alias multiplySelection: multiplySelectionAction
 
     property alias deleteObject: deleteObjectAction
@@ -332,6 +333,15 @@ Item
         enabled: UM.Controller.toolsEnabled && UM.Selection.hasSelection
         icon.name: "align-vertical-center"
         onTriggered: CuraActions.centerSelection()
+    }
+
+    Action
+    {
+        id: centerSelectionInPrintableAreaAction
+        text: catalog.i18nc("@action:inmenu menubar:edit", "Center Selected in Printable Area")
+        enabled: UM.Controller.toolsEnabled && UM.Selection.hasSelection
+        icon.name: "align-vertical-center"
+        onTriggered: CuraActions.centerSelectionInPrintableArea()
     }
 
     Action

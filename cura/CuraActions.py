@@ -169,6 +169,48 @@ class CuraActions(QObject):
             center_operation = TranslateOperation(current_node, Vector(0, center_y, 0), set_position = True)
             operation.addOperation(center_operation)
         operation.push()
+
+    @pyqtSlot()
+    def centerSelectionInPrintableArea(self) -> None:
+        """Center the selection in the area of the build plate that is actually printable.
+
+        Unlike :py:meth:`centerSelection`, which uses the center of the entire build plate, this takes the disallowed
+        areas into account, which matters for printers where the printable area is lopsided.
+        """
+
+        build_volume = cura.CuraApplication.CuraApplication.getInstance().getBuildVolume()
+        if build_volume is None:
+            return
+        min_x, max_x, min_z, max_z = build_volume.getPrintableAreaBounds()
+        area_center_x = (min_x + max_x) / 2
+        area_center_z = (min_z + max_z) / 2
+
+        # Find the top-level nodes (groups are moved as a whole).
+        top_nodes: List[SceneNode] = []
+        for node in Selection.getAllSelectedObjects():
+            current_node = node
+            parent_node = current_node.getParent()
+            while parent_node and parent_node.callDecoration("isGroup"):
+                current_node = parent_node
+                parent_node = current_node.getParent()
+            if current_node not in top_nodes:
+                top_nodes.append(current_node)
+
+        bounding_box = None
+        for node in top_nodes:
+            node_bbox = node.getBoundingBox()
+            if node_bbox:
+                bounding_box = node_bbox if bounding_box is None else bounding_box + node_bbox
+        if bounding_box is None:
+            return
+
+        # Move the selection as a whole, so that the objects keep their positions relative to each other.
+        translation = Vector(area_center_x - bounding_box.center.x, 0, area_center_z - bounding_box.center.z)
+        operation = GroupedOperation()
+        for node in top_nodes:
+            operation.addOperation(TranslateOperation(node, translation))
+        operation.push()
+
     @pyqtSlot(int)
     def multiplySelection(self, count: int) -> None:
         """Multiply all objects in the selection
