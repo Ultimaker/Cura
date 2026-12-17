@@ -7,6 +7,10 @@ on:
 #     # Daily at 5:15 CET
 #     - cron: '15 4 * * *'
 
+permissions:
+  contents: write
+  id-token: write
+
 jobs:
   build-nightly:
     uses: ./.github/workflows/nightly.yml

@@ -36,6 +36,10 @@ on:
           - self-hosted-Windows-X64
           - windows-2022
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   windows-installer:
     uses: ultimaker/cura-workflows/.github/workflows/cura-installer-windows.yml@main
