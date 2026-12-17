@@ -3,7 +3,7 @@
 import math
 import numpy
 
-from typing import Optional, cast, List, Tuple
+from typing import Optional, Union, cast, List, Tuple
 
 from UM.Qt.Bindings.Theme import Theme
 from UM.Qt.QtApplication import QtApplication
@@ -40,7 +40,7 @@ class LayerPolygon:
 
     def __init__(self, extruder: int, line_types: numpy.ndarray, data: numpy.ndarray,
                  line_widths: numpy.ndarray, line_thicknesses: numpy.ndarray, line_feedrates: numpy.ndarray,
-                 print_attributes: Optional[List["PrintSegmentAttributes"]] = None) -> None:
+                 print_attributes: Optional[Union[numpy.ndarray, List["PrintSegmentAttributes"]]] = None) -> None:
         """LayerPolygon, used in ProcessSlicedLayersJob
 
         :param extruder: The position of the extruder
@@ -49,17 +49,16 @@ class LayerPolygon:
         :param line_widths: array with line widths
         :param line_thicknesses: array with type as index and thickness as value
         :param line_feedrates: array with line feedrates
-        :param print_attributes: array with the print attributes of each segment, e.g. overhanging or bridging. If not set, no segment has any attribute.
+        :param print_attributes: array (of 1 byte flags) or list with the print attributes of each segment, e.g. overhanging or bridging. If not set, no segment has any attribute.
         """
 
         self._extruder = extruder
         self._types = line_types
-        unknown_types = numpy.where(self._types >= self.__number_of_types, self._types, None)
+        unknown_types = self._types >= self.__number_of_types
         if unknown_types.any():
-            # Got faulty line data from the engine.
-            for idx in unknown_types:
-                Logger.warning(f"Found an unknown line type at: {idx}")
-                self._types[idx] = self.NoneType
+            # Got faulty line data from the engine. The array may be a read-only view of the received message, so replace it instead of modifying it.
+            Logger.warning(f"Found {numpy.count_nonzero(unknown_types)} unknown line types")
+            self._types = numpy.where(unknown_types, self.NoneType, self._types).astype(self._types.dtype)
         self._data = data
         self._line_widths = line_widths
         self._line_thicknesses = line_thicknesses
@@ -81,19 +80,19 @@ class LayerPolygon:
 
         segment_count = len(self._types) if print_attributes is None else min(len(self._types), len(print_attributes))
 
-        raw_colors = []
-        for idx in range(segment_count):
-            line_type = self._types[idx][0]
-            line_attributes = PrintSegmentAttributes.NoAttribute if print_attributes is None else print_attributes[idx]
-            color_index = 0
-            if line_type == LayerPolygon.Inset0Type or line_type == LayerPolygon.InsetXType:
-                if PrintSegmentAttributes.Bridging in line_attributes:
-                    color_index = 2
-                elif PrintSegmentAttributes.Overhanging in line_attributes:
-                    color_index = 1
-            elif line_type == LayerPolygon.SkinType and PrintSegmentAttributes.Bridging in line_attributes:
-                color_index = 1
-            raw_colors.append(self._color_map[line_type][color_index])
+        # The attributes of the segments are flags, one byte for each of them
+        types = self._types[:segment_count, 0]
+        color_indices = numpy.zeros(segment_count, dtype = numpy.uint8)
+        if print_attributes is not None:
+            attributes = numpy.asarray(print_attributes, dtype = numpy.uint8)[:segment_count]
+            is_bridging = (attributes & int(PrintSegmentAttributes.Bridging)) != 0
+            is_overhanging = (attributes & int(PrintSegmentAttributes.Overhanging)) != 0
+            is_inset = (types == LayerPolygon.Inset0Type) | (types == LayerPolygon.InsetXType)
+            color_indices[is_inset & is_overhanging] = 1
+            color_indices[is_inset & is_bridging] = 2
+            color_indices[(types == LayerPolygon.SkinType) & is_bridging] = 1
+
+        raw_colors = [self._color_map[line_type][color_index] for line_type, color_index in zip(types.tolist(), color_indices.tolist())]
 
         self._colors: numpy.ndarray = numpy.array(raw_colors)
 
