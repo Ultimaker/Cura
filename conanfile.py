@@ -703,7 +703,10 @@ class CuraConan(ConanFile):
     def generate(self):
         copy(self, "cura_app.py", self.source_folder, str(self._script_dir))
 
-        self._generate_cura_version(str(Path(self.source_folder, "cura")))
+        version_dest_path = Path(self.source_folder, "cura")
+        if not version_dest_path.exists():
+            version_dest_path.mkdir()
+        self._generate_cura_version(str(version_dest_path))
 
         # Copy CuraEngine.exe to bindirs of Virtual Python Environment
         curaengine = self.dependencies["curaengine"].cpp_info
