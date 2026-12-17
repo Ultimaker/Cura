@@ -5,17 +5,17 @@
                                                (original concept by 'EdoFro')
                                      released under the terms of the LGPLv3 or higher
 ------------------------------------------------------------------------------------------------------------------------------
-    Authored By: GregValiant (Greg Foresi) September of 2026
     This script is strictly for use in 'One-at-a-Time' Print Sequence.
     ~ This script will take the ';LAYER:0's' (and any raft layers) of each model and group them into a new single layer that will replace the original Layer:0.  That layer will print 'All at Once'.  Starting with the 2nd layer, all models will finish in 'One-at-a-Time' print sequence.
-    ~ Please note:  Layers will be moved around and re-ordered.  That might confuse other post processors that are using the Layer Count.  The layers will also be renumbered so the Cura Preview of the Gcode file will be correct.
     ~ Supports: Firmware Retraction, both Absolute and Relative Extrusion, Adaptive Layers, and Rafts.
 
     Rules:
     * Because this is a post-processor; You must slice and save the Gcode and then open the Gcode file in Cura for the valid preview of how the file will actually print.
-    * This script requires 'Print Sequence' == 'One at a Time'
+    * 'Print Sequence' == 'One at a Time' is required.
     * If you have 'DisplayInfoOnLCD' enabled then you are advised to run this script prior to it so that DisplayInfo will catch the elapsed times and the layer numbers correctly.
-    * There might be conflicts with other post processors.  I did what I could to debug, but there are a lot of options within Cura and you will need to look closely to make sure things work as you expect.  Using 'Pause At Height' with 'Rafts' enabled is not allowed.  The layer numbers didn't want to work out.
+    * When applicable ~ 'Base Layers First' must run before 'Pause at Height'.
+    * 'Base Layers First' is incompatible if both 'Rafts' and 'Pause at Height' are enabled.  One or the other is fine.
+    * Debugging was extensive. Cura has a lot of options. You need to inspect the preview closely to make sure the print will be as you expect.
 """
 
 from UM.Application import Application
@@ -66,7 +66,7 @@ class BaseLayersFirst(Script):
         # Exit if the data has already been post-processed, or if it is a Gcode file.
         for layer in data:
             if ";POSTPROCESSED" in layer:
-                Logger.info(f"\n\n[Base Layers First] already post processed.\n")
+                Logger.info(f"\n[Base Layers First] already post processed.")
                 return data
             if ";LAYER:" in layer:
                 break
@@ -98,7 +98,7 @@ class BaseLayersFirst(Script):
         # If "one at a time" is not enabled then leave a message and exit the script.
         if not one_at_a_time:
             Message(title = "​🚫 [Base Layers First] Did NOT run ​🚫", text = "Print Sequence must be set to 'One at a Time'.").show()
-            Logger.info("[Base Layers First] Did NOT run. Print Sequence must be set to 'One at a Time'.")
+            Logger.info("\n[Base Layers First] Did NOT run. Print Sequence must be set to 'One at a Time'.")
             data[0] += ";  [Base Layers First] Did not run.  Print Sequence must be 'One At A Time'.\n"
             return data
 
@@ -144,10 +144,14 @@ class BaseLayersFirst(Script):
 
         # A check to insure the user knows that 'Raft' combined with 'PauseAtHeight' doesn't work.  The script will exit.
         criteria = "pause_at_height"
-        if self.raft_enabled:
-            if self._PostProcessorOrderWarning(criteria):
-                Logger.info("\n[Base Layers First] Did NOT run. Both 'Raft' AND 'PauseAtHeight' are enabled.\n")
+        if self._PostProcessorOrderWarning(criteria):
+            if self.raft_enabled:
+                Logger.info("\n[Base Layers First] Did NOT run. Both 'Raft' AND 'PauseAtHeight' are enabled.")
                 Message(title = "🚫[Base Layers First]🚫", text = "Cannot be used when both 'Raft' and 'PauseAtHeight' are enabled. The script did not run.").show()
+                return data
+            elif not self.raft_enabled:
+                Logger.info("\n[Base Layers First] Did NOT run.  It must be above 'Pause at Height' in the Post Processor list so it runs before 'Pause at Height'.")
+                Message(title = "🚫[Base Layers First]🚫", text = "Did NOT run.  It must be above 'Pause at Height' in the Post Processor list so it runs before 'Pause at Height')").show()
                 return data
 
         # A warning to insure that the user knows 'Base Layers First' should run before 'DisplayInfoOnLCD'
@@ -155,8 +159,9 @@ class BaseLayersFirst(Script):
         if self._PostProcessorOrderWarning(criteria):
             Message(title = "⚠️[Base Layers First]⚠️", text = "Should run BEFORE 'DisplayInfoOnLCD' to insure the layer numbers (used in the M117 and M118 lines) turn out correctly. Check the preview of the Gcode File to insure it is right.").show()
 
-        """ Begin the real work
-        There are two situations and they are handled slightly diferently.  The new combined 'LAYER:0' and then the 'Rest of the File'.
+        """
+        Begin the real work.
+        There are two situations and must be handled slightly diferently.  1) The new combined 'LAYER:0'.  2) The 'Rest of the File'.
         """
         # Insert 'G92 E' lines at the beginning of each layer to insure the E is synced after shuffling layers
         data = self._AdjustELocations(data)
@@ -225,9 +230,11 @@ class BaseLayersFirst(Script):
         return data
 
     def _PostProcessorOrderWarning(self, criteria):
-        '''Rule enforcement
-        # 1. This puts up a reminder message for the user that 'Base Layers First' should really run before 'Display Info On LCD'.
-        # 2. Having both 'Raft' and 'PauseAtHeight' enabled is not allowed.
+        '''
+        Rules enforced:
+        # 1. A reminder message for the user that 'Base Layers First' should really run before 'Display Info On LCD'.
+        # 2. Having both 'Raft' and 'PauseAtHeight' enabled is not allowed and the script will exit.
+        # 3. 'Base Layers First' must run before 'PauseAtHeight' or retraction/prime pairings may not work out.  The script will exit.
         '''
         pp_data = ""
         scripts_list = Application.getInstance().getGlobalContainerStack().getMetaDataEntry("post_processing_scripts")
@@ -237,6 +244,7 @@ class BaseLayersFirst(Script):
         pp_list = pp_data.split("\n")
         display_info_index = len(pp_list)
         base_layers_first_index = -1
+        # Rule #1
         if criteria == "display_info":
             try:
                 for index, post_proc in enumerate(pp_list):
@@ -253,13 +261,32 @@ class BaseLayersFirst(Script):
             else:
                 return False
         elif criteria == "pause_at_height":
-            try:
-                for index, post_proc in enumerate(pp_list):
-                    if "enable_pause_at_height = True" in post_proc:
-                        return True
-            except:
-                IndexError, ValueError
-            return False
+            # Rule #2:
+            if self.raft_enabled:
+                try:
+                    for index, post_proc in enumerate(pp_list):
+                        if "enable_pause_at_height = True" in post_proc:
+                            return True
+                except:
+                    IndexError, ValueError
+                return False
+            # Rule #3:
+            else:
+                try:
+                    pause_index = -1
+                    base_layers_first_index = -1
+                    if "[PauseAtHeight]" in pp_list:
+                        pause_index = pp_list.index("[PauseAtHeight]")
+                    if "[BaseLayersFirst]" in pp_list:
+                        base_layers_first_index = pp_list.index("[BaseLayersFirst]")
+                    if ";  enable_pause_at_height = True" in pp_list and ";  base_layers_first_enabled = True" in pp_list:
+                        if pause_index < base_layers_first_index:
+                            return True
+                        else:
+                            return False
+                except:
+                    IndexError, ValueError
+                return False
 
     def _AdjustELocations(self, alt_data):
         # This accounts for the shuffling of the Initial Layer E values
@@ -371,9 +398,6 @@ class BaseLayersFirst(Script):
                 continue
             lines = layer.split("\n")
             for ldex, line in enumerate(lines):
-                # Break when 'Pause' code is encountered so any altered temperature lines are not removed.
-                if ";TYPE:CUSTOM" in line:
-                    break
                 try:
                     if lines[ldex].startswith("M104 S") or lines[ldex].startswith("M109 S") or lines[ldex].startswith("M140"):
                         indices_to_delete.append(ldex)
@@ -635,7 +659,7 @@ class BaseLayersFirst(Script):
 
     def _BalanceRetractions(self, alt_data):
         '''
-        This fixes a condition that arises when the 'Spacing between models' and the 'Retraction Minimum Travel' don't match up after cutting the Gcode apart.
+        This fixes a condition that arises when the 'Spacing between models' and the 'Retraction Minimum Travel' don't match up after cutting the Gcode apart and splicing it back together.
         Adds either a retraction or prime at the points in the file were there are added G92 E reset lines and the retraction/primes are not paired.
             1. There must not be any 'None-Reset-Unretract' or 'Retract-Reset-None' conditions
             2. They must all be either 'None-Reset-None' or 'Retract-Reset-Unretract'
