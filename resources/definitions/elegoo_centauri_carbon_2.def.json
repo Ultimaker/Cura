@@ -1,0 +1,34 @@
+{
+    "version": 2,
+    "name": "ELEGOO Centauri Carbon 2",
+    "inherits": "elegoo_centauri_carbon",
+    "metadata":
+    {
+        "visible": true,
+        "author": "ELEGOO",
+        "quality_definition": "elegoo_centauri_carbon"
+    },
+    "overrides":
+    {
+        "default_material_print_temperature":
+        {
+            "maximum_value": 350,
+            "maximum_value_warning": 340
+        },
+        "machine_end_gcode": { "default_value": ";===== Elegoo Centauri Carbon 2 End G-code =====\nM400 ; wait for buffer to clear\nM140 S0 ;Turn-off bed\nM83\nG92 E0 ; zero the extruder\nG1 E-1.5 F1800 ; retract\nG91\nG1 Z2 F3000 ; Move print head up\nG90\nM106 S0 ; turn off fan\nM106 P2 S0 ; turn off remote part cooling fan\nM106 P3 S0 ; turn off chamber cooling fan\nG180 S9\nM104 S0 ;Turn-off hotend\nM84 ;Disable all steppers\n" },
+        "machine_name": { "default_value": "ELEGOO Centauri Carbon 2" },
+        "machine_start_gcode": { "default_value": ";;===== Elegoo Centauri Carbon 2 Start G-code =====\n;printer_model:ELEGOO Centauri Carbon 2\nM400 ; wait for buffer to clear\nM220 S100 ;Set the feed speed to 100%\nM221 S100 ;Set the flow rate to 100%\nG90\nM104 S140\nM140 S{material_bed_temperature_layer_0}\nM190 S{material_bed_temperature_layer_0} A\nM106 S0\nBED_MESH_CALIBRATE ADAPTIVE=0 FROM_SLICER=1\nM204 S10000 ;Set acceleration\nG28 ;home\nM109 S{material_print_temperature_layer_0}\nM6211 A1 L200 T{initial_extruder_nr} Q{material_print_temperature_layer_0} R{material_print_temperature_layer_0} S{material_print_temperature_layer_0}\nT{initial_extruder_nr}\nG180 S7\nG1 X127 Y-1.2 F20000\nG1 Z0.5 F900\nM109 S{material_print_temperature_layer_0}\nM83\nG92 E0 ;Reset Extruder\nG1 E6 F300\nM106 S200\nG1 X87 E20 F1200\nG1 F6000\nG1 X82 E0.8\nM106 S0\nG180 S8\nG92 E0 ;Reset Extruder\n" },
+        "material_final_print_temperature": { "maximum_value": 350 },
+        "material_initial_print_temperature": { "maximum_value": 350 },
+        "material_print_temperature":
+        {
+            "maximum_value": 350,
+            "maximum_value_warning": 340
+        },
+        "material_print_temperature_layer_0":
+        {
+            "maximum_value": 350,
+            "maximum_value_warning": 340
+        }
+    }
+}
