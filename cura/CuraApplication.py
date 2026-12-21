@@ -109,6 +109,7 @@ from cura.TaskManagement.OnExitCallbackManager import OnExitCallbackManager
 from cura.UI import CuraSplashScreen, PrintInformation
 from cura.UI.MachineActionManager import MachineActionManager
 from cura.UI.AddPrinterPagesModel import AddPrinterPagesModel
+from cura.UI.MorePrintersModel import DEFAULT_MORE_PRINTERS_SOURCE_URL, MORE_PRINTERS_SOURCE_PREFERENCE, MorePrintersModel
 from cura.UI.MachineSettingsManager import MachineSettingsManager
 from cura.UI.ObjectsModel import ObjectsModel
 from cura.UI.OpenSourceDependenciesModel import OpenSourceDependenciesModel
@@ -638,6 +639,7 @@ class CuraApplication(QtApplication):
         preferences.addPreference("cura/market_place_show_plugin_banner", True)
         preferences.addPreference("cura/market_place_show_material_banner", True)
         preferences.addPreference("cura/market_place_show_manage_packages_banner", True)
+        preferences.addPreference(MORE_PRINTERS_SOURCE_PREFERENCE, DEFAULT_MORE_PRINTERS_SOURCE_URL)
 
         for key in [
             "dialog_load_path",  # dialog_save_path is in LocalFileOutputDevicePlugin
@@ -1320,6 +1322,7 @@ class CuraApplication(QtApplication):
         qmlRegisterType(WhatsNewPagesModel, "Cura", 1, 0, "WhatsNewPagesModel")
         qmlRegisterType(WhatsNewSubPagesModel, "Cura", 1, 0, "WhatsNewSubPagesModel")
         qmlRegisterType(AddPrinterPagesModel, "Cura", 1, 0, "AddPrinterPagesModel")
+        qmlRegisterType(MorePrintersModel, "Cura", 1, 0, "MorePrintersModel")
         qmlRegisterType(TextManager, "Cura", 1, 0, "TextManager")
         qmlRegisterType(RecommendedMode, "Cura", 1, 0, "RecommendedMode")
         qmlRegisterType(OpenSourceDependenciesModel, "Cura", 1, 0, "OpenSourceDependenciesModel")
