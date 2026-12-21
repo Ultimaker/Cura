@@ -122,8 +122,19 @@ Item
         target: Cura.Actions.marketplaceMaterials
         function onTriggered()
         {
-            extensionMenu.extensionModel.callExtensionMethod("Marketplace", "show")
             extensionMenu.extensionModel.callExtensionMethod("Marketplace", "setVisibleTabToMaterials")
+            extensionMenu.extensionModel.callExtensionMethod("Marketplace", "show")
+        }
+    }
+
+    // Show the Marketplace dialog at the plugins tab (for installing printer plugins)
+    Connections
+    {
+        target: Cura.Actions.marketplacePrinters
+        function onTriggered()
+        {
+            extensionMenu.extensionModel.callExtensionMethod("Marketplace", "setVisibleTabToPlugins")
+            extensionMenu.extensionModel.callExtensionMethod("Marketplace", "show")
         }
     }
 }
