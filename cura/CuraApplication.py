@@ -109,7 +109,8 @@ from cura.TaskManagement.OnExitCallbackManager import OnExitCallbackManager
 from cura.UI import CuraSplashScreen, PrintInformation
 from cura.UI.MachineActionManager import MachineActionManager
 from cura.UI.AddPrinterPagesModel import AddPrinterPagesModel
-from cura.UI.MorePrintersModel import DEFAULT_MORE_PRINTERS_SOURCE_URL, MORE_PRINTERS_SOURCE_PREFERENCE, MorePrintersModel
+from cura.UI.MorePrintersModel import MorePrintersModel
+from cura.UI.MorePrintersSource import DEFAULT_MORE_PRINTERS_SOURCE_URL, MORE_PRINTERS_SOURCE_PREFERENCE
 from cura.UI.MachineSettingsManager import MachineSettingsManager
 from cura.UI.ObjectsModel import ObjectsModel
 from cura.UI.OpenSourceDependenciesModel import OpenSourceDependenciesModel
