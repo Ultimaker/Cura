@@ -63,6 +63,7 @@ class Backup:
 
         # We copy the preferences file to the user data directory in Linux as it's in a different location there.
         # When restoring a backup on Linux, we move it back.
+        copied_preferences_file = None  # type: Optional[str]
         if Platform.isLinux(): #TODO: This should check for the config directory not being the same as the data directory, rather than hard-coding that to Linux systems.
             preferences_file_name = self._application.getApplicationName()
             preferences_file = Resources.getPath(Resources.Preferences, "{}.cfg".format(preferences_file_name))
@@ -70,10 +71,19 @@ class Backup:
             if os.path.exists(preferences_file) and (not os.path.exists(backup_preferences_file) or not os.path.samefile(preferences_file, backup_preferences_file)):
                 Logger.log("d", "Copying preferences file from %s to %s", preferences_file, backup_preferences_file)
                 shutil.copyfile(preferences_file, backup_preferences_file)
+                copied_preferences_file = backup_preferences_file
 
         # Create an empty buffer and write the archive to it.
         buffer = io.BytesIO()
         archive = self._makeArchive(buffer, version_data_dir, available_remote_plugins)
+
+        # Don't leave the copy behind. A newer version would see it as outdated preferences that need to be upgraded.
+        if copied_preferences_file is not None:
+            try:
+                os.remove(copied_preferences_file)
+            except EnvironmentError as e:
+                Logger.error(f"Unable to remove the copied preferences file: {type(e)} - {str(e)}")
+
         if archive is None:
             return
         files = archive.namelist()
@@ -215,10 +225,11 @@ class Backup:
             return False
         extracted = self._extractArchive(archive, version_data_dir)
 
-        # Under Linux, preferences are stored elsewhere, so we copy the file to there.
+        # Under Linux, preferences are stored elsewhere, so we move the file to there.
+        # The original was removed with the current data, so getPath would find the file that has to be moved.
         if Platform.isLinux():
             preferences_file_name = self._application.getApplicationName()
-            preferences_file = Resources.getPath(Resources.Preferences, "{}.cfg".format(preferences_file_name))
+            preferences_file = Resources.getStoragePath(Resources.Preferences, "{}.cfg".format(preferences_file_name))
             backup_preferences_file = os.path.join(version_data_dir, "{}.cfg".format(preferences_file_name))
             Logger.log("d", "Moving preferences file from %s to %s", backup_preferences_file, preferences_file)
             try:
