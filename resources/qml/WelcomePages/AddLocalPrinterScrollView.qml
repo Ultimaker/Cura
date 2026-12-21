@@ -18,6 +18,10 @@ Item
     property bool hasSearchFilter: false
     // The currently selected machine item in the local machine list.
     property var currentItem: machineList.currentIndex >= 0 ? machineList.model.getItem(machineList.currentIndex) : null
+    property bool hasSelectedPrinter: currentItem !== null && currentItem !== undefined && Boolean(currentItem.name)
+
+    signal openMarketplaceClicked()
+    signal morePrintersClicked(string query)
     // The currently active (expanded) section/category, where section/category is the grouping of local machine items.
     property var currentSections: new Set()
     // By default (when this list shows up) we always expand the "Ultimaker" section.
@@ -61,7 +65,7 @@ Item
         }
         else
         {
-            machineName.text = "No printers Found"
+            machineName.text = catalog.i18nc("@label", "No printers found")
             manufacturer.text = ""
             author.text = ""
         }
@@ -299,7 +303,9 @@ Item
             }
             Grid
             {
+                id: detailsGrid
                 width: parent.width
+                visible: base.hasSelectedPrinter
                 columns: 2
                 rowSpacing: UM.Theme.getSize("default_lining").height
                 columnSpacing: UM.Theme.getSize("default_margin").width
@@ -346,6 +352,36 @@ Item
                         regularExpression: new RegExp(printerNameTextField.machineNameValidator.machineNameRegex)
                     }
                     property var machineNameValidator: Cura.MachineNameValidator { }
+                }
+            }
+
+            Column
+            {
+                id: emptySearchCta
+                width: parent.width - (2 * UM.Theme.getSize("default_margin").width)
+                spacing: UM.Theme.getSize("default_margin").height
+                visible: !base.hasSelectedPrinter
+
+                UM.Label
+                {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: catalog.i18nc("@label", "Looking for a non-UltiMaker printer? Install additional printers from the Marketplace or More printers.")
+                }
+
+                Cura.PrimaryButton
+                {
+                    id: emptySearchMarketplaceButton
+                    text: catalog.i18nc("@action:button", "Open Marketplace")
+                    iconSource: UM.Theme.getIcon("Shop")
+                    onClicked: base.openMarketplaceClicked()
+                }
+
+                Cura.SecondaryButton
+                {
+                    id: emptySearchMorePrintersButton
+                    text: catalog.i18nc("@action:button", "More printers")
+                    onClicked: base.morePrintersClicked(filter.text)
                 }
             }
         }

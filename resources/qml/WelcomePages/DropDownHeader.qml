@@ -27,6 +27,7 @@ Cura.RoundedRectangle
     cornerSide: contentShown ? Cura.RoundedRectangle.Direction.Up : Cura.RoundedRectangle.Direction.All
 
     property string title: ""
+    property string infoTooltip: ""
     property url rightIconSource: UM.Theme.getIcon("ChevronSingleDown")
 
     // If the tab is under hovering state
@@ -55,6 +56,41 @@ Cura.RoundedRectangle
         text: base.title
         font: UM.Theme.getFont("medium")
         color: base.hovered ? UM.Theme.getColor("small_button_text_hover") : UM.Theme.getColor("small_button_text")
+    }
+
+    Item
+    {
+        id: infoIconContainer
+        visible: base.infoTooltip !== ""
+        anchors.left: title.right
+        anchors.leftMargin: UM.Theme.getSize("narrow_margin").width
+        anchors.verticalCenter: parent.verticalCenter
+        width: UM.Theme.getSize("card_tiny_icon").width
+        height: UM.Theme.getSize("card_tiny_icon").height
+
+        UM.ColorImage
+        {
+            anchors.fill: parent
+            source: UM.Theme.getIcon("Information")
+            color: infoMouseArea.containsMouse ? UM.Theme.getColor("primary") : UM.Theme.getColor("small_button_text")
+        }
+
+        MouseArea
+        {
+            id: infoMouseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: base.clicked()
+        }
+
+        UM.ToolTip
+        {
+            width: 260 * screenScaleFactor
+            delay: 150
+            tooltipText: base.infoTooltip
+            visible: infoMouseArea.containsMouse
+            targetPoint: Qt.point(infoIconContainer.width, Math.round(infoIconContainer.height / 2))
+        }
     }
 
     UM.ColorImage

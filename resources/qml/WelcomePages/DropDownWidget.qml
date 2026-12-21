@@ -28,6 +28,7 @@ Item
     property alias contentItem: contentLoader.item
 
     property alias title: header.title
+    property alias infoTooltip: header.infoTooltip
     property bool contentShown: false  // indicates if this dropdown widget is expanded to show its content
 
     signal clicked()
