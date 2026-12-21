@@ -67,7 +67,7 @@ UM.Dialog
         {
             id: dialogSummaryItem
             width: parent.width
-            height: parent.height
+            height: parent.height - (missingPackagesWarning.visible ? missingPackagesWarning.height : 0)
 
             clip: true
 
@@ -419,59 +419,44 @@ UM.Dialog
                 }
             }
         }
-    }
 
-    property bool warning: manager.missingPackages.length > 0
-
-    footerComponent: Rectangle
-    {
-        color: warning ? UM.Theme.getColor("warning") : "transparent"
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: childrenRect.height + (warning ? 2 * workspaceDialog.margin : workspaceDialog.margin)
-
-        Column
+        Rectangle
         {
-            height: childrenRect.height
-            spacing: workspaceDialog.margin
-
-            anchors.leftMargin: workspaceDialog.margin
-            anchors.rightMargin: workspaceDialog.margin
-            anchors.bottomMargin: workspaceDialog.margin
-            anchors.topMargin: warning ? workspaceDialog.margin : 0
-
+            id: missingPackagesWarning
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            height: warningRow.height + 2 * workspaceDialog.margin
+            color: UM.Theme.getColor("warning")
+            visible: workspaceDialog.warning
 
             RowLayout
             {
                 id: warningRow
-                height: childrenRect.height
-                visible: warning
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: workspaceDialog.margin
+                anchors.rightMargin: workspaceDialog.margin
                 spacing: workspaceDialog.margin
+
                 UM.ColorImage
                 {
-                    width: UM.Theme.getSize("extruder_icon").width
-                    height: UM.Theme.getSize("extruder_icon").height
+                    Layout.preferredWidth: UM.Theme.getSize("extruder_icon").width
+                    Layout.preferredHeight: UM.Theme.getSize("extruder_icon").height
                     source: UM.Theme.getIcon("Warning")
                 }
 
                 UM.Label
                 {
-                    id: warningText
+                    Layout.fillWidth: true
                     text: catalog.i18nc("@label", "This project contains materials or plugins that are currently not installed in Cura.<br/>Install the missing packages and reopen the project.")
                 }
             }
-
-            Loader
-            {
-                width: parent.width
-                height: childrenRect.height
-                sourceComponent: buttonRow
-            }
         }
     }
+
+    property bool warning: manager.missingPackages.length > 0
 
     buttonSpacing: UM.Theme.getSize("wide_margin").width
 

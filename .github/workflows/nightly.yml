@@ -15,6 +15,9 @@ on:
         type: string
 
 
+permissions:
+  contents: write
+  id-token: write
 jobs:
   create-installers:
     name: Create installers

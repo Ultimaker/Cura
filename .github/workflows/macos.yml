@@ -46,6 +46,10 @@ on:
           - self-hosted-ARM64
           - macos-12
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   macos-installer:
     uses: ultimaker/cura-workflows/.github/workflows/cura-installer-macos.yml@main
