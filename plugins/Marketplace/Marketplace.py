@@ -94,6 +94,14 @@ class Marketplace(Extension, QObject):
             window.show()
 
     @pyqtSlot()
+    def setVisibleTabToPlugins(self) -> None:
+        """
+        Set the tab shown to the remote plugins one.
+        Not implemented in a more generic way because it needs the ability to be called with 'callExtensionMethod'.
+        """
+        self.setTabShown(0)
+
+    @pyqtSlot()
     def setVisibleTabToMaterials(self) -> None:
         """
         Set the tab shown to the remote materials one.

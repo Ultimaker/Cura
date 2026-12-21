@@ -24,6 +24,7 @@ UM.Dialog
     minimumHeight: UM.Theme.getSize("modal_window_minimum").height
     width: minimumWidth
     height: minimumHeight
+    closeOnAccept: false
 
     title: "Marketplace" //Seen by Ultimaker as a brand name, so this doesn't get translated.
 
@@ -105,6 +106,14 @@ UM.Dialog
                             implicitHeight: UM.Theme.getSize("button_icon").height
                             Layout.fillWidth: true
                             onTextEdited: searchStringChanged(text)
+                            Keys.onReturnPressed: (event) => {
+                                event.accepted = true;
+                                searchStringChanged(text);
+                            }
+                            Keys.onEnterPressed: (event) => {
+                                event.accepted = true;
+                                searchStringChanged(text);
+                            }
                         }
 
                         // Page selection.
@@ -119,12 +128,22 @@ UM.Dialog
                             }
                             currentIndex: manager.tabShown
 
+                            function syncCurrentTab()
+                            {
+                                if (searchHeader.visible && currentItem)
+                                {
+                                    searchBar.text = "";
+                                    searchBar.visible = currentItem.hasSearch;
+                                    content.source = currentItem.sourcePage;
+                                }
+                            }
+
+                            Component.onCompleted: syncCurrentTab()
+
                             onCurrentIndexChanged:
                             {
                                 manager.tabShown = currentIndex
-                                searchBar.text = "";
-                                searchBar.visible = currentItem.hasSearch;
-                                content.source = currentItem.sourcePage;
+                                syncCurrentTab()
                             }
 
                             PackageTypeTab
@@ -224,7 +243,7 @@ UM.Dialog
                         id: content
                         anchors.fill: parent
                         anchors.margins: UM.Theme.getSize("default_margin").width
-                        source: "Plugins.qml"
+                        source: pageSelectionTabBar.currentItem ? pageSelectionTabBar.currentItem.sourcePage : "Plugins.qml"
 
                         Connections
                         {
