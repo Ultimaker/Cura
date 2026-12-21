@@ -57,6 +57,7 @@ Item
 
     property alias manageMaterials: manageMaterialsAction
     property alias marketplaceMaterials: marketplaceMaterialsAction
+    property alias marketplacePrinters: marketplacePrintersAction
 
     property alias preferences: preferencesAction
 
@@ -241,6 +242,12 @@ Item
     {
         id: marketplaceMaterialsAction
         text: catalog.i18nc("@action:inmenu Marketplace is a brand name of UltiMaker's, so don't translate.", "Add more materials from Marketplace")
+    }
+
+    Action
+    {
+        id: marketplacePrintersAction
+        text: catalog.i18nc("@action:inmenu Marketplace is a brand name of UltiMaker's, so don't translate.", "Add more printers from Marketplace")
     }
 
     Action
