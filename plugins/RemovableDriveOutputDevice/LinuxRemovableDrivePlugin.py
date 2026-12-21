@@ -3,6 +3,7 @@
 # Uranium is released under the terms of the LGPLv3 or higher.
 
 from . import RemovableDrivePlugin
+from .RemovableDriveOutputDevice import RemovableDriveOutputDevice
 
 from UM.Logger import Logger
 
@@ -34,13 +35,23 @@ class LinuxRemovableDrivePlugin(RemovableDrivePlugin.RemovableDrivePlugin):
 
         return drives
 
-    def performEjectDevice(self, device):
-        p = subprocess.Popen(["umount", device.getId()], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        output = p.communicate()
-        Logger.log("d", "umount returned: %s.", repr(output))
+    def performEjectDevice(self, device: RemovableDriveOutputDevice) -> bool:
+        env = None
+        if os.environ.get("APPDIR"):
+            # The AppImage's umount can crash in the AppRun hooks when launching a system unmount helper.
+            env = os.environ.copy()
+            env["PATH"] = os.defpath
+            env.pop("LD_LIBRARY_PATH", None)
+            env.pop("LD_PRELOAD", None)
 
-        return_code = p.wait()
-        if return_code != 0:
-            return False
-        else:
-            return True
+        with subprocess.Popen(
+            ["umount", device.getId()],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env
+        ) as process:
+            output = process.communicate()
+
+        Logger.log("d", "umount returned: %s.", repr(output))
+        return process.returncode == 0
