@@ -8,7 +8,7 @@ import tempfile
 import time
 import platform
 from pathlib import Path
-from typing import cast, TYPE_CHECKING, Optional, Callable, List, Any, Dict
+from typing import cast, TYPE_CHECKING, Optional, Callable, List, Any, Dict, Tuple
 
 import numpy
 from PyQt6.QtCore import QObject, QTimer, QUrl, QUrlQuery, pyqtSignal, pyqtProperty, QEvent, pyqtEnum, QCoreApplication, \
@@ -584,6 +584,7 @@ class CuraApplication(QtApplication):
         self._update_platform_activity_timer.timeout.connect(self.updatePlatformActivity)
 
         self.getController().getScene().sceneChanged.connect(self.updatePlatformActivityDelayed)
+        self.getController().getScene().newModelsLoaded.connect(self._onNewModelsLoaded)
         self.getController().toolOperationStopped.connect(self._onToolOperationStopped)
         self.getController().contextMenuRequested.connect(self._onContextMenuRequested)
         self.getCuraSceneController().activeBuildPlateChanged.connect(self.updatePlatformActivityDelayed)
@@ -2057,11 +2058,38 @@ class CuraApplication(QtApplication):
             Logger.error("Read mesh job returned None. Mesh loading must have failed.")
             return
         file_name = job.getFileName()
-        file_name_lower = file_name.lower()
-        file_extension = file_name_lower.split(".")[-1]
         self._currently_loading_files.remove(file_name)
 
         self.fileLoaded.emit(file_name)
+        self._addModelsToScene(nodes, file_name)
+        self.fileCompleted.emit(file_name)
+
+    def _onNewModelsLoaded(self, nodes: List[Tuple[SceneNode, Optional[SceneNode]]], file_name: str) -> None:
+        """Triggered when a file is reloaded that has new models in it.
+
+        :param nodes: The new models, with the group that they are a part of if that is in the scene already.
+        :param file_name: The file that was reloaded.
+        """
+        new_models = []
+        for node, group in nodes:
+            if group is None:
+                new_models.append(node)
+            else:
+                node.callDecoration("setBuildPlateNumber", group.callDecoration("getBuildPlateNumber"))
+                AddSceneNodeOperation(node, group).push()
+
+        if new_models:
+            # The models that are already in the scene may have been moved, so find a free place for the new ones.
+            self._addModelsToScene(new_models, file_name, arrange = True)
+
+    def _addModelsToScene(self, nodes: List[SceneNode], file_name: str, arrange: bool = False) -> None:
+        """Prepare models that were read from a file and add them to the scene.
+
+        :param nodes: The models to add.
+        :param file_name: The file that the models were read from.
+        :param arrange: Always find a free place for the models, instead of keeping the position from a 3MF file.
+        """
+        file_extension = file_name.lower().split(".")[-1]
         target_build_plate = self.getMultiBuildPlateModel().activeBuildPlate
 
         root = self.getController().getScene().getRoot()
@@ -2133,7 +2161,7 @@ class CuraApplication(QtApplication):
                     nodes_to_arrange.append(node)
             # If the file is a project,and models are to be loaded from a that project,
             # models inside file should be arranged in buildplate.
-            elif self._read_operation_is_project_file and self._open_project_mode == "open_as_model":
+            elif arrange or (self._read_operation_is_project_file and self._open_project_mode == "open_as_model"):
                 nodes_to_arrange.append(node)
 
             # This node is deep copied from some other node which already has a BuildPlateDecorator, but the deepcopy
@@ -2162,8 +2190,6 @@ class CuraApplication(QtApplication):
         # Ensure that we don't have any weird floaty objects (CURA-7855)
         for node in nodes_to_arrange:
             node.translate(Vector(0, -node.getBoundingBox().bottom, 0), SceneNode.TransformSpace.World)
-
-        self.fileCompleted.emit(file_name)
 
     def addNonSliceableExtension(self, extension):
         self._non_sliceable_extensions.append(extension)
