@@ -29,17 +29,6 @@ Button
         color: button.hovered ? UM.Theme.getColor("background_2") : UM.Theme.getColor("background_1")
     }
 
-    // Workaround to ensure that the mnemonic highlighting happens correctly
-    function replaceText(txt)
-    {
-        var index = txt.indexOf("&")
-        if(index >= 0)
-        {
-            txt = txt.replace(txt.substr(index, 2), ("<u>" + txt.substr(index + 1, 1) + "</u>"))
-        }
-        return txt
-    }
-
     contentItem: Item
     {
         height: button.height
@@ -57,7 +46,7 @@ Button
         UM.Label
         {
             id: textLabel
-            text: button.text != "" ? replaceText(button.text) : replaceText(button.labelText)
+            text: button.text != "" ? button.text : button.labelText
             height: contentHeight
             color: button.enabled ? UM.Theme.getColor("text") :UM.Theme.getColor("text_inactive")
             anchors.left: check.right
