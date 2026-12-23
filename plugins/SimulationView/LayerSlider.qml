@@ -118,18 +118,27 @@ Item
         function setValueManually(value)
         {
             sliderRoot.manuallyChanged = true
-            upperHandle.setValue(value)
+            rangeHandle.setValue(value)
         }
 
+        // set the upper value and move the lower value along with it, so that the range keeps its size
         function setValue(value)
         {
             var range = sliderRoot.upperValue - sliderRoot.lowerValue
             value = Math.min(value, sliderRoot.maximumValue)
             value = Math.max(value, sliderRoot.minimumValue + range)
 
-            UM.SimulationView.setCurrentLayer(value)
-            UM.SimulationView.setMinimumLayer(value - range)
+            upperHandle.setValue(value)
+            lowerHandle.setValue(value - range)
         }
+
+        function stepValue(step)
+        {
+            setValueManually(sliderRoot.upperValue + step)
+        }
+
+        Keys.onUpPressed: stepValue((event.modifiers & Qt.ShiftModifier) ? 10 : 1)
+        Keys.onDownPressed: stepValue((event.modifiers & Qt.ShiftModifier) ? -10 : -1)
 
         Rectangle
         {
@@ -156,7 +165,7 @@ Item
             onPressed:
             {
                 sliderRoot.setActiveHandle(rangeHandle)
-                sliderRoot.forceActiveFocus()
+                rangeHandle.forceActiveFocus()
             }
         }
 
@@ -281,6 +290,17 @@ Item
             value: sliderRoot.upperValue
             busy: UM.SimulationView.busy
             setValue: upperHandle.setValueManually // connect callback functions
+            stepValue: function(step)
+            {
+                if (sliderRoot.activeHandle == rangeHandle)
+                {
+                    rangeHandle.stepValue(step)
+                }
+                else
+                {
+                    setValue(value + step)
+                }
+            }
             layerHeight: UM.SimulationView.currentLayerHeight
         }
     }
@@ -392,6 +412,17 @@ Item
             value: sliderRoot.lowerValue
             busy: UM.SimulationView.busy
             setValue: lowerHandle.setValueManually // connect callback functions
+            stepValue: function(step)
+            {
+                if (sliderRoot.activeHandle == rangeHandle)
+                {
+                    rangeHandle.stepValue(step)
+                }
+                else
+                {
+                    setValue(value + step)
+                }
+            }
             layerHeight: UM.SimulationView.minimumLayerHeight
         }
     }
