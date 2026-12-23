@@ -34,6 +34,14 @@ Item
     }
 
     signal editingFinished()
+
+    // Focus the text field and select its text, so that typing replaces the value.
+    function selectText()
+    {
+        spinBoxText.selectAll();
+        spinBoxText.forceActiveFocus();
+    }
+
     height: UM.Theme.getSize("setting_control").height
 
     SpinBox
