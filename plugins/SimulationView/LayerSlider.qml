@@ -137,8 +137,8 @@ Item
             setValueManually(sliderRoot.upperValue + step)
         }
 
-        Keys.onUpPressed: stepValue((event.modifiers & Qt.ShiftModifier) ? 10 : 1)
-        Keys.onDownPressed: stepValue((event.modifiers & Qt.ShiftModifier) ? -10 : -1)
+        Keys.onUpPressed: (event) => stepValue((event.modifiers & Qt.ShiftModifier) ? 10 : 1)
+        Keys.onDownPressed: (event) => stepValue((event.modifiers & Qt.ShiftModifier) ? -10 : -1)
 
         Rectangle
         {
