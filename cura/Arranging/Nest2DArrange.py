@@ -54,15 +54,10 @@ class Nest2DArrange(Arranger):
         machine_depth = self._build_volume.getDepth() - (edge_disallowed_size * 2)
         build_plate_bounding_box = Box(int(machine_width * self._factor), int(machine_depth * self._factor))
 
-        # Use a tiny margin for the build_plate_polygon (the nesting doesn't like overlapping disallowed areas)
-        half_machine_width = 0.5 * machine_width - 1
-        half_machine_depth = 0.5 * machine_depth - 1
-        build_plate_polygon = Polygon(numpy.array([
-            [half_machine_width, -half_machine_depth],
-            [-half_machine_width, -half_machine_depth],
-            [-half_machine_width, half_machine_depth],
-            [half_machine_width, half_machine_depth]
-        ], numpy.float32))
+        half_size = numpy.array([machine_width, machine_depth]) * 0.5
+        corners = numpy.array([[1, -1], [-1, -1], [-1, 1], [1, 1]])
+        # Clip disallowed areas 1 mm inside the plate so they don't touch the boundary.
+        build_plate_polygon = Polygon((corners * (half_size - 1)).astype(numpy.float32))
 
         def _convert_points(points):
             if points is not None and len(points) > 2:  # numpy array has to be explicitly checked against None
@@ -89,14 +84,21 @@ class Nest2DArrange(Arranger):
 
             polygons_disallowed_areas += _convert_points(clipped_area.getPoints())
 
+        # libnest2d expands each item by half the spacing and checks the combined hull
+        # against the plate. Leave room for that expansion when clipping fixed models.
+        fixed_limits = half_size - spacing / (2 * self._factor)
+        fixed_bounds = Polygon(corners * fixed_limits)
         polygons_fixed_nodes = []
         if self._fixed_nodes is None:
             self._fixed_nodes = []
         for node in self._fixed_nodes:
             hull_polygon = node.callDecoration("getConvexHull")
 
-            if hull_polygon is not None:
-                polygons_fixed_nodes += _convert_points(hull_polygon.getPoints())
+            if hull_polygon is not None and hull_polygon.isValid():
+                points = hull_polygon.getPoints()
+                if numpy.any(numpy.abs(points) > fixed_limits):
+                    points = hull_polygon.intersection(fixed_bounds).getPoints()
+                polygons_fixed_nodes += _convert_points(points)
 
         strategies = [NfpConfig.Alignment.CENTER,
                       NfpConfig.Alignment.BOTTOM_LEFT,
