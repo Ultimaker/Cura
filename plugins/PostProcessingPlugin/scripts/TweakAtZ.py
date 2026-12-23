@@ -461,7 +461,7 @@ class TweakAtZ(Script):
         }
 
         # Run the selected procedures
-        if self.print_sequence == "all_at_once":
+        if self.print_sequence == "all_at_once" or not bool(self.getSettingValueByKey("enable_one_at_a_time_mode")):
             for setting, method in procedures.items():
                 if self.getSettingValueByKey(setting):
                     method(data)
@@ -533,13 +533,14 @@ class TweakAtZ(Script):
                 off_extruder = "T0"
 
             # After all of that it goes to work.
+            active_tool = "T0"
             for index, layer in enumerate(data):
                 if index < self.start_index:
                     lineT = layer.splitlines()
                     for tline in lineT:
-                        if "T0" in tline:
+                        if tline.startswith("T0"):
                             active_tool = "T0"
-                        if "T1" in tline:
+                        if tline.startswith("T1"):
                             active_tool = "T1"
                 if index >= self.start_index and index <= self.end_index:
                     lines = layer.splitlines()
@@ -729,9 +730,9 @@ class TweakAtZ(Script):
                         if self.getValue(line, "S") == self.inactive_standby_temp:
                             continue
                         elif self.getValue(line, "S") == self.inactive_tool_orig_temp:
-                            lines[l_index] = re.sub("S(\d+|\d.+)", f"S{self.inactive_print_temp} ; TweakAtZ: Alter temperature", line)
+                            lines[l_index] = re.sub(r"S\d+(?:\.\d+)?", f"S{self.inactive_print_temp}", line.split(";")[0].rstrip()) + " ; TweakAtZ: Alter temperature"
                         elif self.getValue(line, "S") == self.active_tool_orig_temp:
-                            lines[l_index] = re.sub("S(\d+|\d.+)", f"S{self.active_print_temp} ; TweakAtZ: Alter temperature", line)
+                            lines[l_index] = re.sub(r"S\d+(?:\.\d+)?", f"S{self.active_print_temp}", line.split(";")[0].rstrip()) + " ; TweakAtZ: Alter temperature"
                 data[index] = "\n".join(lines) + "\n"
 
             # Revert the active extruder temperature at the end of the changes
@@ -808,7 +809,7 @@ class TweakAtZ(Script):
             lines = data[self.end_index].splitlines()
             firmware_reset = f"M207 F{speed_retract_0} S{retract_amt_0} ; TweakAtZ: Reset Firmware Retract"
             if change_retract_speed:
-                firmware_reset += f"\nM208 S{speed_retract_0} ; TweakAtZ: Reset Firmware Prime"
+                firmware_reset += f"\nM208 F{speed_retract_0} ; TweakAtZ: Reset Firmware Prime"
             if len(lines) < 2:
                 lines.append(firmware_reset)
             else:
@@ -820,13 +821,13 @@ class TweakAtZ(Script):
             prev_e = 0
             cur_e = 0
             is_retracted = False
-            for num in range(1, self.start_index - 1):
+            for num in range(1, self.start_index):
                 lines = data[num].splitlines()
                 for line in lines:
-                    if " E" in line:
+                    if " E" in line and self.getValue(line, "E") is not None:
                         cur_e = self.getValue(line, "E")
                         prev_e = cur_e
-            for num in range(self.start_index, self.end_index):
+            for num in range(self.start_index, self.end_index + 1):
                 lines = data[num].splitlines()
                 for index, line in enumerate(lines):
                     if line == "G92 E0":
@@ -872,8 +873,8 @@ class TweakAtZ(Script):
                 data[num] = "\n".join(lines) + "\n"
 
             # If the changes end before the last layer and the filament is retracted, then adjust the first prime of the next layer so it doesn't blob.
-            if is_retracted and self.getSettingValueByKey("a_end_layer") != -1:
-                layer = data[self.end_index]
+            if is_retracted and self.getSettingValueByKey("a_end_layer") != -1 and self.end_index + 1 < len(data):
+                layer = data[self.end_index + 1]
                 lines = layer.splitlines()
                 for index, line in enumerate(lines):
                     if " X" in line and " Y" in line and " E" in line:
@@ -889,7 +890,7 @@ class TweakAtZ(Script):
                             if change_retract_amt:
                                 lines[index] = lines[index].replace("E" + str(cur_e), "E" + str(new_retract_amt)) + " ; TweakAtZ: Alter retract"
                                 break
-                data[self.end_index] = "\n".join(lines) + "\n"
+                data[self.end_index + 1] = "\n".join(lines) + "\n"
         return data
 
     def _format_lines(self, temp_data: str) -> str:
@@ -927,12 +928,12 @@ class TweakAtZ(Script):
         # Add the changes to the gcode
         for index, layer in enumerate(temp_data):
             if index == self.start_index:
-                lines = layer.split("\n")
+                lines = temp_data[index].split("\n")
                 lines.insert(1, f"M106 S{bv_fan_speed} P{bv_fan_nr} ; TweakAtZ: Change Build Volume Fan Speed")
                 temp_data[index] = "\n".join(lines)
             if index == self.end_index:
-                lines = layer.split("\n")
-                lines.insert(len(lines) - 2, f"M106 S{orig_bv_fan_speed} P{bv_fan_nr} ; TweakAtZ: Reset Build Volume Fan Speed")
+                lines = temp_data[index].split("\n")
+                lines.insert(max(0, len(lines) - 2), f"M106 S{orig_bv_fan_speed} P{bv_fan_nr} ; TweakAtZ: Reset Build Volume Fan Speed")
                 temp_data[index] = "\n".join(lines)
         return temp_data
 
@@ -947,12 +948,13 @@ class TweakAtZ(Script):
             the_index:  The number to return.
         """
         # The height passed down cannot exceed the height of the model or the search for the Z fails
+        max_z = None
         lines = data[0].split("\n")
         for line in lines:
             if "MAXZ" in line or "MAX.Z" in line:
                 max_z = float(line.split(":")[1])
                 break
-        if the_height > max_z:
+        if max_z is not None and the_height > max_z:
             the_height = max_z
 
         starting_z = 0
@@ -1016,7 +1018,7 @@ class TweakAtZ(Script):
                 break
 
         # Catch-all to insure an entry of the 'model_height'.  This allows the changes to continue to the end of the top layer
-        if the_height >= max_z:
+        if max_z is not None and the_height >= max_z:
             the_index = len(data) - 2
         return the_index
 
