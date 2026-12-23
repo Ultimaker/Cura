@@ -391,7 +391,7 @@ UM.ManagementPage
                     }
 
                     // else pop-up Message thing from python code
-                    CuraApplication.setDefaultPath("dialog_profile_path", currentFolder);
+                    CuraApplication.setDefaultPathFromFile("dialog_profile_path", selectedFile);
                 }
             }
         }
@@ -470,7 +470,7 @@ UM.ManagementPage
                         }
                     )
                     messageDialog.open();
-                    CuraApplication.setDefaultPath("dialog_profile_path", folder);
+                    CuraApplication.setDefaultPathFromFile("dialog_profile_path", selectedFile);
                 }
             }
         }
