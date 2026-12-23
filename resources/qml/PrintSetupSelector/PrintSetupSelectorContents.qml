@@ -212,7 +212,7 @@ Item
                     }
 
                     //Absolute mouse Y position in the window, to prevent it from going outside the window.
-                    var mouse_absolute_y = mapToGlobal(mouseX, mouseY).y - UM.Preferences.getValue("general/window_top");
+                    var mouse_absolute_y = mapToItem(null, mouseX, mouseY).y;
                     if(mouse_absolute_y > base.height)
                     {
                         h -= mouse_absolute_y - base.height;
