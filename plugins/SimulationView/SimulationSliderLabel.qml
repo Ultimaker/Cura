@@ -16,6 +16,11 @@ UM.PointingRectangle
     property real maximumValue: 100
     property real value: 0
     property var setValue // Function
+    // Function to move the value by a number of steps with the arrow keys
+    property var stepValue: function(step)
+    {
+        setValue(value + step)
+    }
     property bool busy: false
     property int startFrom: 1
     property real layerHeight: 0.0  // Height in mm to display
@@ -58,8 +63,8 @@ UM.PointingRectangle
         rightPadding: UM.Theme.getSize("narrow_margin").width
 
         // key bindings, work when label is currently focused (active handle in LayerSlider)
-        Keys.onUpPressed: sliderLabelRoot.setValue(sliderLabelRoot.value + ((event.modifiers & Qt.ShiftModifier) ? 10 : 1))
-        Keys.onDownPressed: sliderLabelRoot.setValue(sliderLabelRoot.value - ((event.modifiers & Qt.ShiftModifier) ? 10 : 1))
+        Keys.onUpPressed: (event) => sliderLabelRoot.stepValue((event.modifiers & Qt.ShiftModifier) ? 10 : 1)
+        Keys.onDownPressed: (event) => sliderLabelRoot.stepValue((event.modifiers & Qt.ShiftModifier) ? -10 : -1)
         color: UM.Theme.getColor("text")
         font: UM.Theme.getFont("default")
         renderType: Text.NativeRendering
