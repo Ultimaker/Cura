@@ -730,6 +730,7 @@ class CuraEngineBackend(QObject, Backend):
         self.processingProgress.emit(0.0)
         self._clearLayerData(build_plate_changed)
 
+        self.determineAutoSlicing()  # Switch timer back on if it was off for a g-code file that is now gone
         self._invokeSlice()
 
     def _onSocketError(self, error: Arcus.Error) -> None:
