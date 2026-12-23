@@ -91,6 +91,7 @@ UM.ManagementPage
             onClicked:
             {
                 forceActiveFocus();
+                importMaterialDialog.currentFolder = CuraApplication.getDefaultPath("dialog_material_path");
                 importMaterialDialog.open();
             }
             enabled: Cura.MachineManager.activeMachine.hasMaterials
@@ -199,6 +200,7 @@ UM.ManagementPage
                 onClicked:
                 {
                     forceActiveFocus();
+                    exportMaterialDialog.currentFolder = CuraApplication.getDefaultPath("dialog_material_path");
                     exportMaterialDialog.open();
                 }
                 enabled: base.hasCurrentItem
@@ -228,7 +230,6 @@ UM.ManagementPage
             title: catalog.i18nc("@title:window", "Import Material")
             fileMode: FileDialog.OpenFile
             nameFilters: Cura.ContainerManager.getContainerNameFilters("material")
-            currentFolder: CuraApplication.getDefaultPath("dialog_material_path")
             onAccepted:
             {
                 const result = Cura.ContainerManager.importMaterialContainer(selectedFile);
@@ -246,7 +247,7 @@ UM.ManagementPage
                         break;
                 }
                 messageDialog.open();
-                CuraApplication.setDefaultPath("dialog_material_path", currentFolder);
+                CuraApplication.setDefaultPathFromFile("dialog_material_path", selectedFile);
             }
         }
 
@@ -256,7 +257,6 @@ UM.ManagementPage
             title: catalog.i18nc("@title:window", "Export Material")
             fileMode: FileDialog.SaveFile
             nameFilters: Cura.ContainerManager.getContainerNameFilters("material")
-            currentFolder: CuraApplication.getDefaultPath("dialog_material_path")
             onAccepted:
             {
                 const nameFilterString = selectedNameFilter.index >= 0 ? nameFilters[selectedNameFilter.index] : nameFilters[0];
@@ -277,7 +277,7 @@ UM.ManagementPage
                 }
                 messageDialog.open();
 
-                CuraApplication.setDefaultPath("dialog_material_path", currentFolder);
+                CuraApplication.setDefaultPathFromFile("dialog_material_path", selectedFile);
             }
         }
     }
