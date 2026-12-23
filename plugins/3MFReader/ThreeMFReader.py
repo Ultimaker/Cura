@@ -233,7 +233,7 @@ class ThreeMFReader(MeshReader):
             um_node.addDecorator(sliceable_decorator)
 
             if texture_path != "" and archive is not None:
-                texture_data = archive.open(texture_path).read()
+                texture_data = archive.open(texture_path.lstrip("/")).read()
                 texture_buffer = QBuffer()
                 texture_buffer.open(QBuffer.OpenModeFlag.ReadWrite)
                 texture_buffer.write(texture_data)
