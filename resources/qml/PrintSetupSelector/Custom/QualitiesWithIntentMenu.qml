@@ -66,12 +66,15 @@ Popup
             // Flickable carries wheel velocity into the next click even after the list stops.
             MouseArea
             {
-                anchors.fill: dataColumn
+                // Wider than the column, so that it also covers the scroll bar.
+                width: qualityListScrollView.width
+                height: dataColumn.height
                 acceptedButtons: Qt.NoButton
                 scrollGestureEnabled: false
                 onWheel: function(wheel)
                 {
-                    if (wheel.phase !== Qt.NoScrollPhase || wheel.pixelDelta.y !== 0 || wheel.angleDelta.y === 0)
+                    // Don't check pixelDelta: macOS sets it for ordinary mouse wheels too, and Flickable ignores it without a scroll phase.
+                    if (wheel.phase !== Qt.NoScrollPhase || wheel.angleDelta.y === 0)
                     {
                         wheel.accepted = false
                         return
