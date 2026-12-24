@@ -306,11 +306,8 @@ class Command:
         # G4: Dwell, pause the machine for a period of time.
         elif cmd_num == 4:
             # Pnnn is time to wait in milliseconds (P0 wait until all previous moves are finished)
-            cmd, num = get_code_and_num(parts[1])
-            num = float(num)
-            if cmd == "P":
-                if num > 0:
-                    self.estimated_exec_time = num
+            values = get_value_dict(parts[1:])
+            self.estimated_exec_time = max(0.0, float(values.get("P", "0")) / 1000.0)
 
     def _handle_m(self, cmd_num: int, parts: List[str]) -> None:
         self.estimated_exec_time = 0.0
@@ -372,10 +369,9 @@ class CommandBuffer:
         self._bad_frame_ranges = []
 
     def process(self) -> None:
-        buf.total_time = 0.0
+        self.total_time = 0.0
         cmd0_idx = 0
         total_frame_time = 0.0
-        cmd_count = 0
         for idx, line in enumerate(self._all_lines):
             cmd = Command(line)
             cmd.parse()
@@ -434,37 +430,33 @@ class CommandBuffer:
             cmd.estimated_exec_time += calc_acceleration_time_from_distance(cmd._final_feedrate, (cmd._distance - cmd._decelerate_after), cmd._acceleration)
 
         for idx, cmd in enumerate(self._all_commands):
-            cmd_count += 1
-            if idx > cmd0_idx or idx == 0:
-                buf.total_time += cmd.estimated_exec_time
-                total_frame_time += cmd.estimated_exec_time
+            self.total_time += cmd.estimated_exec_time
+            total_frame_time += cmd.estimated_exec_time
 
-                if total_frame_time > 1:
-                    # Find the next starting command which makes the total execution time of the frame to be less than
-                    # 1 second.
-                    cmd0_idx += 1
-                    total_frame_time -= self._all_commands[cmd0_idx].estimated_exec_time
-                    cmd_count -= 1
-                    while total_frame_time > 1:
-                        cmd0_idx += 1
-                        total_frame_time -= self._all_commands[cmd0_idx].estimated_exec_time
-                        cmd_count -= 1
+            # Remove the oldest command before advancing the one-second window.
+            # A single long dwell can leave the window empty.
+            while total_frame_time > 1 and cmd0_idx <= idx:
+                total_frame_time -= self._all_commands[cmd0_idx].estimated_exec_time
+                cmd0_idx += 1
+            if cmd0_idx > idx:
+                total_frame_time = 0.0
+            cmd_count = idx - cmd0_idx + 1
 
-                # If within the current time frame the code count exceeds the limit, record that.
-                if total_frame_time <= self._detection_time_frame and cmd_count > self._code_count_limit:
-                    need_to_append = True
-                    if self._bad_frame_ranges:
-                        last_item = self._bad_frame_ranges[-1]
-                        if last_item["start_line"] == cmd0_idx:
-                            last_item["end_line"] = idx
-                            last_item["cmd_count"] = cmd_count
-                            last_item["time"] = total_frame_time
-                            need_to_append = False
-                    if need_to_append:
-                        self._bad_frame_ranges.append({"start_line": cmd0_idx,
-                                                       "end_line": idx,
-                                                       "cmd_count": cmd_count,
-                                                       "time": total_frame_time})
+            # If within the current time frame the code count exceeds the limit, record that.
+            if total_frame_time <= self._detection_time_frame and cmd_count > self._code_count_limit:
+                need_to_append = True
+                if self._bad_frame_ranges:
+                    last_item = self._bad_frame_ranges[-1]
+                    if last_item["start_line"] == cmd0_idx:
+                        last_item["end_line"] = idx
+                        last_item["cmd_count"] = cmd_count
+                        last_item["time"] = total_frame_time
+                        need_to_append = False
+                if need_to_append:
+                    self._bad_frame_ranges.append({"start_line": cmd0_idx,
+                                                   "end_line": idx,
+                                                   "cmd_count": cmd_count,
+                                                   "time": total_frame_time})
 
     def reverse_pass_kernel(self, previous: Optional[Command], current: Optional[Command], next: Optional[Command]) -> None:
         if not current or not next:
@@ -516,7 +508,7 @@ class CommandBuffer:
                 end_line = item["end_line"],
                 code_count = item["cmd_count"],
                 time = round(item["time"], 4),
-                speed = round(item["cmd_count"] / item["time"], 2)))
+                speed = round(item["cmd_count"] / item["time"], 2) if item["time"] > 0 else "n/a"))
         print("Total predicted number of buffer underruns:", len(self._bad_frame_ranges))
 
 
