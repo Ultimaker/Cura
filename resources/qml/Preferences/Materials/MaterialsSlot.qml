@@ -62,6 +62,13 @@ Rectangle
         anchors.leftMargin: UM.Theme.getSize("default_margin").width
         anchors.rightMargin: UM.Theme.getSize("narrow_margin").width
         anchors.verticalCenter: materialSlot.verticalCenter
+
+        // Native rendering can drop strokes as rows scroll past fractional pixels on Windows.
+        Binding on renderType
+        {
+            when: Qt.platform.os === "windows" && materialLabel.Screen.devicePixelRatio % 1 !== 0
+            value: Text.QtRendering
+        }
     }
 
     UM.TooltipArea
