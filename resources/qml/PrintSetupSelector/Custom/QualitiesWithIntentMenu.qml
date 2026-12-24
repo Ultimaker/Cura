@@ -45,6 +45,7 @@ Popup
         {
             id: qualityListScrollView
             property real maximumHeight: screenScaleFactor * 400
+            contentWidth: dataColumn.width
             contentHeight: dataColumn.height
             height: Math.min(contentHeight, maximumHeight)
             width: parent.width
@@ -59,6 +60,30 @@ Popup
                     top: parent.top
                     right: parent.right
                     bottom: parent.bottom
+                }
+            }
+
+            // Flickable carries wheel velocity into the next click even after the list stops.
+            MouseArea
+            {
+                // Wider than the column, so that it also covers the scroll bar.
+                width: qualityListScrollView.width
+                height: dataColumn.height
+                acceptedButtons: Qt.NoButton
+                scrollGestureEnabled: false
+                onWheel: function(wheel)
+                {
+                    // Don't check pixelDelta: macOS sets it for ordinary mouse wheels too, and Flickable ignores it without a scroll phase.
+                    if (wheel.phase !== Qt.NoScrollPhase || wheel.angleDelta.y === 0)
+                    {
+                        wheel.accepted = false
+                        return
+                    }
+
+                    const view = qualityListScrollView.contentItem
+                    const rows = wheel.angleDelta.y / 120 * Qt.styleHints.wheelScrollLines
+                    const offset = view.contentY - rows * manageProfilesButton.implicitHeight
+                    view.contentY = Math.max(0, Math.min(offset, view.contentHeight - view.height))
                 }
             }
 
