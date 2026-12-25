@@ -115,6 +115,16 @@ class ConvexHullDecorator(SceneNodeDecorator):
 
         return self._compute2DConvexHull()
 
+    def getSequentialPrintHead(self) -> Optional[Polygon]:
+        """The print head relative to this model's nozzle for one-at-a-time printing."""
+        if self._node is None or not self._isSingularOneAtATimeNode():
+            return None
+        if self._global_stack is None or not self._global_stack.getProperty("print_sequence", "enabled"):
+            return None
+        if self._node.callDecoration("isNonPrintingMesh") or self._node.callDecoration("isAssignedToDisabledExtruder"):
+            return None
+        return self._getHeadAndFans()
+
     def getConvexHullHeadFull(self) -> Optional[Polygon]:
         """For one at the time this is the convex hull of the node with the full head size
 

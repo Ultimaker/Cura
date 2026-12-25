@@ -3,7 +3,7 @@
 
 import numpy
 from pynest2d import Point, Box, Item, NfpConfig, nest
-from typing import List, TYPE_CHECKING, Optional, Tuple
+from typing import Dict, List, TYPE_CHECKING, Optional, Tuple
 
 from UM.Application import Application
 from UM.Decorators import deprecated
@@ -47,6 +47,49 @@ class Nest2DArrange(Arranger):
         self._lock_rotation = lock_rotation
 
     def findNodePlacement(self) -> Tuple[bool, List[Item]]:
+        original = self._findNodePlacement()
+        if not self._nodes_to_arrange or (original[0] and all(item.binId() == 0 for item in original[1])):
+            return original
+
+        head = self._nodes_to_arrange[0].callDecoration("getSequentialPrintHead")
+        if head is None or not head.isValid():
+            return original
+        # PlatformPhysics would push the models apart again using the larger head hulls.
+        if Application.getInstance().getPreferences().getValue("physics/automatic_push_free"):
+            return original
+
+        # libnest2d accepts one polygon per item. Share one head clearance between
+        # neighbouring printing areas, keeping the full adhesion margin on each.
+        # Include the reflected head so either print order is safe for an offset nozzle.
+        half_head = head.getPoints() * 0.5
+        clearance = Polygon(numpy.concatenate((half_head, -half_head))).getConvexHull()
+        printing_areas = {}
+        for node in self._nodes_to_arrange + (self._fixed_nodes or []):
+            if node.callDecoration("getSequentialPrintHead") != head:
+                return original
+            area = node.callDecoration("getPrintingArea")
+            if area is None or not area.isValid():
+                return original
+            printing_areas[node] = area
+
+        hulls = {node: area.getMinkowskiHull(clearance) for node, area in printing_areas.items()}
+        success, items = self._findNodePlacement(hulls)
+        if not success or len(items) != len(self._nodes_to_arrange):
+            return original
+
+        # Nesting clips exclusions to the bed. Check the actual printing areas against
+        # the unmodified limits, including the unreachable edges for this nozzle.
+        disallowed = self._build_volume.getDisallowedAreas()
+        for node, item in zip(self._nodes_to_arrange, items):
+            if item.binId() != 0:
+                return original
+            offset = item.translation()
+            placed = printing_areas[node].translate(offset.x() / self._factor, offset.y() / self._factor)
+            if any(placed.intersectsPolygon(area) for area in disallowed):
+                return original
+        return True, items
+
+    def _findNodePlacement(self, hulls: Optional[Dict["SceneNode", Polygon]] = None) -> Tuple[bool, List[Item]]:
         spacing = int(1.5 * self._factor)  # 1.5mm spacing.
 
         edge_disallowed_size = self._build_volume.getEdgeDisallowedSize()
@@ -75,7 +118,7 @@ class Nest2DArrange(Arranger):
 
         polygons_nodes_to_arrange = []
         for node in self._nodes_to_arrange:
-            hull_polygon = node.callDecoration("getConvexHull")
+            hull_polygon = hulls[node] if hulls is not None else node.callDecoration("getConvexHull")
             if not hull_polygon or hull_polygon.getPoints is None:
                 Logger.log("w", "Object {} cannot be arranged because it has no convex hull.".format(node.getName()))
                 continue
@@ -93,7 +136,7 @@ class Nest2DArrange(Arranger):
         if self._fixed_nodes is None:
             self._fixed_nodes = []
         for node in self._fixed_nodes:
-            hull_polygon = node.callDecoration("getConvexHull")
+            hull_polygon = hulls[node] if hulls is not None else node.callDecoration("getConvexHull")
 
             if hull_polygon is not None:
                 polygons_fixed_nodes += _convert_points(hull_polygon.getPoints())
@@ -124,10 +167,14 @@ class Nest2DArrange(Arranger):
             config = NfpConfig()
             config.accuracy = 1.0
             config.alignment = NfpConfig.Alignment.DONT_ALIGN
+            # Only recenter the layout when there are no stationary obstacles.
+            if hulls is not None and not polygons_disallowed_areas and not polygons_fixed_nodes:
+                config.alignment = NfpConfig.Alignment.CENTER
             config.starting_point = strategies[0]
             strategies = strategies[1:]
 
-            if self._lock_rotation:
+            # The head stays aligned with the printer axes when a model rotates.
+            if self._lock_rotation or hulls is not None:
                 config.rotations = [0.0]
 
             num_bins = nest(node_items, build_plate_bounding_box, spacing, config)
