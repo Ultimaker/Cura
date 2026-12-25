@@ -49,6 +49,7 @@ def test_pasteBeforeBuildVolumeIsReady(application: MagicMock, rebuild_succeeds:
         Selection.add(original)
         try:
             actions.paste()
+            volume.rebuild.assert_called_once()
             if not rebuild_succeeds:
                 assert root.getChildren() == [original]
                 assert Selection.getAllSelectedObjects() == [original]
