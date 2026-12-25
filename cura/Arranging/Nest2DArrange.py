@@ -73,29 +73,35 @@ class Nest2DArrange(Arranger):
             printing_areas[node] = area
 
         hulls = {node: area.getMinkowskiHull(clearance) for node, area in printing_areas.items()}
-        success, items = self._findNodePlacement(hulls)
+        # The head can overhang the plate. Compensate for the margin on both sides
+        # of each hull in the nesting box, leaving the printable area unchanged.
+        margin = clearance.getBoundingBox()
+        success, items = self._findNodePlacement(hulls, (margin.width, margin.height))
         if not success or len(items) != len(self._nodes_to_arrange):
             return original
 
         # Nesting clips exclusions to the bed. Check the actual printing areas against
         # the unmodified limits, including the unreachable edges for this nozzle.
         disallowed = self._build_volume.getDisallowedAreas()
+        limits = numpy.array([self._build_volume.getWidth(), self._build_volume.getDepth()]) / 2 - self._build_volume.getEdgeDisallowedSize()
         for node, item in zip(self._nodes_to_arrange, items):
             if item.binId() != 0:
                 return original
             offset = item.translation()
             placed = printing_areas[node].translate(offset.x() / self._factor, offset.y() / self._factor)
-            if any(placed.intersectsPolygon(area) for area in disallowed):
+            if numpy.any(numpy.abs(placed.getPoints()) > limits) or any(placed.intersectsPolygon(area) for area in disallowed):
                 return original
         return True, items
 
-    def _findNodePlacement(self, hulls: Optional[Dict["SceneNode", Polygon]] = None) -> Tuple[bool, List[Item]]:
+    def _findNodePlacement(self, hulls: Optional[Dict["SceneNode", Polygon]] = None,
+                           extra_space: Tuple[float, float] = (0, 0)) -> Tuple[bool, List[Item]]:
         spacing = int(1.5 * self._factor)  # 1.5mm spacing.
 
         edge_disallowed_size = self._build_volume.getEdgeDisallowedSize()
         machine_width = self._build_volume.getWidth() - (edge_disallowed_size * 2)
         machine_depth = self._build_volume.getDepth() - (edge_disallowed_size * 2)
-        build_plate_bounding_box = Box(int(machine_width * self._factor), int(machine_depth * self._factor))
+        build_plate_bounding_box = Box(int((machine_width + extra_space[0]) * self._factor),
+                                       int((machine_depth + extra_space[1]) * self._factor))
 
         # Use a tiny margin for the build_plate_polygon (the nesting doesn't like overlapping disallowed areas)
         half_machine_width = 0.5 * machine_width - 1

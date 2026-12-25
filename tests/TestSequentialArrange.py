@@ -74,6 +74,27 @@ def test_sequentialArrange(application):
     assert not arranger.findNodePlacement()[0]
 
 
+def test_sequentialArrangeAtPlateEdges(application):
+    # The parts need 100 + 72 mm, 10 mm of head clearance and 1.5 mm spacing.
+    # They fit in 190 mm only if the head can overhang the edges.
+    head = rectangle(-10, -10, 10, 10)
+    areas = [rectangle(-50, -30, 50, 30), rectangle(-36, -30, 36, 30)]
+    plate = volume(200, 100)
+    plate.getEdgeDisallowedSize.return_value = 5
+    arranger = Nest2DArrange([model(area, head) for area in areas], plate, factor = 1000)
+    success, items = arranger.findNodePlacement()
+
+    assert success
+    first, second = [placedArea(area, item) for area, item in zip(areas, items)]
+    assert not first.intersectsPolygon(second.getMinkowskiHull(head))
+    for area in (first, second):
+        assert (abs(area.getPoints()) <= [95, 45]).all()
+
+    # Narrowing the usable width to 180 mm must still prevent placement.
+    plate.getEdgeDisallowedSize.return_value = 10
+    assert not arranger.findNodePlacement()[0]
+
+
 @pytest.mark.parametrize("offset", [0, 48])
 def test_sequentialArrangeRespectsNozzleRange(application, offset):
     # A fixed part in the centre leaves room on just one side for each nozzle.
