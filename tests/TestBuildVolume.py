@@ -336,6 +336,50 @@ class TestRebuild:
         build_volume.rebuild()
         assert build_volume.getMeshData() is None
 
+    @pytest.mark.parametrize("shape, depth, disallowed_areas, expected_depth", [
+        ("elliptic", 200, [], 194),
+        ("elliptic", 160, [], 154),
+        ("elliptic", 200, [[[-10, 98.5], [-10, 100], [10, 100], [10, 98.5]]], 191),
+        ("elliptic", 200, [[[10, 80], [10, 100], [30, 100], [30, 80]]], 154),
+        ("rectangular", 200, [], 198),
+    ])
+    def test_importBoundsWithUsedExtruder(self, build_volume: BuildVolume, shape, depth, disallowed_areas, expected_depth):
+        # On elliptic plates, leave 2 mm clearance and 1 mm padding from the edge or rear clip on each side.
+        bounds = self._getImportBounds(build_volume, shape, depth, disallowed_areas, 2)
+        assert bounds.width == pytest.approx(194)
+        assert bounds.depth == pytest.approx(expected_depth)
+        assert bounds.height == pytest.approx(300)
+
+    def test_rectangularImportScaleThresholds(self, build_volume: BuildVolume):
+        rear_clip = [[-10, 90.3], [-10, 110], [10, 110], [10, 90.3]]
+        bounds = self._getImportBounds(build_volume, "rectangular", 220, [rear_clip], 9.7)
+
+        # ReadMeshJob uses strict comparisons. Rounding the depth up can change both decisions.
+        assert bounds.depth == pytest.approx(178.6)
+        assert 223.25 / bounds.depth >= 1.25
+        assert bounds.depth / float(numpy.float32(1.786)) <= 100
+
+    def _getImportBounds(self, build_volume: BuildVolume, shape, depth, disallowed_areas, edge_size):
+        build_volume.setShape(shape)
+        build_volume.setWidth(200)
+        build_volume.setDepth(depth)
+        build_volume.setHeight(300)
+        settings = {"machine_width": 200, "machine_depth": depth, "machine_disallowed_areas": disallowed_areas,
+                    "material_shrinkage_percentage_xy": 100, "material_shrinkage_percentage_z": 100}
+        build_volume._global_container_stack = MagicMock()
+        build_volume._global_container_stack.getProperty.side_effect = lambda key, role: settings.get(key)
+        build_volume.getEdgeDisallowedSize = MagicMock(return_value = edge_size)
+        build_volume.updateNodeBoundaryCheck = MagicMock()
+        extruder = MagicMock()
+        extruder.getProperty.side_effect = lambda key, role: [] if key == "nozzle_disallowed_areas" else 0
+        extruder.getId.return_value = "extruder"
+        with patch("cura.BuildVolume.ExtruderManager.getInstance") as manager:
+            manager.return_value.getUsedExtruderStacks.return_value = [extruder]
+            manager.return_value.getActiveExtruderStacks.return_value = [extruder]
+            build_volume._updateDisallowedAreas()
+        build_volume._onEngineCreated()
+        return build_volume._application.getController().getScene()._maximum_bounds
+
     def test_updateBoundingBox(self, build_volume: BuildVolume):
         build_volume.setWidth(10)
         build_volume.setHeight(10)

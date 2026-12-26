@@ -45,6 +45,10 @@ catalog = i18nCatalog("cura")
 PRIME_CLEARANCE = 6.5
 
 
+class _EllipticPlateBorder(Polygon):
+    """Part of the elliptic plate outline used for rendering and collision checks."""
+
+
 class BuildVolume(SceneNode):
     """Build volume is a special kind of node that is responsible for rendering the printable area & disallowed areas."""
 
@@ -528,15 +532,10 @@ class BuildVolume(SceneNode):
                 mb.addFace(first, previous_point, new_point, color=color)
                 previous_point = new_point
 
-            # Find the largest disallowed area to exclude it from the maximum scale bounds.
-            # This is a very nasty hack. This pretty much only works for UM machines.
-            # This disallowed area_size needs a -lot- of rework at some point in the future: TODO
-            if numpy.min(points[:,
-                         1]) >= 0:  # This filters out all areas that have points to the left of the centre. This is done to filter the skirt area.
-                size = abs(numpy.max(points[:, 1]) - numpy.min(points[:, 1]))
-            else:
-                size = 0
-            self._disallowed_area_size = max(size, self._disallowed_area_size)
+            # The triangles outside the ellipse can span half the plate depth. Counting
+            # them as obstructions at both ends leaves almost no depth for import scaling.
+            if not isinstance(polygon, _EllipticPlateBorder) and numpy.min(points[:, 1]) >= 0:
+                self._disallowed_area_size = max(numpy.ptp(points[:, 1]), self._disallowed_area_size)
         return mb.build()
 
     def _updateScaleFactor(self) -> None:
@@ -596,12 +595,17 @@ class BuildVolume(SceneNode):
 
         bed_adhesion_size = self.getEdgeDisallowedSize()
 
-        # As this works better for UM machines, we only add the disallowed_area_size for the z direction.
-        # This is probably wrong in all other cases. TODO!
+        if self._shape == "elliptic":
+            # Machine and nozzle exclusions already include the edge clearance.
+            scale_half_depth = max_d - max(bed_adhesion_size, self._disallowed_area_size)
+        else:
+            # Keep this order of operations. Rounding near an import threshold can change the scale factor.
+            scale_half_depth = max_d - self._disallowed_area_size + bed_adhesion_size
+
         # The +1 and -1 is added as there is always a bit of extra room required to work properly.
         scale_to_max_bounds = AxisAlignedBox(
-            minimum = Vector(min_w + bed_adhesion_size + 1, min_h, min_d + self._disallowed_area_size - bed_adhesion_size + 1),
-            maximum = Vector(max_w - bed_adhesion_size - 1, max_h - self._raft_thickness - self._extra_z_clearance, max_d - self._disallowed_area_size + bed_adhesion_size - 1)
+            minimum = Vector(min_w + bed_adhesion_size + 1, min_h, -scale_half_depth + 1),
+            maximum = Vector(max_w - bed_adhesion_size - 1, max_h - self._raft_thickness - self._extra_z_clearance, scale_half_depth - 1)
         )
 
         self._application.getController().getScene()._maximum_bounds = scale_to_max_bounds  # type: ignore
@@ -1074,25 +1078,25 @@ class BuildVolume(SceneNode):
                     arc_vertex = [-(half_machine_width - border_size) * math.sin(angle), (half_machine_depth - border_size) * math.cos(angle)]
                     vertices.append(arc_vertex)
 
-                    result[extruder_id].append(Polygon(numpy.array(vertices, numpy.float32)))
+                    result[extruder_id].append(_EllipticPlateBorder(numpy.array(vertices, numpy.float32)))
 
                 if border_size > 0:
-                    result[extruder_id].append(Polygon(numpy.array([
+                    result[extruder_id].append(_EllipticPlateBorder(numpy.array([
                         [-half_machine_width, -half_machine_depth],
                         [-half_machine_width, half_machine_depth],
                         [-half_machine_width + border_size, 0]
                     ], numpy.float32)))
-                    result[extruder_id].append(Polygon(numpy.array([
+                    result[extruder_id].append(_EllipticPlateBorder(numpy.array([
                         [-half_machine_width, half_machine_depth],
                         [ half_machine_width, half_machine_depth],
                         [ 0, half_machine_depth - border_size]
                     ], numpy.float32)))
-                    result[extruder_id].append(Polygon(numpy.array([
+                    result[extruder_id].append(_EllipticPlateBorder(numpy.array([
                         [ half_machine_width, half_machine_depth],
                         [ half_machine_width, -half_machine_depth],
                         [ half_machine_width - border_size, 0]
                     ], numpy.float32)))
-                    result[extruder_id].append(Polygon(numpy.array([
+                    result[extruder_id].append(_EllipticPlateBorder(numpy.array([
                         [ half_machine_width, -half_machine_depth],
                         [-half_machine_width, -half_machine_depth],
                         [ 0, -half_machine_depth + border_size]
