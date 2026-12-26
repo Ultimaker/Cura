@@ -595,15 +595,16 @@ class BuildVolume(SceneNode):
 
         bed_adhesion_size = self.getEdgeDisallowedSize()
 
-        depth_margin = self._disallowed_area_size - bed_adhesion_size
+        # Keep this order of operations. Rounding near an import threshold can change the scale factor.
+        scale_half_depth = max_d - self._disallowed_area_size + bed_adhesion_size
         if self._shape == "elliptic":
             # Reserve the same edge clearance along both axes of the ellipse.
-            depth_margin = max(depth_margin, bed_adhesion_size)
+            scale_half_depth = min(scale_half_depth, max_d - bed_adhesion_size)
 
         # The +1 and -1 is added as there is always a bit of extra room required to work properly.
         scale_to_max_bounds = AxisAlignedBox(
-            minimum = Vector(min_w + bed_adhesion_size + 1, min_h, min_d + depth_margin + 1),
-            maximum = Vector(max_w - bed_adhesion_size - 1, max_h - self._raft_thickness - self._extra_z_clearance, max_d - depth_margin - 1)
+            minimum = Vector(min_w + bed_adhesion_size + 1, min_h, -scale_half_depth + 1),
+            maximum = Vector(max_w - bed_adhesion_size - 1, max_h - self._raft_thickness - self._extra_z_clearance, scale_half_depth - 1)
         )
 
         self._application.getController().getScene()._maximum_bounds = scale_to_max_bounds  # type: ignore
