@@ -265,7 +265,7 @@ class FlavorParser:
         func = getattr(self, "_gCode%s" % G, None)
         line = line.split(";", 1)[0]  # Remove comments (if any)
         if func is not None:
-            s = line.upper().split(" ")
+            s = line.upper().split()
             x, y, z, f, e = None, None, None, None, None
             for item in s[1:]:
                 if len(item) <= 1:
