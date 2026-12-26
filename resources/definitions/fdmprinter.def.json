@@ -1576,7 +1576,7 @@
                         "roofing_angles":
                         {
                             "label": "Top Surface Skin Line Directions",
-                            "description": "A list of integer line directions to use when the top surface skin layers use the lines or zig zag pattern. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the traditional default angles (45 and 135 degrees).",
+                            "description": "Line directions in degrees for top surface skin printed with lines or zig zag. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list alternates between 45\u00b0 and 135\u00b0.",
                             "type": "[int]",
                             "default_value": "[ ]",
                             "value": "skin_angles",
@@ -1673,7 +1673,7 @@
                         "flooring_angles":
                         {
                             "label": "Bottom Surface Skin Line Directions",
-                            "description": "A list of integer line directions to use when the bottom surface skin layers use the lines or zig zag pattern. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the traditional default angles (45 and 135 degrees).",
+                            "description": "Line directions in degrees for bottom surface skin printed with lines or zig zag. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list alternates between 45\u00b0 and 135\u00b0.",
                             "type": "[int]",
                             "default_value": "[ ]",
                             "value": "skin_angles",
@@ -1854,7 +1854,7 @@
                 "skin_angles":
                 {
                     "label": "Top/Bottom Line Directions",
-                    "description": "A list of integer line directions to use when the top/bottom layers use the lines or zig zag pattern. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the traditional default angles (45 and 135 degrees).",
+                    "description": "Line directions in degrees for top and bottom layers printed with lines or zig zag. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list alternates between 45\u00b0 and 135\u00b0.",
                     "type": "[int]",
                     "default_value": "[ ]",
                     "enabled": "(top_layers > 0 or bottom_layers > 0) and top_bottom_pattern != 'concentric'",
@@ -2290,7 +2290,7 @@
                 "infill_angles":
                 {
                     "label": "Infill Line Directions",
-                    "description": "A list of integer line directions to use. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the traditional default angles (45 and 135 degrees for the lines and zig zag patterns and 45 degrees for all other patterns).",
+                    "description": "Line directions in degrees for infill. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list uses 45\u00b0 and 135\u00b0 for lines and zig zag, or 45\u00b0 for other supported patterns.",
                     "type": "[int]",
                     "default_value": "[ ]",
                     "value": "[0, 90] if infill_pattern == 'octagon' else [0, 60, 120] if infill_pattern == 'honeycomb' else [0] if infill_pattern == 'gyroid' else [ ]",
@@ -5952,7 +5952,7 @@
                 "support_infill_angles":
                 {
                     "label": "Support Infill Line Directions",
-                    "description": "A list of integer line directions to use. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the default angle 0 degrees.",
+                    "description": "Line directions in degrees for support infill. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list uses 0\u00b0.",
                     "type": "[int]",
                     "default_value": "[ ]",
                     "enabled": "support_pattern != 'concentric' and support_infill_rate > 0",
@@ -6710,7 +6710,7 @@
                 "support_interface_angles":
                 {
                     "label": "Support Interface Line Directions",
-                    "description": "A list of integer line directions to use. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the default angles (alternates between 45 and 135 degrees if interfaces are quite thick or 90 degrees).",
+                    "description": "Line directions in degrees for support roofs and floors. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list uses 90\u00b0 or alternates between 45\u00b0 and 135\u00b0, depending on the pattern and interface thickness.",
                     "type": "[int]",
                     "default_value": "[ ]",
                     "limit_to_extruder": "support_interface_extruder_nr",
@@ -6722,7 +6722,7 @@
                         "support_roof_angles":
                         {
                             "label": "Support Roof Line Directions",
-                            "description": "A list of integer line directions to use. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the default angles (alternates between 45 and 135 degrees if interfaces are quite thick or 90 degrees).",
+                            "description": "Line directions in degrees for the roof of the support. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list uses 90\u00b0 or alternates between 45\u00b0 and 135\u00b0, depending on the pattern and interface thickness.",
                             "type": "[int]",
                             "default_value": "[ ]",
                             "value": "support_interface_angles",
@@ -6734,7 +6734,7 @@
                         "support_bottom_angles":
                         {
                             "label": "Support Floor Line Directions",
-                            "description": "A list of integer line directions to use. Elements from the list are used sequentially as the layers progress and when the end of the list is reached, it starts at the beginning again. The list items are separated by commas and the whole list is contained in square brackets. Default is an empty list which means use the default angles (alternates between 45 and 135 degrees if interfaces are quite thick or 90 degrees).",
+                            "description": "Line directions in degrees for the floor of the support. Enter one integer or a comma-separated list such as 0, 90. Square brackets are optional. The angles repeat in order across layers. An empty list uses 90\u00b0 or alternates between 45\u00b0 and 135\u00b0, depending on the pattern and interface thickness.",
                             "type": "[int]",
                             "default_value": "[ ]",
                             "value": "support_interface_angles",
@@ -9309,7 +9309,7 @@
                 "wall_overhang_speed_factors":
                 {
                     "label": "Overhanging Wall Speeds",
-                    "description": "Overhanging walls will be printed at a percentage of their normal print speed. You can specify multiple values, so that even more overhanging walls will be printed even slower, e.g. by setting [75, 50, 25]",
+                    "description": "Enter whole percentages of normal wall speed, separated by commas, with or without square brackets. Multiple values split the range from the Overhanging Wall Angle to 90\u00b0 into equal intervals. For a starting angle of 60\u00b0, the list 75, 50, 25 sets speeds of 75%, 50% and 25% for successive 10\u00b0 intervals.",
                     "unit": "%",
                     "type": "[int]",
                     "default_value": "[100]",

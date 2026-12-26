@@ -98,6 +98,7 @@ from cura.Settings.ExtruderManager import ExtruderManager
 from cura.Settings.ExtruderStack import ExtruderStack
 from cura.Settings.GlobalStack import GlobalStack
 from cura.Settings.IntentManager import IntentManager
+from cura.Settings.IntListValidator import IntListValidator, toIntListConversion
 from cura.Settings.MachineManager import MachineManager
 from cura.Settings.MachineNameValidator import MachineNameValidator
 from cura.Settings.MaterialSettingsVisibilityHandler import MaterialSettingsVisibilityHandler
@@ -433,7 +434,7 @@ class CuraApplication(QtApplication):
 
         SettingDefinition.addSettingType("extruder", None, toIntConversion, Validator)
         SettingDefinition.addSettingType("optional_extruder", None, toIntConversion, None)
-        SettingDefinition.addSettingType("[int]", None, str, None)
+        SettingDefinition.addSettingType("[int]", None, toIntListConversion, IntListValidator)
 
 
 
