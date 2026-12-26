@@ -4,7 +4,7 @@
 import math
 import numpy
 from pynest2d import Point, Box, Item, NfpConfig, nest
-from typing import Dict, List, TYPE_CHECKING, Optional, Tuple
+from typing import Dict, Iterator, List, TYPE_CHECKING, Optional, Tuple
 
 from UM.Application import Application
 from UM.Decorators import deprecated
@@ -25,6 +25,8 @@ if TYPE_CHECKING:
 
 
 class Nest2DArrange(Arranger):
+    _spacing = 1.5  # mm
+
     def __init__(self,
                  nodes_to_arrange: List["SceneNode"],
                  build_volume: "BuildVolume",
@@ -49,10 +51,17 @@ class Nest2DArrange(Arranger):
 
     def findNodePlacement(self) -> Tuple[bool, List[Item]]:
         original = self._findNodePlacement()
-        if not self._nodes_to_arrange or (original[0] and all(item.binId() == 0 for item in original[1])):
+        nodes = self._nodes_to_arrange
+        if not nodes:
+            return original
+        # Multiply shares the mesh between copies. Never rearrange around fixed objects here.
+        mesh = nodes[0].getMeshData()
+        copies = not self._fixed_nodes and len(nodes) > 1 and mesh is not None and all(node.getMeshData() is mesh for node in nodes)
+        complete = original[0] and all(item.binId() == 0 for item in original[1])
+        if complete and not copies:
             return original
 
-        head = self._nodes_to_arrange[0].callDecoration("getSequentialPrintHead")
+        head = nodes[0].callDecoration("getSequentialPrintHead")
         if head is None or not head.isValid():
             return original
         # PlatformPhysics would push the models apart again using the larger head hulls.
@@ -73,8 +82,10 @@ class Nest2DArrange(Arranger):
                 return original
             printing_areas[node] = area
 
-        items = self._findSequentialPlacement(printing_areas, clearance)
+        items = original[1] if complete else self._findSequentialPlacement(printing_areas, clearance)
         if items is not None:
+            if copies:
+                self._centerCopies(items, printing_areas, clearance)
             return True, items
         if self._lock_rotation:
             return original
@@ -92,8 +103,76 @@ class Nest2DArrange(Arranger):
                 continue
             items = self._findSequentialPlacement(areas, clearance, rotations)
             if items is not None:
+                if copies:
+                    self._centerCopies(items, areas, clearance, rotations)
                 return True, items
         return original
+
+    def _centerCopies(self, items: List[Item], printing_areas: Dict["SceneNode", Polygon], clearance: Polygon,
+                      rotations: Optional[Dict["SceneNode", float]] = None) -> None:
+        """Prefer centered rows only if they can replace a complete placement."""
+        areas = [printing_areas[node] for node in self._nodes_to_arrange]
+        boxes = [area.getBoundingBox() for area in areas]
+        sizes = numpy.array([(box.width, box.height) for box in boxes])
+        # ConvexHullDecorator rounds world coordinates to 0.1 mm. Translated copies
+        # can differ by one rounding step, so always use the larger dimensions.
+        size = sizes.max(axis = 0)
+        if len(items) != len(boxes) or not numpy.allclose(sizes, size, atol = 0.1):
+            return
+
+        margin = clearance.getBoundingBox()
+        dx, dy = size + (margin.width, margin.height) + self._spacing
+        centers = numpy.array([((box.left + box.right) / 2, (box.bottom + box.top) / 2) for box in boxes])
+        for positions in self._copyPositions(areas, centers, clearance, dx, dy):
+            offsets = [Point(round(x), round(y)) for x, y in (positions - centers) * self._factor]
+            if self._withinPrintRange(printing_areas, offsets):
+                break
+        else:
+            return
+        # Leave the original items untouched until every target has been checked.
+        for node, item, offset in zip(self._nodes_to_arrange, items, offsets):
+            angle = rotations.get(node, 0.0) if rotations else 0.0
+            item.rotate(angle - item.rotation())
+            item.translate(Point(offset.x() - item.translation().x(), offset.y() - item.translation().y()))
+
+    def _copyPositions(self, areas: List[Polygon], centers: numpy.ndarray, clearance: Polygon,
+                       dx: float, dy: float) -> Iterator[numpy.ndarray]:
+        count = len(areas)
+        # Slanted parts can sit closer across their long edges. Project the prints
+        # and head separately so this does not require turning the models.
+        points = areas[0].getPoints()
+        edges = numpy.roll(points, -1, axis = 0) - points
+        x, y = edges[numpy.argmax(numpy.sum(edges ** 2, axis = 1))]
+        if x and y:
+            normal = numpy.array([-y, x]) / math.hypot(x, y)
+            # Independent copies print in reverse scene order. Approach the next
+            # part from its low X/Y corner (machine Y is negative scene Z).
+            if normal[0] > normal[1]:
+                normal = -normal
+            low, high = numpy.array([area.project(normal) for area in areas]).T
+            step = max(high - low) + numpy.ptp(clearance.getPoints() @ normal) + self._spacing
+            if step < min(dx, dy):
+                # The projected center of an asymmetric part can be off its box center.
+                shift = (low + high) / 2 - centers @ normal
+                distances = numpy.arange(count) * step - shift
+                distances -= (distances[0] + distances[-1]) / 2
+                yield distances[:, None] * normal
+
+        # Follow adjacent copies along the shorter pitch and reverse every other
+        # row to avoid crossing the plate at each row change.
+        across, between = sorted((dx, dy))
+        columns = min(range(1, count + 1), key = lambda c: max(c * across, math.ceil(count / c) * between))
+        rows = math.ceil(count / columns)
+        positions = []
+        for index in range(count):
+            row, col = divmod(index, columns)
+            row_size = min(columns, count - row * columns)
+            u = (col - (row_size - 1) / 2) * across
+            v = (row - (rows - 1) / 2) * between
+            if row % 2:
+                u = -u
+            positions.append((-u, v) if dx <= dy else (-v, u))
+        yield numpy.array(positions)
 
     def _findSequentialPlacement(self, printing_areas: Dict["SceneNode", Polygon], clearance: Polygon,
                                  rotations: Optional[Dict["SceneNode", float]] = None) -> Optional[List[Item]]:
@@ -102,26 +181,27 @@ class Nest2DArrange(Arranger):
         # of each hull in the nesting box, leaving the printable area unchanged.
         margin = clearance.getBoundingBox()
         success, items = self._findNodePlacement(hulls, (margin.width, margin.height), rotations)
-        if not success or len(items) != len(self._nodes_to_arrange):
+        if not success or len(items) != len(self._nodes_to_arrange) or any(item.binId() != 0 for item in items):
             return None
+        if not self._withinPrintRange(printing_areas, [item.translation() for item in items]):
+            return None
+        return items
 
+    def _withinPrintRange(self, printing_areas: Dict["SceneNode", Polygon], offsets: List[Point]) -> bool:
         # Nesting clips exclusions to the bed. Check the actual printing areas against
         # the unmodified limits, including the unreachable edges for this nozzle.
         disallowed = self._build_volume.getDisallowedAreas()
         limits = numpy.array([self._build_volume.getWidth(), self._build_volume.getDepth()]) / 2 - self._build_volume.getEdgeDisallowedSize()
-        for node, item in zip(self._nodes_to_arrange, items):
-            if item.binId() != 0:
-                return None
-            offset = item.translation()
+        for node, offset in zip(self._nodes_to_arrange, offsets):
             placed = printing_areas[node].translate(offset.x() / self._factor, offset.y() / self._factor)
             if numpy.any(numpy.abs(placed.getPoints()) > limits) or any(placed.intersectsPolygon(area) for area in disallowed):
-                return None
-        return items
+                return False
+        return True
 
     def _findNodePlacement(self, hulls: Optional[Dict["SceneNode", Polygon]] = None,
                            extra_space: Tuple[float, float] = (0, 0),
                            rotations: Optional[Dict["SceneNode", float]] = None) -> Tuple[bool, List[Item]]:
-        spacing = int(1.5 * self._factor)  # 1.5mm spacing.
+        spacing = int(self._spacing * self._factor)
 
         edge_disallowed_size = self._build_volume.getEdgeDisallowedSize()
         machine_width = self._build_volume.getWidth() - (edge_disallowed_size * 2)
