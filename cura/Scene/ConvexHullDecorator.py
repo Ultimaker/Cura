@@ -310,14 +310,18 @@ class ConvexHullDecorator(SceneNodeDecorator):
 
             return offset_hull
 
+    def getArrangeMesh(self) -> Optional["MeshData"]:
+        """Return the mesh only when its outline accounts for the entire required clearance."""
+        hull = self.getConvexHull()
+        if hull is not None and hull == self._2d_convex_hull_mesh_result:
+            return self._2d_convex_hull_mesh
+        return None
+
     def getArrangeRotation(self) -> float:
         """Return the shortest turn that aligns the longest footprint edge with a bed axis."""
-        hull = self.getConvexHull()
-        # Only turn the raw mesh outline. An expanded outline can include
-        # printer-aligned margins that must not rotate with the model.
-        if hull is None or hull != self._2d_convex_hull_mesh_result:
+        if self.getArrangeMesh() is None or self._2d_convex_hull_mesh_result is None:
             return 0.0
-        points = hull.getPoints()
+        points = self._2d_convex_hull_mesh_result.getPoints()
         edges = numpy.roll(points, -1, axis = 0) - points
         dx, dz = edges[numpy.argmax(numpy.sum(edges ** 2, axis = 1))]
         return math.remainder(-math.atan2(dz, dx), math.pi / 2)

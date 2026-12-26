@@ -4,6 +4,7 @@
 import math
 from unittest.mock import MagicMock, patch
 
+import numpy
 import pytest
 
 from UM.Math.Polygon import Polygon
@@ -18,6 +19,7 @@ from cura.Scene.ConvexHullDecorator import ConvexHullDecorator
 @pytest.fixture
 def plate():
     with patch("UM.Application.Application.getInstance") as instance, patch("cura.Settings.ExtruderManager.ExtruderManager.getInstance"):
+        instance.return_value.getPreferences.return_value.getValue.return_value = False
         stack = instance.return_value.getGlobalContainerStack.return_value
         stack.getProperty.side_effect = lambda key, prop: {
             "print_sequence": "all_at_once",
@@ -96,3 +98,68 @@ def test_arrangeAllRespectsNarrowNozzleExclusion(plate):
     # The standard 1 mm border is already accounted for in the usable width.
     plate.getDisallowedAreas.return_value = [Polygon([[149, -150], [150, -150], [150, 150], [149, 150]])]
     assert Nest2DArrange(nodes, plate, factor = 1000).findNodePlacement()[0]
+
+
+def test_centerSuccessfulArrangement(plate):
+    root = SceneNode()
+    nodes = [model(root, 85, 85, x) for x in (0, 200)]
+    nodes[1].setPosition(Vector(200, 7, 0))
+    operation, rejected = Nest2DArrange(nodes, plate, factor = 1000).createGroupOperationForArrange()
+    assert rejected == 0
+    operation.redo()
+    a, b = [node.getPosition() for node in nodes]
+    assert a.x + b.x == pytest.approx(0, abs = 0.01)
+    assert a.z + b.z == pytest.approx(0, abs = 0.01)
+    assert (a.y, b.y) == (1, 7)
+    assert math.hypot(a.x - b.x, a.z - b.z) == pytest.approx(86.5, abs = 0.01)
+
+
+def test_centeringDoesNotCrossExclusion(plate):
+    root = SceneNode()
+    nodes = [model(root, 85, 85, x) for x in (0, 200)]
+    exclusion = Polygon([[60, -150], [150, -150], [150, 150], [60, 150]])
+    plate.getDisallowedAreas.return_value = [exclusion]
+    operation, rejected = Nest2DArrange(nodes, plate).createGroupOperationForArrange()
+    assert rejected == 0
+    operation.redo()
+    assert all(not node.callDecoration("getConvexHull").intersectsPolygon(exclusion) for node in nodes)
+
+
+@pytest.mark.parametrize("width, depth, thickness, legs", [(220, 230, 55, 2), (280, 240, 50, 1)])
+def test_interlockConcaveParts(plate, width, depth, thickness, legs):
+    # U and L shapes only fit by sliding the legs past each other.
+    plate.getEdgeDisallowedSize.return_value = 0.625
+    root = SceneNode()
+    mesh = MeshBuilder()
+    mesh.addCube(width, 2, thickness, Vector(0, 0, (thickness - depth) / 2))
+    for side in (-1, 1)[:legs]:
+        x = side * (width - thickness) / 2
+        mesh.addCube(thickness, 2, depth - thickness, Vector(x, 0, thickness / 2))
+    data = mesh.build()
+    nodes = [model(root, width, depth, x) for x in (0, 200)]
+    for node in nodes:
+        node.setMeshData(data)
+
+    assert not Nest2DArrange(nodes, plate, lock_rotation = True).findNodePlacement()[0]
+    operation, rejected = Nest2DArrange(nodes, plate, factor = 1000).createGroupOperationForArrange()
+    assert rejected == 0
+    operation.redo()
+    first, second = [node.callDecoration("getConvexHull") for node in nodes]
+    assert first.intersectsPolygon(second)
+
+    # Check the solid bars independently of the outline used for packing.
+    bars = []
+    for node in nodes:
+        vertices = data.getTransformed(node.getWorldTransformation()).getVertices()[:, [0, 2]]
+        assert (abs(vertices) <= 149).all()
+        bars.append([(part.min(axis = 0), part.max(axis = 0)) for part in numpy.split(vertices, legs + 1)])
+    for low, high in bars[0]:
+        for other_low, other_high in bars[1]:
+            assert numpy.maximum(low - other_high, other_low - high).max() >= 1.5
+    operation.undo()
+    assert [node.getPosition().x for node in nodes] == pytest.approx([0, 200])
+
+    # Interlocking would lose the required clearance of an expanded hull.
+    decorator = nodes[0].getDecorator(ConvexHullDecorator)
+    decorator._getSettingProperty = lambda key, prop: 1 if key == "xy_offset" else 0
+    assert not Nest2DArrange(nodes, plate).findNodePlacement()[0]

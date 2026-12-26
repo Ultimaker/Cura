@@ -17,6 +17,7 @@ from UM.Operations.GroupedOperation import GroupedOperation
 from UM.Operations.RotateOperation import RotateOperation
 from UM.Operations.TranslateOperation import TranslateOperation
 from cura.Arranging.Arranger import Arranger
+from cura.Arranging.ConcaveNesting import nestConcave
 
 if TYPE_CHECKING:
     from UM.Scene.SceneNode import SceneNode
@@ -140,20 +141,23 @@ class Nest2DArrange(Arranger):
 
             found_solution_for_all, node_items = try_placement(config)
 
-        if found_solution_for_all or self._fixed_nodes or polygons_disallowed_areas:
+        if self._fixed_nodes or len(node_items) < 2 or len(node_items) != len(self._nodes_to_arrange):
             return found_solution_for_all, node_items
-        if len(node_items) < 2 or len(node_items) != len(self._nodes_to_arrange):
-            return False, node_items
 
         stack = Application.getInstance().getGlobalContainerStack()
         if stack is None or stack.getProperty("print_sequence", "value") != "all_at_once":
-            return False, node_items
+            return found_solution_for_all, node_items
+
+        if found_solution_for_all:
+            if all(item.binId() == 0 for item in node_items):
+                self._centerPlacement(node_items, disallowed_areas)
+            return True, node_items
 
         # DONT_ALIGN can pin the first item in the way of its neighbours. CENTER
         # shifts the entire layout, so the plate must be free of obstacles, even
         # narrow nozzle exclusions that were clipped away above.
         usable_plate = Polygon(corners * half_size)
-        if any(usable_plate.intersectsPolygon(area) for area in disallowed_areas):
+        if polygons_disallowed_areas or any(usable_plate.intersectsPolygon(area) for area in disallowed_areas):
             return False, node_items
 
         config.starting_point = NfpConfig.Alignment.CENTER
@@ -171,7 +175,29 @@ class Nest2DArrange(Arranger):
                 if success and all(item.binId() == 0 for item in aligned):
                     return True, aligned
 
+        # PlatformPhysics would separate interlocking parts by their convex hulls.
+        if not Application.getInstance().getPreferences().getValue("physics/automatic_push_free"):
+            size = numpy.array([machine_width, machine_depth]) * self._factor
+            interlocked = nestConcave(self._nodes_to_arrange, size.astype(int), self._factor, spacing, self._lock_rotation)
+            if interlocked:
+                return True, interlocked
+
         return False, node_items
+
+    def _centerPlacement(self, items: List[Item], disallowed_areas: List[Polygon]) -> None:
+        # Translate only the movable models, never the fixed exclusions. If the
+        # centered box crosses one of them, keep the original valid placement.
+        boxes = [item.boundingBox() for item in items]
+        left = min(box.minCorner().x() for box in boxes)
+        right = max(box.maxCorner().x() for box in boxes)
+        bottom = min(box.minCorner().y() for box in boxes)
+        top = max(box.maxCorner().y() for box in boxes)
+        dx, dy = -(left + right) // 2, -(bottom + top) // 2
+        bounds = numpy.array([[left, bottom], [left, top], [right, top], [right, bottom]])
+        centered = Polygon((bounds + (dx, dy)) / self._factor)
+        if not any(centered.intersectsPolygon(area) for area in disallowed_areas):
+            for item in items:
+                item.translate(Point(dx, dy))
 
     def createGroupOperationForArrange(self, add_new_nodes_in_scene: bool = False) -> Tuple[GroupedOperation, int]:
         scene_root = Application.getInstance().getController().getScene().getRoot()
