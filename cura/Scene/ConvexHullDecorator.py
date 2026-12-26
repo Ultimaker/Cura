@@ -1,6 +1,8 @@
 # Copyright (c) 2020 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
+import math
+
 from PyQt6.QtCore import QTimer
 
 from UM.Application import Application
@@ -307,6 +309,22 @@ class ConvexHullDecorator(SceneNodeDecorator):
             self._2d_convex_hull_mesh_result = convex_hull
 
             return offset_hull
+
+    def getArrangeMesh(self) -> Optional["MeshData"]:
+        """Return the mesh only when its outline accounts for the entire required clearance."""
+        hull = self.getConvexHull()
+        if hull is not None and hull == self._2d_convex_hull_mesh_result:
+            return self._2d_convex_hull_mesh
+        return None
+
+    def getArrangeRotation(self) -> float:
+        """Return the shortest turn that aligns the longest footprint edge with a bed axis."""
+        if self.getArrangeMesh() is None or self._2d_convex_hull_mesh_result is None:
+            return 0.0
+        points = self._2d_convex_hull_mesh_result.getPoints()
+        edges = numpy.roll(points, -1, axis = 0) - points
+        dx, dz = edges[numpy.argmax(numpy.sum(edges ** 2, axis = 1))]
+        return math.remainder(-math.atan2(dz, dx), math.pi / 2)
 
     def _getHeadAndFans(self) -> Polygon:
         if not self._global_stack:

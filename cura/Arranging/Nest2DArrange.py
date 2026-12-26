@@ -17,6 +17,7 @@ from UM.Operations.GroupedOperation import GroupedOperation
 from UM.Operations.RotateOperation import RotateOperation
 from UM.Operations.TranslateOperation import TranslateOperation
 from cura.Arranging.Arranger import Arranger
+from cura.Arranging.ConcaveNesting import nestConcave
 
 if TYPE_CHECKING:
     from UM.Scene.SceneNode import SceneNode
@@ -54,15 +55,10 @@ class Nest2DArrange(Arranger):
         machine_depth = self._build_volume.getDepth() - (edge_disallowed_size * 2)
         build_plate_bounding_box = Box(int(machine_width * self._factor), int(machine_depth * self._factor))
 
-        # Use a tiny margin for the build_plate_polygon (the nesting doesn't like overlapping disallowed areas)
-        half_machine_width = 0.5 * machine_width - 1
-        half_machine_depth = 0.5 * machine_depth - 1
-        build_plate_polygon = Polygon(numpy.array([
-            [half_machine_width, -half_machine_depth],
-            [-half_machine_width, -half_machine_depth],
-            [-half_machine_width, half_machine_depth],
-            [half_machine_width, half_machine_depth]
-        ], numpy.float32))
+        # Clip 1 mm inside the usable plate to avoid overlapping disallowed areas in libnest2d.
+        corners = numpy.array([[1, -1], [-1, -1], [-1, 1], [1, 1]], numpy.float32)
+        half_size = numpy.array([machine_width, machine_depth], numpy.float32) / 2
+        build_plate_polygon = Polygon(corners * (half_size - 1))
 
         def _convert_points(points):
             if points is not None and len(points) > 2:  # numpy array has to be explicitly checked against None
@@ -83,7 +79,8 @@ class Nest2DArrange(Arranger):
             polygons_nodes_to_arrange += _convert_points(hull_polygon.getPoints())
 
         polygons_disallowed_areas = []
-        for area in self._build_volume.getDisallowedAreas():
+        disallowed_areas = self._build_volume.getDisallowedAreas()
+        for area in disallowed_areas:
             # Clip the disallowed areas so that they don't overlap the bounding box (The arranger chokes otherwise)
             clipped_area = area.intersectionConvexHulls(build_plate_polygon)
 
@@ -98,14 +95,7 @@ class Nest2DArrange(Arranger):
             if hull_polygon is not None:
                 polygons_fixed_nodes += _convert_points(hull_polygon.getPoints())
 
-        strategies = [NfpConfig.Alignment.CENTER,
-                      NfpConfig.Alignment.BOTTOM_LEFT,
-                      NfpConfig.Alignment.BOTTOM_RIGHT,
-                      NfpConfig.Alignment.TOP_LEFT,
-                      NfpConfig.Alignment.TOP_RIGHT]
-        found_solution_for_all = False
-        while not found_solution_for_all and len(strategies) > 0:
-
+        def try_placement(config: NfpConfig, angles: Optional[List[float]] = None) -> Tuple[bool, List[Item]]:
             # Add all the items we want to arrange
             node_items = []
             for polygon in polygons_nodes_to_arrange:
@@ -121,6 +111,25 @@ class Nest2DArrange(Arranger):
                 item.markAsFixedInBin(0)
                 node_items.append(item)
 
+            if angles:
+                for item, angle in zip(node_items, angles):
+                    item.rotate(angle)
+
+            num_bins = nest(node_items, build_plate_bounding_box, spacing, config)
+
+            # Strip the fixed items (previously placed) and the disallowed areas from the results again.
+            node_items = list(filter(lambda item: not item.isFixed(), node_items))
+
+            return num_bins == 1, node_items
+
+        strategies = [NfpConfig.Alignment.CENTER,
+                      NfpConfig.Alignment.BOTTOM_LEFT,
+                      NfpConfig.Alignment.BOTTOM_RIGHT,
+                      NfpConfig.Alignment.TOP_LEFT,
+                      NfpConfig.Alignment.TOP_RIGHT]
+        found_solution_for_all = False
+        while not found_solution_for_all and len(strategies) > 0:
+
             config = NfpConfig()
             config.accuracy = 1.0
             config.alignment = NfpConfig.Alignment.DONT_ALIGN
@@ -130,14 +139,65 @@ class Nest2DArrange(Arranger):
             if self._lock_rotation:
                 config.rotations = [0.0]
 
-            num_bins = nest(node_items, build_plate_bounding_box, spacing, config)
+            found_solution_for_all, node_items = try_placement(config)
 
-            # Strip the fixed items (previously placed) and the disallowed areas from the results again.
-            node_items = list(filter(lambda item: not item.isFixed(), node_items))
+        if self._fixed_nodes or len(node_items) < 2 or len(node_items) != len(self._nodes_to_arrange):
+            return found_solution_for_all, node_items
 
-            found_solution_for_all = num_bins == 1
+        stack = Application.getInstance().getGlobalContainerStack()
+        if stack is None or stack.getProperty("print_sequence", "value") != "all_at_once":
+            return found_solution_for_all, node_items
 
-        return found_solution_for_all, node_items
+        if found_solution_for_all:
+            if all(item.binId() == 0 for item in node_items):
+                self._centerPlacement(node_items, disallowed_areas)
+            return True, node_items
+
+        # DONT_ALIGN can pin the first item in the way of its neighbours. CENTER
+        # shifts the entire layout, so the plate must be free of obstacles, even
+        # narrow nozzle exclusions that were clipped away above.
+        usable_plate = Polygon(corners * half_size)
+        if polygons_disallowed_areas or any(usable_plate.intersectsPolygon(area) for area in disallowed_areas):
+            return False, node_items
+
+        config.starting_point = NfpConfig.Alignment.CENTER
+        config.alignment = NfpConfig.Alignment.CENTER
+        success, centered = try_placement(config)
+        # A single bin may still omit an oversized item (bin ID -1).
+        if success and all(item.binId() == 0 for item in centered):
+            return True, centered
+
+        if not self._lock_rotation:
+            # Try one alignment per part instead of searching many angles.
+            angles = [node.callDecoration("getArrangeRotation") or 0.0 for node in self._nodes_to_arrange]
+            if any(angles):
+                success, aligned = try_placement(config, angles)
+                if success and all(item.binId() == 0 for item in aligned):
+                    return True, aligned
+
+        # PlatformPhysics would separate interlocking parts by their convex hulls.
+        if not Application.getInstance().getPreferences().getValue("physics/automatic_push_free"):
+            size = numpy.array([machine_width, machine_depth]) * self._factor
+            interlocked = nestConcave(self._nodes_to_arrange, size.astype(int), self._factor, spacing, self._lock_rotation)
+            if interlocked:
+                return True, interlocked
+
+        return False, node_items
+
+    def _centerPlacement(self, items: List[Item], disallowed_areas: List[Polygon]) -> None:
+        # Translate only the movable models, never the fixed exclusions. If the
+        # centered box crosses one of them, keep the original valid placement.
+        boxes = [item.boundingBox() for item in items]
+        left = min(box.minCorner().x() for box in boxes)
+        right = max(box.maxCorner().x() for box in boxes)
+        bottom = min(box.minCorner().y() for box in boxes)
+        top = max(box.maxCorner().y() for box in boxes)
+        dx, dy = -(left + right) // 2, -(bottom + top) // 2
+        bounds = numpy.array([[left, bottom], [left, top], [right, top], [right, bottom]])
+        centered = Polygon((bounds + (dx, dy)) / self._factor)
+        if not any(centered.intersectsPolygon(area) for area in disallowed_areas):
+            for item in items:
+                item.translate(Point(dx, dy))
 
     def createGroupOperationForArrange(self, add_new_nodes_in_scene: bool = False) -> Tuple[GroupedOperation, int]:
         scene_root = Application.getInstance().getController().getScene().getRoot()
