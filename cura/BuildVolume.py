@@ -595,11 +595,12 @@ class BuildVolume(SceneNode):
 
         bed_adhesion_size = self.getEdgeDisallowedSize()
 
-        # Keep this order of operations. Rounding near an import threshold can change the scale factor.
-        scale_half_depth = max_d - self._disallowed_area_size + bed_adhesion_size
         if self._shape == "elliptic":
-            # Reserve the same edge clearance along both axes of the ellipse.
-            scale_half_depth = min(scale_half_depth, max_d - bed_adhesion_size)
+            # Machine and nozzle exclusions already include the edge clearance.
+            scale_half_depth = max_d - max(bed_adhesion_size, self._disallowed_area_size)
+        else:
+            # Keep this order of operations. Rounding near an import threshold can change the scale factor.
+            scale_half_depth = max_d - self._disallowed_area_size + bed_adhesion_size
 
         # The +1 and -1 is added as there is always a bit of extra room required to work properly.
         scale_to_max_bounds = AxisAlignedBox(
