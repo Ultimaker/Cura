@@ -339,11 +339,12 @@ class TestRebuild:
     @pytest.mark.parametrize("shape, depth, disallowed_areas, expected_depth", [
         ("elliptic", 200, [], 194),
         ("elliptic", 160, [], 154),
-        ("elliptic", 200, [[[10, 80], [10, 100], [30, 100], [30, 80]]], 158),
+        ("elliptic", 200, [[[-10, 98.5], [-10, 100], [10, 100], [10, 98.5]]], 191),
+        ("elliptic", 200, [[[10, 80], [10, 100], [30, 100], [30, 80]]], 154),
         ("rectangular", 200, [], 198),
     ])
     def test_importBoundsWithUsedExtruder(self, build_volume: BuildVolume, shape, depth, disallowed_areas, expected_depth):
-        # An elliptic plate reserves the 2 mm edge and 1 mm padding on each side.
+        # On elliptic plates, leave 2 mm clearance and 1 mm padding from the edge or rear clip on each side.
         bounds = self._getImportBounds(build_volume, shape, depth, disallowed_areas, 2)
         assert bounds.width == pytest.approx(194)
         assert bounds.depth == pytest.approx(expected_depth)
