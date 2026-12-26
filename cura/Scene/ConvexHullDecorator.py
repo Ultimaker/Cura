@@ -1,10 +1,13 @@
 # Copyright (c) 2020 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
+import math
+
 from PyQt6.QtCore import QTimer
 
 from UM.Application import Application
 from UM.Math.Polygon import Polygon
+from UM.Math.Vector import Vector
 from UM.Scene.SceneNodeDecorator import SceneNodeDecorator
 from UM.Settings.ContainerRegistry import ContainerRegistry
 
@@ -13,7 +16,7 @@ from cura.Scene import ConvexHullNode
 
 import numpy
 
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Optional, Tuple
 
 if TYPE_CHECKING:
     from UM.Scene.SceneNode import SceneNode
@@ -114,6 +117,49 @@ class ConvexHullDecorator(SceneNodeDecorator):
             return self.getConvexHullHeadFull()
 
         return self._compute2DConvexHull()
+
+    def getSequentialPrintHead(self) -> Optional[Polygon]:
+        """The print head relative to this model's nozzle for one-at-a-time printing."""
+        if self._node is None or not self._isSingularOneAtATimeNode():
+            return None
+        if self._global_stack is None or not self._global_stack.getProperty("print_sequence", "enabled"):
+            return None
+        if self._node.callDecoration("isNonPrintingMesh") or self._node.callDecoration("isAssignedToDisabledExtruder"):
+            return None
+        return self._getHeadAndFans()
+
+    def getAlignedPrintingArea(self, horizontal: bool) -> Optional[Tuple[float, Polygon]]:
+        """Preview aligning the longest hull edge with a bed axis, without moving the node."""
+        if self._node is None or self._node.callDecoration("isGroup"):
+            return None
+        mesh = self._node.getMeshData()
+        if mesh is None:
+            return None
+        vertices = mesh.getConvexHullTransformedVertices(self._node.getWorldTransformation())
+        if vertices is None:
+            return None
+        points = vertices[:, [0, 2]]
+        hull = Polygon(points).getConvexHull()
+        if not hull.isValid():
+            return None
+        edges = numpy.roll(hull.getPoints(), -1, axis = 0) - hull.getPoints()
+        dx, dz = edges[numpy.argmax(numpy.sum(edges ** 2, axis = 1))]
+        angle = -math.atan2(dz, dx) if horizontal else math.atan2(dx, dz)
+        # Either direction along the axis works. Use the shorter turn.
+        angle = math.remainder(angle, math.pi)
+        if abs(angle) < 1e-6:
+            return None
+
+        # Rotate around the world origin like RotateOperation. Reapply expansion and
+        # adhesion in the printer's coordinate system before adding head clearance.
+        c, s = math.cos(angle), math.sin(angle)
+        rotated = points @ numpy.array([[c, s], [-s, c]])
+        center = (rotated.min(axis = 0) + rotated.max(axis = 0)) / 2
+        boundary = Polygon(numpy.round(rotated, 1)).getConvexHull()
+        if not boundary.isValid():
+            return None
+        expanded = self._offsetHull(boundary, Vector(center[0], 0, center[1]))
+        return angle, self._add2DAdhesionMargin(expanded)
 
     def getConvexHullHeadFull(self) -> Optional[Polygon]:
         """For one at the time this is the convex hull of the node with the full head size
@@ -370,10 +416,11 @@ class ConvexHullDecorator(SceneNodeDecorator):
             poly = poly.getMinkowskiHull(extra_margin_polygon)
         return poly
 
-    def _offsetHull(self, convex_hull: Polygon) -> Polygon:
+    def _offsetHull(self, convex_hull: Polygon, center: Optional[Vector] = None) -> Polygon:
         """Offset the convex hull with settings that influence the collision area.
 
         :param convex_hull: Polygon of the original convex hull.
+        :param center: Center of the rotated model when previewing an arrangement.
         :return: New Polygon instance that is offset with everything that
         influences the collision area.
         """
@@ -383,14 +430,13 @@ class ConvexHullDecorator(SceneNodeDecorator):
         scale_factor = self._global_stack.getProperty("material_shrinkage_percentage_xy", "value") / 100.0
         result = convex_hull
         if scale_factor != 1.0 and scale_factor > 0 and not self.getNode().callDecoration("isGroup"):
-            center = None
-            if self._global_stack.getProperty("print_sequence", "value") == "one_at_a_time":
+            if center is None and self._global_stack.getProperty("print_sequence", "value") == "one_at_a_time":
                 # Find the root node that's placed in the scene; the root of the mesh group.
                 ancestor = self.getNode()
                 while ancestor.getParent() != self._root and ancestor.getParent() is not None:
                     ancestor = ancestor.getParent()
                 center = ancestor.getBoundingBox().center
-            else:
+            elif center is None:
                 # Find the bounding box of the entire scene, which is all one mesh group then.
                 aabb = None
                 for printed_node in self._root.getChildren():
