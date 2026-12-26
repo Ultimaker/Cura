@@ -1,6 +1,7 @@
 # Copyright (c) 2020 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
+import math
 import numpy
 from pynest2d import Point, Box, Item, NfpConfig, nest
 from typing import Dict, List, TYPE_CHECKING, Optional, Tuple
@@ -72,13 +73,37 @@ class Nest2DArrange(Arranger):
                 return original
             printing_areas[node] = area
 
+        items = self._findSequentialPlacement(printing_areas, clearance)
+        if items is not None:
+            return True, items
+        if self._lock_rotation:
+            return original
+
+        # Only try rotations after the current orientations have failed. Keep the
+        # head aligned with the machine, even when each model needs a different turn.
+        for horizontal in (False, True):
+            areas = printing_areas.copy()
+            rotations = {}
+            for node in self._nodes_to_arrange:
+                aligned = node.callDecoration("getAlignedPrintingArea", horizontal)
+                if aligned is not None:
+                    rotations[node], areas[node] = aligned
+            if not rotations:
+                continue
+            items = self._findSequentialPlacement(areas, clearance, rotations)
+            if items is not None:
+                return True, items
+        return original
+
+    def _findSequentialPlacement(self, printing_areas: Dict["SceneNode", Polygon], clearance: Polygon,
+                                 rotations: Optional[Dict["SceneNode", float]] = None) -> Optional[List[Item]]:
         hulls = {node: area.getMinkowskiHull(clearance) for node, area in printing_areas.items()}
         # The head can overhang the plate. Compensate for the margin on both sides
         # of each hull in the nesting box, leaving the printable area unchanged.
         margin = clearance.getBoundingBox()
-        success, items = self._findNodePlacement(hulls, (margin.width, margin.height))
+        success, items = self._findNodePlacement(hulls, (margin.width, margin.height), rotations)
         if not success or len(items) != len(self._nodes_to_arrange):
-            return original
+            return None
 
         # Nesting clips exclusions to the bed. Check the actual printing areas against
         # the unmodified limits, including the unreachable edges for this nozzle.
@@ -86,15 +111,16 @@ class Nest2DArrange(Arranger):
         limits = numpy.array([self._build_volume.getWidth(), self._build_volume.getDepth()]) / 2 - self._build_volume.getEdgeDisallowedSize()
         for node, item in zip(self._nodes_to_arrange, items):
             if item.binId() != 0:
-                return original
+                return None
             offset = item.translation()
             placed = printing_areas[node].translate(offset.x() / self._factor, offset.y() / self._factor)
             if numpy.any(numpy.abs(placed.getPoints()) > limits) or any(placed.intersectsPolygon(area) for area in disallowed):
-                return original
-        return True, items
+                return None
+        return items
 
     def _findNodePlacement(self, hulls: Optional[Dict["SceneNode", Polygon]] = None,
-                           extra_space: Tuple[float, float] = (0, 0)) -> Tuple[bool, List[Item]]:
+                           extra_space: Tuple[float, float] = (0, 0),
+                           rotations: Optional[Dict["SceneNode", float]] = None) -> Tuple[bool, List[Item]]:
         spacing = int(1.5 * self._factor)  # 1.5mm spacing.
 
         edge_disallowed_size = self._build_volume.getEdgeDisallowedSize()
@@ -129,7 +155,15 @@ class Nest2DArrange(Arranger):
                 Logger.log("w", "Object {} cannot be arranged because it has no convex hull.".format(node.getName()))
                 continue
 
-            polygons_nodes_to_arrange += _convert_points(hull_polygon.getPoints())
+            points = hull_polygon.getPoints()
+            angle = rotations.get(node, 0.0) if rotations else 0.0
+            if angle:
+                # The hull already includes the turn. Express it in the item's
+                # original coordinates so libnest2d can report the full transform.
+                c, s = math.cos(angle), math.sin(angle)
+                points = points @ numpy.array([[c, -s], [s, c]])
+            for polygon in _convert_points(points):
+                polygons_nodes_to_arrange.append((polygon, angle))
 
         polygons_disallowed_areas = []
         for area in self._build_volume.getDisallowedAreas():
@@ -157,8 +191,11 @@ class Nest2DArrange(Arranger):
 
             # Add all the items we want to arrange
             node_items = []
-            for polygon in polygons_nodes_to_arrange:
-                node_items.append(Item(polygon))
+            for polygon, angle in polygons_nodes_to_arrange:
+                item = Item(polygon)
+                if angle:
+                    item.rotate(angle)
+                node_items.append(item)
 
             for polygon in polygons_disallowed_areas:
                 disallowed_area = Item(polygon)

@@ -1,11 +1,15 @@
 # Copyright (c) 2026 UltiMaker
 # Cura is released under the terms of the LGPLv3 or higher.
 
+import math
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from UM.Math.Polygon import Polygon
+from UM.Math.Quaternion import Quaternion
+from UM.Math.Vector import Vector
+from UM.Mesh.MeshBuilder import MeshBuilder
 from UM.Scene.SceneNode import SceneNode
 from cura.Scene.ConvexHullDecorator import ConvexHullDecorator
 from cura.Arranging.Nest2DArrange import Nest2DArrange
@@ -20,6 +24,7 @@ def application():
             ("print_sequence", "value"): "one_at_a_time",
             ("print_sequence", "enabled"): True,
             ("adhesion_type", "value"): "none",
+            ("material_shrinkage_percentage_xy", "value"): 100,
         }.get((key, prop))
         yield app
 
@@ -93,6 +98,46 @@ def test_sequentialArrangeAtPlateEdges(application):
     # Narrowing the usable width to 180 mm must still prevent placement.
     plate.getEdgeDisallowedSize.return_value = 10
     assert not arranger.findNodePlacement()[0]
+
+
+@pytest.mark.parametrize("horizontal", [False, True])
+def test_sequentialArrangeAlignsLongEdges(application, horizontal):
+    # The two narrow parts need different turns. Rotating the head along with
+    # the parts would give the wrong clearance across the short side.
+    width, depth = (85, 35) if horizontal else (35, 85)
+    head = rectangle(-25, -10, 25, 10) if horizontal else rectangle(-10, -25, 10, 25)
+    root = SceneNode()
+    nodes = []
+    for angle, x in [(30, 65), (-15, -35)]:
+        mesh = MeshBuilder()
+        mesh.addCube(80, 2, 10)
+        node = SceneNode(root)
+        node.setMeshData(mesh.build())
+        node.rotate(Quaternion.fromAngleAxis(math.radians(angle), Vector(0, -1, 0)))
+        node.setPosition(Vector(x, 1, 20))
+        decorator = ConvexHullDecorator()
+        decorator._global_stack.getHeadAndFansCoordinates.return_value = head.getPoints()
+        decorator._getSettingProperty = lambda key, prop: 0
+        node.addDecorator(decorator)
+        nodes.append(node)
+
+    plate = volume(width, depth)
+    assert not Nest2DArrange(nodes, plate, lock_rotation = True).findNodePlacement()[0]
+    operation, rejected = Nest2DArrange(nodes, plate).createGroupOperationForArrange()
+    assert rejected == 0
+    operation.redo()
+    for node in nodes:
+        area = node.callDecoration("getPrintingArea")
+        assert (abs(area.getPoints()) <= [width / 2, depth / 2]).all()
+        assert area.getBoundingBox().width == pytest.approx(80 if horizontal else 10)
+    assert not nodes[0].callDecoration("getPrintingArea").intersectsPolygon(nodes[1].callDecoration("getConvexHullHeadFull"))
+    operation.undo()
+    assert [node.getPosition().x for node in nodes] == pytest.approx([65, -35])
+
+    # The selected nozzle cannot reach the last 10 mm of the plate.
+    plate.getDisallowedAreas.return_value = [rectangle(width / 2 - 10, -50, width / 2, 50)]
+    _, rejected = Nest2DArrange(nodes, plate).createGroupOperationForArrange()
+    assert rejected == len(nodes)
 
 
 @pytest.mark.parametrize("offset", [0, 48])
