@@ -846,6 +846,14 @@ class CuraApplication(QtApplication):
     def setDefaultPath(self, key, default_path):
         self.getPreferences().setValue("local_file/%s" % key, QUrl(default_path).toLocalFile())
 
+    @pyqtSlot(str, QUrl)
+    def setDefaultPathFromFile(self, key: str, file: QUrl) -> None:
+        """Remember the folder of a file that was chosen in a file dialog.
+
+        Don't use the folder of the dialog itself for this. On Linux, it stays the folder that the dialog started in.
+        """
+        self.getPreferences().setValue("local_file/%s" % key, os.path.dirname(file.toLocalFile()))
+
     def _loadPlugins(self) -> None:
         """Handle loading of all plugin types (and the backend explicitly)
 

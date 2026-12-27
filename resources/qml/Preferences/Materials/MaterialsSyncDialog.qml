@@ -827,7 +827,7 @@ UM.Dialog
         parentWindow: materialsSyncDialog  // Without a parent, the native dialog is blocked by this application-modal window.
         onAccepted:
         {
-            CuraApplication.setDefaultPath("dialog_material_path", currentFolder);
+            CuraApplication.setDefaultPathFromFile("dialog_material_path", selectedFile);
             syncModel.exportAllToFile(selectedFile);
         }
     }

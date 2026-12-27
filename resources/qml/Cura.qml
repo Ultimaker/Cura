@@ -620,11 +620,7 @@ UM.MainWindow
             {
                 if (!UM.Preferences.getValue("local_file/use_fixed_dialog_paths"))
                 {
-                    // Because several implementations of the file dialog only update the folder
-                    // when it is explicitly set.
-                    var f = currentFolder;
-                    currentFolder = f;
-                    CuraApplication.setDefaultPath("dialog_load_path", currentFolder);
+                    CuraApplication.setDefaultPathFromFile("dialog_load_path", selectedFiles[0]);
                 }
                 base.handleOpenFileUrls(selectedFiles);
             }

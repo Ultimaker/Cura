@@ -91,7 +91,7 @@ UM.ManagementPage
             onClicked:
             {
                 forceActiveFocus();
-                importMaterialDialog.open();
+                importMaterialDialogComponent.createObject(base).open();
             }
             enabled: Cura.MachineManager.activeMachine.hasMaterials
         },
@@ -199,7 +199,7 @@ UM.ManagementPage
                 onClicked:
                 {
                     forceActiveFocus();
-                    exportMaterialDialog.open();
+                    exportMaterialDialogComponent.createObject(base).open();
                 }
                 enabled: base.hasCurrentItem
             }
@@ -222,62 +222,81 @@ UM.ManagementPage
             }
         }
 
-        FileDialog
+        Component
         {
-            id: importMaterialDialog
-            title: catalog.i18nc("@title:window", "Import Material")
-            fileMode: FileDialog.OpenFile
-            nameFilters: Cura.ContainerManager.getContainerNameFilters("material")
-            currentFolder: CuraApplication.getDefaultPath("dialog_material_path")
-            onAccepted:
-            {
-                const result = Cura.ContainerManager.importMaterialContainer(selectedFile);
+            id: messageDialogComponent
 
-                const messageDialog = Qt.createQmlObject("import Cura 1.5 as Cura; Cura.MessageDialog { onClosed: destroy() }", base);
-                messageDialog.standardButtons = Dialog.Ok;
-                messageDialog.title = catalog.i18nc("@title:window", "Import Material");
-                switch (result.status)
-                {
-                    case "success":
-                        messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tag <filename>!", "Successfully imported material <filename>%1</filename>").arg(selectedFile);
-                        break;
-                    default:
-                        messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tags <filename> or <message>!", "Could not import material <filename>%1</filename>: <message>%2</message>").arg(selectedFile).arg(result.message);
-                        break;
-                }
-                messageDialog.open();
-                CuraApplication.setDefaultPath("dialog_material_path", currentFolder);
+            Cura.MessageDialog
+            {
+                standardButtons: Dialog.Ok
+                selfDestroy: true
             }
         }
 
-        FileDialog
+        // A reused native file dialog can open at its previous selection instead of currentFolder.
+        Component
         {
-            id: exportMaterialDialog
-            title: catalog.i18nc("@title:window", "Export Material")
-            fileMode: FileDialog.SaveFile
-            nameFilters: Cura.ContainerManager.getContainerNameFilters("material")
-            currentFolder: CuraApplication.getDefaultPath("dialog_material_path")
-            onAccepted:
+            id: importMaterialDialogComponent
+
+            FileDialog
             {
-                const nameFilterString = selectedNameFilter.index >= 0 ? nameFilters[selectedNameFilter.index] : nameFilters[0];
-
-                const result = Cura.ContainerManager.exportContainer(base.currentItem.root_material_id, nameFilterString, selectedFile);
-
-                const messageDialog = Qt.createQmlObject("import Cura 1.5 as Cura; Cura.MessageDialog { onClosed: destroy() }", base);
-                messageDialog.title = catalog.i18nc("@title:window", "Export Material");
-                messageDialog.standardButtons = Dialog.Ok;
-                switch (result.status)
+                title: catalog.i18nc("@title:window", "Import Material")
+                fileMode: FileDialog.OpenFile
+                nameFilters: Cura.ContainerManager.getContainerNameFilters("material")
+                currentFolder: CuraApplication.getDefaultPath("dialog_material_path")
+                onRejected: destroy()
+                onAccepted:
                 {
-                    case "error":
-                        messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tags <filename> and <message>!", "Failed to export material to <filename>%1</filename>: <message>%2</message>").arg(selectedFile).arg(result.message);
-                        break;
-                    case "success":
-                        messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tag <filename>!", "Successfully exported material to <filename>%1</filename>").arg(result.path);
-                        break;
-                }
-                messageDialog.open();
+                    const result = Cura.ContainerManager.importMaterialContainer(selectedFile);
 
-                CuraApplication.setDefaultPath("dialog_material_path", currentFolder);
+                    const messageDialog = messageDialogComponent.createObject(base, { "title": title });
+                    switch (result.status)
+                    {
+                        case "success":
+                            messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tag <filename>!", "Successfully imported material <filename>%1</filename>").arg(selectedFile);
+                            break;
+                        default:
+                            messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tags <filename> or <message>!", "Could not import material <filename>%1</filename>: <message>%2</message>").arg(selectedFile).arg(result.message);
+                            break;
+                    }
+                    messageDialog.open();
+                    CuraApplication.setDefaultPathFromFile("dialog_material_path", selectedFile);
+                    destroy();
+                }
+            }
+        }
+
+        Component
+        {
+            id: exportMaterialDialogComponent
+
+            FileDialog
+            {
+                title: catalog.i18nc("@title:window", "Export Material")
+                fileMode: FileDialog.SaveFile
+                nameFilters: Cura.ContainerManager.getContainerNameFilters("material")
+                currentFolder: CuraApplication.getDefaultPath("dialog_material_path")
+                onRejected: destroy()
+                onAccepted:
+                {
+                    const nameFilterString = selectedNameFilter.index >= 0 ? nameFilters[selectedNameFilter.index] : nameFilters[0];
+
+                    const result = Cura.ContainerManager.exportContainer(base.currentItem.root_material_id, nameFilterString, selectedFile);
+
+                    const messageDialog = messageDialogComponent.createObject(base, { "title": title });
+                    switch (result.status)
+                    {
+                        case "error":
+                            messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tags <filename> and <message>!", "Failed to export material to <filename>%1</filename>: <message>%2</message>").arg(selectedFile).arg(result.message);
+                            break;
+                        case "success":
+                            messageDialog.text = catalog.i18nc("@info:status Don't translate the XML tag <filename>!", "Successfully exported material to <filename>%1</filename>").arg(result.path);
+                            break;
+                    }
+                    messageDialog.open();
+                    CuraApplication.setDefaultPathFromFile("dialog_material_path", selectedFile);
+                    destroy();
+                }
             }
         }
     }
