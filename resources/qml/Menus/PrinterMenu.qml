@@ -33,7 +33,8 @@ Cura.Menu
                 }
                 return ""
             }
-            text: connectGroupName
+            // Double the ampersands, since a single one marks a shortcut.
+            text: connectGroupName.replace(/&/g, "&&")
             checkable: true
             checked: Cura.MachineManager.activeMachineNetworkGroupName == connectGroupName
             onTriggered: Cura.MachineManager.setActiveMachine(model.id)
@@ -62,7 +63,7 @@ Cura.Menu
 
         Cura.MenuItem
         {
-            text: model.name
+            text: model.name.replace(/&/g, "&&")
             checkable: true
             checked: Cura.MachineManager.activeMachine !== null ? Cura.MachineManager.activeMachine.id == model.id: false
             visible: !model.hasRemoteConnection

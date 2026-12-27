@@ -1096,7 +1096,8 @@ UM.MainWindow
         model: CuraApplication.getExtrudersModel()
         Action
         {
-            text: `${model.name}: ${model.material} - ${model.variant}`
+            // Double the ampersands, since a single one marks a shortcut.
+            text: `${model.name}: ${model.material} - ${model.variant}`.replace(/&/g, "&&")
             enabled: model.enabled
             checkable: true
             checked: Cura.ExtruderManager.selectedObjectExtruders.indexOf(model.id) != -1

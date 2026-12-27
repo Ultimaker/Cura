@@ -25,7 +25,8 @@ Cura.Menu
             text:
             {
                 var path = decodeURIComponent(modelData.toString())
-                return (index + 1) + ". " + path.slice(path.lastIndexOf("/") + 1);
+                // Double the ampersands, since a single one marks a shortcut.
+                return (index + 1) + ". " + path.slice(path.lastIndexOf("/") + 1).replace(/&/g, "&&");
             }
             onTriggered: CuraApplication.readLocalFile(modelData)
         }

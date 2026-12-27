@@ -53,7 +53,8 @@ Cura.Menu
         model: favoriteMaterialsModel
         delegate: Cura.MenuItem
         {
-            text: model.brand + " " + model.name
+            // Double the ampersands, since a single one marks a shortcut.
+            text: (model.brand + " " + model.name).replace(/&/g, "&&")
             checkable: true
             enabled: isActiveExtruderEnabled
             checked: model.root_material_id === materialMenu.currentRootMaterialId
@@ -79,7 +80,7 @@ Cura.Menu
             model: genericMaterialsModel
             delegate: Cura.MenuItem
             {
-                text: model.name
+                text: model.name.replace(/&/g, "&&")
                 checkable: true
                 enabled: isActiveExtruderEnabled
                 checked: model.root_material_id === materialMenu.currentRootMaterialId

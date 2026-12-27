@@ -13,7 +13,8 @@ Cura.Menu
     id: materialBrandMenu
 
     property var materialTypesModel
-    property string brandName: materialTypesModel.name
+    // Double the ampersands, since a single one marks a shortcut.
+    property string brandName: materialTypesModel.name.replace(/&/g, "&&")
     title: brandName
 
     // The parent's macOS title suffix replaces the title binding, so reapply the name when the model updates in place.
@@ -26,7 +27,7 @@ Cura.Menu
 
         delegate: Cura.Menu
         {
-            title: model.name
+            title: model.name.replace(/&/g, "&&")
             id: materialTypeMenu
 
             Repeater
@@ -35,7 +36,7 @@ Cura.Menu
 
                 delegate: Cura.MenuItem
                 {
-                    text: model.name
+                    text: model.name.replace(/&/g, "&&")
 
                     onTriggered: {
                         Cura.MachineManager.setMaterial(extruderIndex, model.container_node);
