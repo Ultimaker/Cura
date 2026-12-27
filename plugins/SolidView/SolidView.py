@@ -81,6 +81,14 @@ class SolidView(View):
         self._xray_warning_message.actionTriggered.connect(self._onNonManifoldLearnMoreClicked)
 
         application.engineCreatedSignal.connect(self._onGlobalContainerChanged)
+        application.fileCompleted.connect(self._onFileLoaded)
+        application.workspaceLoaded.connect(self._onFileLoaded)
+
+    def _onFileLoaded(self, file_name: str) -> None:
+        """Check for model errors as soon as a newly loaded file is shown, unless there was a warning recently."""
+        # After a warning, the next check is further away than the normal update time.
+        if self._next_xray_checking_time <= time.time() + self._xray_checking_update_time:
+            self._next_xray_checking_time = 0
 
     def _onDontAskMeAgain(self, checked: bool) -> None:
         Application.getInstance().getPreferences().setValue(self._show_xray_warning_preference, not checked)
