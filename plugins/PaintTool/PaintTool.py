@@ -118,6 +118,8 @@ class PaintTool(Tool):
                 pen.setCapStyle(Qt.PenCapStyle.SquareCap)
             case PaintTool.Brush.Shape.CIRCLE:
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            case PaintTool.Brush.Shape.FACE:
+                pass  # Face selection needs no specific pen cap.
             case _:
                 Logger.error(f"Unknown brush shape '{self._brush_shape}', painting may not work.")
         return pen
