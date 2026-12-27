@@ -235,40 +235,6 @@ UM.Dialog
                             }
                         }
                     }
-
-                    comboboxVisible: manager.qualityChangesConflict
-                    combobox: Cura.ComboBox
-                    {
-                        id: qualityChangesResolveComboBox
-                        model: resolveStrategiesModel
-                        textRole: "label"
-                        visible: manager.qualityChangesConflict && !manager.isUcp
-                        contentLeftPadding: UM.Theme.getSize("default_margin").width + UM.Theme.getSize("narrow_margin").width
-                        textFont: UM.Theme.getFont("medium")
-
-                        background: Cura.RoundedRectangle
-                        {
-                            border.width: UM.Theme.getSize("default_lining").width
-                            border.color: UM.Theme.getColor("lining")
-                            color: qualityChangesResolveComboBox.hovered ? UM.Theme.getColor("expandable_hover") : UM.Theme.getColor("action_button")
-                            cornerSide: Cura.RoundedRectangle.Direction.All
-                            radius: UM.Theme.getSize("default_radius").width
-                        }
-
-                         Connections
-                         {
-                            target: resolveStrategiesModel
-                            function onInitialized()
-                            {
-                                currentIndex = 0;
-                            }
-                        }
-
-                        onCurrentIndexChanged:
-                        {
-                            manager.setResolveStrategy("quality_changes", resolveStrategiesModel.get(currentIndex).key)
-                        }
-                    }
                 }
 
                 WorkspaceSection
@@ -286,7 +252,33 @@ UM.Dialog
                         {
                             leftLabelText: catalog.i18nc("@action:label", "Name")
                             rightLabelText: manager.qualityName
-                            visible: manager.isCompatibleMachine
+                            visible: manager.isCompatibleMachine || manager.qualityChangesConflict
+                            fillRightLabel: qualityChangesResolveComboBox.visible
+
+                            Cura.ComboBox
+                            {
+                                id: qualityChangesResolveComboBox
+                                Layout.preferredWidth: Math.round(parent.width / 2.5)
+                                Layout.preferredHeight: UM.Theme.getSize("button").height
+                                Layout.rightMargin: profileSettingsValuesTable.leftPadding + UM.Theme.getSize("default_margin").width
+                                visible: manager.qualityChangesConflict && !manager.isUcp
+                                model: resolveStrategiesModel
+                                textRole: "label"
+                                currentIndex: 1 // Keep the saved profile unless the user chooses to update it.
+                                contentLeftPadding: UM.Theme.getSize("default_margin").width + UM.Theme.getSize("narrow_margin").width
+                                textFont: UM.Theme.getFont("medium")
+
+                                background: Cura.RoundedRectangle
+                                {
+                                    border.width: UM.Theme.getSize("default_lining").width
+                                    border.color: UM.Theme.getColor("lining")
+                                    color: qualityChangesResolveComboBox.hovered ? UM.Theme.getColor("expandable_hover") : UM.Theme.getColor("action_button")
+                                    cornerSide: Cura.RoundedRectangle.Direction.All
+                                    radius: UM.Theme.getSize("default_radius").width
+                                }
+
+                                onActivated: manager.setResolveStrategy("quality_changes", resolveStrategiesModel.get(currentIndex).key)
+                            }
                         }
 
                         WorkspaceRow
