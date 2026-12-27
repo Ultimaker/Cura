@@ -17,8 +17,14 @@ UM.Dialog
 
     onAccepted: buttonState == DiscardOrKeepProfileChangesDialog.ButtonsType.DiscardOrKeep ?
         CuraApplication.discardOrKeepProfileChangesClosed("discard") : Cura.Actions.addProfile.trigger()
-    onRejected: buttonState == DiscardOrKeepProfileChangesDialog.ButtonsType.DiscardOrKeep ?
-        CuraApplication.discardOrKeepProfileChangesClosed("keep") : Cura.Actions.updateProfile.trigger()
+    onRejected:
+    {
+        // The escape key also rejects the dialog, so don't save the profile here.
+        if (buttonState == DiscardOrKeepProfileChangesDialog.ButtonsType.DiscardOrKeep)
+        {
+            CuraApplication.discardOrKeepProfileChangesClosed("keep");
+        }
+    }
 
     minimumWidth: UM.Theme.getSize("popup_dialog").width
     minimumHeight: UM.Theme.getSize("popup_dialog").height
@@ -177,7 +183,11 @@ UM.Dialog
             id: saveButton
             text: catalog.i18nc("@action:button", "Save changes")
             visible: buttonState == DiscardOrKeepProfileChangesDialog.ButtonsType.SaveFromCustom
-            onClicked: base.reject()
+            onClicked:
+            {
+                base.hide();
+                Cura.Actions.updateProfile.trigger();
+            }
         }
     ]
 }
