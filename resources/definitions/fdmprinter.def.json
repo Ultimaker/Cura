@@ -2329,7 +2329,7 @@
                     "maximum_value": "999999",
                     "minimum_value": "1",
                     "maximum_value_warning": "infill_line_distance / infill_line_width",
-                    "enabled": "infill_sparse_density > 0 and infill_pattern != 'zigzag' and (gradual_infill_steps == 0 or not zig_zaggify_infill)",
+                    "enabled": "infill_sparse_density > 0 and (gradual_infill_steps == 0 or (infill_pattern != 'zigzag' and not zig_zaggify_infill))",
                     "limit_to_extruder": "infill_extruder_nr",
                     "settable_per_mesh": true
                 },
