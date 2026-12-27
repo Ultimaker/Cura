@@ -1,0 +1,29 @@
+name: Flag suspicious issue comments
+
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: suspicious-issue-comment-${{ github.event.comment.id }}
+  cancel-in-progress: false
+
+jobs:
+  flag:
+    if: ${{ !github.event.issue.pull_request && github.event.comment.user.login != 'github-actions[bot]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check comment
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { flagSuspiciousComment } = require('./.github/scripts/suspicious-issue-comments.js');
+            await flagSuspiciousComment({ github, context, core });
