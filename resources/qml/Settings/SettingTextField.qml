@@ -133,6 +133,7 @@ SettingItem
                 verticalCenter: parent.verticalCenter
             }
             renderType: Text.NativeRendering
+            readonly property bool isIntList: definition ? definition.type === "[int]" : false
 
             Keys.onTabPressed:
             {
@@ -143,8 +144,21 @@ SettingItem
                 base.setActiveFocusToNextSetting(false)
             }
 
+            // A paste or input method can edit the list without releasing a key.
+            onTextEdited:
+            {
+                if (isIntList)
+                {
+                    propertyProvider.setPropertyValue("value", text)
+                }
+            }
+
             Keys.onReleased:
             {
+                if (isIntList)
+                {
+                    return
+                }
                 if (text != textBeforeEdit)
                 {
                     textHasChanged = true;
