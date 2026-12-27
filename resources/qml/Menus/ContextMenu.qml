@@ -103,7 +103,12 @@ Cura.Menu
     Connections
     {
         target: Cura.Actions.multiplySelection
-        function onTriggered() { multiplyDialogComponent.createObject(base).open() }
+        function onTriggered()
+        {
+            const dialog = multiplyDialogComponent.createObject(base);
+            dialog.open();
+            dialog.selectCopies(); // After opening, because the dialog takes the focus when it becomes visible.
+        }
     }
 
     UM.SettingPropertyProvider
@@ -131,6 +136,11 @@ Cura.Menu
             onAccepted: gridPlacementSelected.checked ? CuraActions.multiplySelectionToGrid(copiesField.value) : CuraActions.multiplySelection(copiesField.value)
             buttonSpacing: UM.Theme.getSize("thin_margin").width
             selfDestroy: true
+
+            function selectCopies()
+            {
+                copiesField.selectText();
+            }
 
             rightButtons:
                 [
@@ -166,7 +176,6 @@ Cura.Menu
                     {
                         id: copiesField
                         editable: true
-                        focus: true
                         from: 1
                         to: 99
                         width: 2 * UM.Theme.getSize("button").width
