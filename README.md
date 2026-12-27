@@ -1,8 +1,18 @@
 
 > [!IMPORTANT]
-> Due to the recent malicious activities on public Github repositories where bad actors are posting malware/malicious instructions on Github issues, I (HellAholic) have limited the interactions to Contributors only.
-> This is to prevent trouble for novice users until further actions and mitigations have been decided.
-> As a general warning: 🔴🔴🔴🔴🔴DO NOT EXECUTE RANDOM CODE SNIPPETS YOU GET FROM UNKNOWN PARTIES.🔴🔴🔴🔴🔴
+> Due to recent malicious activity on public GitHub repositories, where attackers have posted malware and harmful instructions in issues, I (HellAholic) have restricted repository interactions to contributors only.
+>
+> This temporary measure is intended to protect less experienced users while we evaluate additional safeguards.
+>
+> **Warning:** Do not execute random code snippets provided by unknown parties.
+>
+> The posted command uses:
+> - `irm` — an alias for `Invoke-RestMethod`, which downloads content from a URL.
+> - `iex` — an alias for `Invoke-Expression`, which executes the downloaded content as PowerShell code.
+>
+> Together, these commands download content from `wininit.sbs` and immediately execute it. **Do not run this command.** This pattern is commonly used to distribute malware.
+>
+> If you have already run it, disconnect the device from the network and contact your IT or security team. Do not enter any passwords or credentials until the device has been inspected.
 <br>
 
 > [!IMPORTANT]  
