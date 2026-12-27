@@ -100,6 +100,20 @@ Item
         return tooltip
     }
 
+    // The mouse left one of the icons. It can leave the whole row in the same move.
+    function leaveIcon()
+    {
+        if (mouse.containsMouse)
+        {
+            base.showTooltip(base.createTooltipText())
+        }
+        else
+        {
+            hoverTimer.stop()
+            base.hideTooltip()
+        }
+    }
+
     MouseArea
     {
         id: mouse
@@ -204,7 +218,7 @@ Item
                     }
                     base.showTooltip(tooltipText)
                 }
-                onExited: base.showTooltip(base.createTooltipText())
+                onExited: base.leaveIcon()
             }
 
             UM.SimpleButton
@@ -242,7 +256,7 @@ Item
                     hoverTimer.stop()
                     base.showTooltip(catalog.i18nc("@label", "This setting has a value that is different from the profile.\n\nClick to restore the value of the profile."))
                 }
-                onExited: base.showTooltip(base.createTooltipText())
+                onExited: base.leaveIcon()
             }
 
             UM.SimpleButton
@@ -341,7 +355,7 @@ Item
                 iconSource: UM.Theme.getIcon("Function")
 
                 onEntered: { hoverTimer.stop(); base.showTooltip(catalog.i18nc("@label", "This setting is normally calculated, but it currently has an absolute value set.<br/><br/>Click to restore the calculated value.")) }
-                onExited: base.showTooltip(base.createTooltipText())
+                onExited: base.leaveIcon()
             }
         }
 
