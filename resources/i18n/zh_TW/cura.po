@@ -20,7 +20,7 @@ msgstr ""
 
 msgctxt "@label"
 msgid "%"
-msgstr ""
+msgstr "%"
 
 msgctxt "@info 'width', 'depth' and 'height' are variable names that must NOT be translated; just translate the format of ##x##x## mm."
 msgid "%(width).1f x %(depth).1f x %(height).1f mm"
@@ -126,7 +126,7 @@ msgstr "儲存專案...（&S）"
 
 msgctxt "@title:menu menubar:file Don't translate 'Universal Cura Project'"
 msgid "&Save Universal Cura Project..."
-msgstr ""
+msgstr "儲存 Universal Cura Project(&S)..."
 
 msgctxt "@title:menu menubar:toplevel"
 msgid "&Settings"
@@ -146,11 +146,11 @@ msgstr "檢視（&V）"
 
 msgctxt "@label"
 msgid "*) You will need to restart the application for these changes to have effect."
-msgstr ""
+msgstr "*) 您需要重新啟動應用程式，這些變更才會生效。"
 
 msgctxt "@label"
 msgid "*User Adjusted"
-msgstr ""
+msgstr "*使用者已調整"
 
 msgctxt "@text"
 msgid ""
@@ -164,7 +164,7 @@ msgstr ""
 
 msgctxt "@heading"
 msgid "-- incomplete --"
-msgstr ""
+msgstr "-- 不完整 --"
 
 msgctxt "@action:label"
 msgid "1mm Transmittance (%)"
@@ -184,7 +184,7 @@ msgstr "立體圖"
 
 msgctxt "name"
 msgid "3DConnexion mouses"
-msgstr ""
+msgstr "3DConnexion 滑鼠"
 
 msgctxt "@item:inlistbox"
 msgid "3MF File"
@@ -208,31 +208,31 @@ msgstr "3MF 檔案"
 
 msgctxt "@info, %1 is the name of the custom profile"
 msgid "<b>%1</b> custom profile is active and you overwrote some settings."
-msgstr ""
+msgstr "<b>%1</b> 自訂設定檔使用中，且您已覆寫部分設定。"
 
 msgctxt "@info, %1 is the name of the custom profile"
 msgid "<b>%1</b> custom profile is overriding some settings."
-msgstr ""
+msgstr "<b>%1</b> 自訂設定檔正在覆寫部分設定。"
 
 msgctxt "@label"
 msgid "<b>Enable auto-support</b>"
-msgstr ""
+msgstr "<b>啟用自動支撐</b>"
 
 msgctxt "@label %i will be replaced with a profile name"
 msgid "<b>Only user changed settings will be saved in the custom profile.</b><br/>For materials that support it, the new custom profile will inherit properties from <b>%1</b>."
-msgstr ""
+msgstr "<b>只有使用者變更的設定會儲存在自訂設定檔中。</b><br/>對於支援此功能的材料，新的自訂設定檔將繼承 <b>%1</b> 的屬性。"
 
 msgctxt "@message"
 msgid "<html>At least one extruder remains unused in this print:"
-msgstr ""
+msgstr "<html>此次列印中至少有一個擠出機未使用："
 
 msgctxt "@label"
 msgid "<html>The pattern of the infill material of the print:<ul><li>For quick prints of non-functional models, choose Line, Zig Zag or Lightning infill.</li><li>For functional parts not subjected to a lot of stress we recommend Grid, Triangle, or Tri-Hexagon.</li><li>For functional 3D prints requiring high strength in multiple directions use Honeycomb, Cubic, Cubic Subdivision, Quarter Cubic, Octet, Gyroid, and Octagon.</li></ul>⚠ Grid, Triangle, and Cubic infill patterns contain intersecting lines, that may cause your nozzle to bump into printed lines, and your printer to vibrate. Use with caution.</html>"
-msgstr ""
+msgstr "<html>列印填充材料的圖案：<ul><li>若要快速列印非功能性模型，請選擇線條、鋸齒或閃電填充。</li><li>對於承受壓力不大的功能性零件，我們建議格線、三角形或三六邊形。</li><li>對於需要在多個方向具備高強度的功能性 3D 列印，請使用蜂巢、立方體、立方體細分、四分之一立方體、八面體、螺旋體和八邊形。</li></ul>⚠ 格線、三角形和立方體填充圖案包含交叉線條，可能導致噴嘴撞到已列印的線條，並使印表機震動。請謹慎使用。</html>"
 
 msgctxt "@message"
 msgid "<html>Unable to slice because there are objects associated with at least one disabled extruder:"
-msgstr ""
+msgstr "<html>無法切片，因為有物件關聯到至少一個已停用的擠出機："
 
 msgctxt "@label OpenGL renderer"
 msgid "<li>OpenGL Renderer: {renderer}</li>"
@@ -272,11 +272,11 @@ msgstr ""
 
 msgctxt "@info:status"
 msgid "<p>One or more 3D models may not print optimally due to the model shape and missing support:</p><p>{model_names}</p><p>Enable auto-support or paint on support for better print quality and reliability.</p><p><a href=\"https://support.ultimaker.com/s/article/1667417606331\">View support settings guide</a></p>"
-msgstr ""
+msgstr "<p>由於模型形狀及缺少支撐，一個或多個 3D 模型可能無法以最佳方式列印：</p><p>{model_names}</p><p>啟用自動支撐或塗繪支撐，以獲得更好的列印品質與可靠性。</p><p><a href=\"https://support.ultimaker.com/s/article/1667417606331\">查看支撐設定指南</a></p>"
 
 msgctxt "@info:status"
 msgid "<p>One or more 3D models may not print optimally due to the model size and material configuration:</p><p>{model_names}</p><p>Find out how to ensure the best possible print quality and reliability.</p><p><a href=\"https://support.ultimaker.com/s/article/1667337573434\">View print quality guide</a></p>"
-msgstr ""
+msgstr "<p>由於模型大小及材料設定，一個或多個 3D 模型可能無法以最佳方式列印：</p><p>{model_names}</p><p>瞭解如何確保最佳的列印品質與可靠性。</p><p><a href=\"https://support.ultimaker.com/s/article/1667337573434\">查看列印品質指南</a></p>"
 
 msgctxt "@label"
 msgid "A USB print is in progress, closing Cura will stop this print. Are you sure?"
@@ -289,7 +289,7 @@ msgstr[0] "印表機無法使用雲端連接"
 
 msgctxt "solid intent description"
 msgid "A highly dense and strong part but at a slower print time. Great for functional parts."
-msgstr ""
+msgstr "高密度且高強度的零件，但列印時間較慢。非常適合功能性零件。"
 
 msgctxt "@message"
 msgid "A print is still in progress. Cura cannot start another print via USB until the previous print has completed."
@@ -321,7 +321,7 @@ msgstr "中斷列印"
 
 msgctxt "@action:label"
 msgid "Abort upload"
-msgstr ""
+msgstr "中止上傳"
 
 msgctxt "@label:status"
 msgid "Aborted"
@@ -345,7 +345,7 @@ msgstr "關於..."
 
 msgctxt "@button"
 msgid "Accept"
-msgstr ""
+msgstr "接受"
 
 msgctxt "description"
 msgid "Accepts G-Code and sends them to a printer. Plugin can also update firmware."
@@ -377,7 +377,7 @@ msgstr "新增"
 
 msgctxt "@action:button"
 msgid "Add New"
-msgstr ""
+msgstr "新增"
 
 msgctxt "@title:window"
 msgid "Add Printer"
@@ -385,7 +385,7 @@ msgstr "新增印表機"
 
 msgctxt "@button"
 msgid "Add UltiMaker printer via Digital Factory"
-msgstr ""
+msgstr "透過 Digital Factory 新增 UltiMaker 印表機"
 
 msgctxt "@label"
 msgid "Add a Cloud printer"
@@ -405,11 +405,11 @@ msgstr "添加一個腳本"
 
 msgctxt "@option:check"
 msgid "Add icon to system tray (* restart required)"
-msgstr ""
+msgstr "將圖示加入系統匣（* 需要重新啟動）"
 
 msgctxt "@button"
 msgid "Add local printer"
-msgstr ""
+msgstr "新增本機印表機"
 
 msgctxt "@option:check"
 msgid "Add machine prefix to job name"
@@ -429,7 +429,7 @@ msgstr "新增印表機"
 
 msgctxt "@label"
 msgid "Add printer"
-msgstr ""
+msgstr "新增印表機"
 
 msgctxt "@label"
 msgid "Add printer by IP"
@@ -445,7 +445,7 @@ msgstr "手動新增印表機"
 
 msgctxt "@action:menu"
 msgid "Add to visible settings"
-msgstr ""
+msgstr "加入可見設定"
 
 msgctxt "info:status Filled in with printer name and printer model."
 msgid "Adding printer {name} ({model}) from your account"
@@ -465,11 +465,11 @@ msgstr "附著資訊"
 
 msgctxt "@label"
 msgid "Adjusts the density of infill of the print."
-msgstr ""
+msgstr "調整列印填充的密度。"
 
 msgctxt "support_type description"
 msgid "Adjusts the placement of the support structures. The placement can be set to touching build plate or everywhere. When set to everywhere the support structures will also be printed on the model."
-msgstr ""
+msgstr "調整支撐結構的放置方式。放置方式可設定為接觸底板或所有位置。當設定為所有位置時，支撐結構也會列印在模型上。"
 
 msgctxt "@label Header for list of settings."
 msgid "Affected By"
@@ -501,7 +501,7 @@ msgstr "允許載入和顯示 G-code 檔案。"
 
 msgctxt "description"
 msgid "Allows working with 3D mouses inside Cura."
-msgstr ""
+msgstr "允許在 Cura 中使用 3D 滑鼠。"
 
 msgctxt "@option:discardOrKeep"
 msgid "Always ask me this"
@@ -529,7 +529,7 @@ msgstr "總是將修改過的設定轉移至新的列印參數"
 
 msgctxt "@option:check"
 msgid "Always use the same default locations for opening and saving files"
-msgstr ""
+msgstr "開啟與儲存檔案時，一律使用相同的預設位置"
 
 msgctxt "@info:tooltip"
 msgid "An model may appear extremely small if its unit is for example in meters rather than millimeters. Should these models be scaled up?"
@@ -537,11 +537,11 @@ msgstr "部份模型採用較大的單位(例如：公尺)，導致模型變得�
 
 msgctxt "@label"
 msgid "Angle Threshold"
-msgstr ""
+msgstr "角度閾值"
 
 msgctxt "annealing intent label"
 msgid "Annealing"
-msgstr ""
+msgstr "退火"
 
 msgctxt "@label"
 msgid "Anonymous"
@@ -549,11 +549,11 @@ msgstr "匿名"
 
 msgctxt "@option:radio"
 msgid "Anonymous crash reports"
-msgstr ""
+msgstr "匿名當機報告"
 
 msgctxt "@title:column"
 msgid "Applies on"
-msgstr ""
+msgstr "適用於"
 
 msgctxt "@label"
 msgid "Apply Extruder offsets to GCode"
@@ -609,7 +609,7 @@ msgstr "排列所有模型"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Arrange All Models in a grid"
-msgstr ""
+msgstr "將所有模型以格線排列"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Arrange Selection"
@@ -621,7 +621,7 @@ msgstr "提出問題"
 
 msgctxt "@menuitem"
 msgid "Auto"
-msgstr ""
+msgstr "自動"
 
 msgctxt "@checkbox:description"
 msgid "Auto Backup"
@@ -629,11 +629,11 @@ msgstr "自動備份"
 
 msgctxt "@label"
 msgid "Auto-Support"
-msgstr ""
+msgstr "自動支撐"
 
 msgctxt "@label"
 msgid "Auto-Support Overhang"
-msgstr ""
+msgstr "自動支撐懸垂"
 
 msgctxt "@checkbox:description"
 msgid "Automatically create a backup each day that Cura is started."
@@ -641,7 +641,7 @@ msgstr "每天啟動 Cura 時自動建立備份。"
 
 msgctxt "@label"
 msgid "Automatically disable the unused extruder(s)"
-msgstr ""
+msgstr "自動停用未使用的擠出機"
 
 msgctxt "@option:check"
 msgid "Automatically drop models to the build plate"
@@ -649,7 +649,7 @@ msgstr "自動下降模型到列印平台"
 
 msgctxt "@label"
 msgid "Automatically enable the required extruder(s)"
-msgstr ""
+msgstr "自動啟用所需的擠出機"
 
 msgctxt "@action:button"
 msgid "Automatically upgrade Firmware"
@@ -661,7 +661,7 @@ msgstr "可用的網路印表機"
 
 msgctxt "@action:button"
 msgid "Avoid"
-msgstr ""
+msgstr "避免"
 
 msgctxt "@item:inlistbox"
 msgid "BMP Image"
@@ -673,7 +673,7 @@ msgstr "返回"
 
 msgctxt "@button:tooltip"
 msgid "Back"
-msgstr ""
+msgstr "返回"
 
 msgctxt "@info:title"
 msgid "Backup"
@@ -721,15 +721,15 @@ msgstr "品牌"
 
 msgctxt "@action:button"
 msgid "Browse"
-msgstr ""
+msgstr "瀏覽"
 
 msgctxt "@label"
 msgid "Brush Shape"
-msgstr ""
+msgstr "筆刷形狀"
 
 msgctxt "@label"
 msgid "Brush Size"
-msgstr ""
+msgstr "筆刷大小"
 
 msgctxt "@title"
 msgid "Build Plate Leveling"
@@ -749,19 +749,19 @@ msgstr "列印平台形狀"
 
 msgctxt "@label"
 msgid "Bundled Materials"
-msgstr ""
+msgstr "內建材料"
 
 msgctxt "@label"
 msgid "Bundled Plugins"
-msgstr ""
+msgstr "內建外掛程式"
 
 msgctxt "@button"
 msgid "Buy spool"
-msgstr ""
+msgstr "購買線材捲"
 
 msgctxt "@label Is followed by the name of an author"
 msgid "By"
-msgstr ""
+msgstr "由"
 
 msgctxt "@item:inlistbox"
 msgid "COLLADA Digital Asset Exchange"
@@ -773,7 +773,7 @@ msgstr "已計算"
 
 msgctxt "@window:text"
 msgid "Camera navigation:"
-msgstr ""
+msgstr "相機導覽："
 
 msgctxt "@window:text"
 msgid "Camera rendering:"
@@ -849,7 +849,7 @@ msgstr "將 print core %1 從 %2 改成 %3。"
 
 msgctxt "@label:category menu label"
 msgid "Changed settings"
-msgstr ""
+msgstr "已變更的設定"
 
 msgctxt "@info:title"
 msgid "Changes detected from your UltiMaker account"
@@ -890,11 +890,11 @@ msgid ""
 "\"Normal\" support creates a support structure directly below the overhanging parts and drops those areas straight down. <br/>"
 "<br/>"
 "\"Tree\" support creates branches towards the overhanging areas that support the model on the tips of those branches, and allows the branches to crawl around the model to support it from the build plate as much as possible."
-msgstr ""
+msgstr "選擇可用的支撐產生技術。 <br/><br/>「一般」支撐會在懸垂部分正下方建立支撐結構，並將這些區域直接向下延伸。 <br/><br/>「樹狀」支撐會朝懸垂區域建立分支，以分支尖端支撐模型，並讓分支繞過模型，盡可能從底板支撐模型。"
 
 msgctxt "@action:button"
 msgid "Circle"
-msgstr ""
+msgstr "圓形"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Clear Build Plate"
@@ -902,7 +902,7 @@ msgstr "清空列印平台"
 
 msgctxt "@button"
 msgid "Clear all"
-msgstr ""
+msgstr "全部清除"
 
 msgctxt "@option:check"
 msgid "Clear buildplate before loading model into the single instance"
@@ -930,7 +930,7 @@ msgstr "顏色"
 
 msgctxt "@action:label"
 msgid "Color Model"
-msgstr ""
+msgstr "顏色模型"
 
 msgctxt "@label"
 msgid "Color scheme"
@@ -938,11 +938,11 @@ msgstr "顏色方案"
 
 msgctxt "@label"
 msgid "Combination not recommended. Load BB core to slot 1 (left) for better reliability."
-msgstr ""
+msgstr "不建議此組合。將 BB 噴頭核心裝入插槽 1（左側）以獲得更好的可靠性。"
 
 msgctxt "@info"
 msgid "Compare and save."
-msgstr ""
+msgstr "比較並儲存。"
 
 msgctxt "@label"
 msgid "Compatibility Mode"
@@ -950,7 +950,7 @@ msgstr "相容模式"
 
 msgctxt "@title:label"
 msgid "Compatible Printers"
-msgstr ""
+msgstr "相容印表機"
 
 msgctxt "@label"
 msgid "Compatible material diameter"
@@ -958,15 +958,15 @@ msgstr "相容的線材直徑"
 
 msgctxt "@header"
 msgid "Compatible printers"
-msgstr ""
+msgstr "相容印表機"
 
 msgctxt "@header"
 msgid "Compatible support materials"
-msgstr ""
+msgstr "相容的支撐材料"
 
 msgctxt "@header"
 msgid "Compatible with Material Station"
-msgstr ""
+msgstr "與 Material Station 相容"
 
 msgctxt "@item:inlistbox"
 msgid "Compressed COLLADA Digital Asset Exchange"
@@ -990,7 +990,7 @@ msgstr "修改設定"
 
 msgctxt "@error"
 msgid "Configuration not supported"
-msgstr ""
+msgstr "不支援此設定"
 
 msgctxt "@header"
 msgid "Configurations"
@@ -1018,7 +1018,7 @@ msgstr "參數顯示設定..."
 
 msgctxt "@action:menu"
 msgid "Configure visible settings..."
-msgstr ""
+msgstr "設定可見設定..."
 
 msgctxt "@title:window"
 msgid "Confirm Diameter Change"
@@ -1062,7 +1062,7 @@ msgstr "透過雲端服務連接"
 
 msgctxt "@label"
 msgid "Connection and Control"
-msgstr ""
+msgstr "連線與控制"
 
 msgctxt "description"
 msgid "Connects to the Digital Library, allowing Cura to open files from and save files to the Digital Library."
@@ -1074,7 +1074,7 @@ msgstr "諮詢UltiMaker社群."
 
 msgctxt "@title:window"
 msgid "Convert Image"
-msgstr ""
+msgstr "轉換影像"
 
 msgctxt "@label"
 msgid "Cooling Fan Number"
@@ -1086,7 +1086,7 @@ msgstr "複製所有改變的設定值到所有擠出機"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "複製到剪貼簿"
 
 msgctxt "@action:menu"
 msgid "Copy value to all extruders"
@@ -1118,15 +1118,15 @@ msgstr "無法匯入線材 <filename>%1</filename>：<message>%2</message>"
 
 msgctxt "@info:error"
 msgid "Could not interpret the server's response."
-msgstr ""
+msgstr "無法解讀伺服器的回應。"
 
 msgctxt "@error:load"
 msgid "Could not load GCodeWriter plugin. Try to re-enable the plugin."
-msgstr ""
+msgstr "無法載入 GCodeWriter 外掛程式。請嘗試重新啟用該外掛程式。"
 
 msgctxt "@info:error"
 msgid "Could not reach Marketplace."
-msgstr ""
+msgstr "無法連線至 Marketplace。"
 
 msgctxt "@message"
 msgid "Could not read response."
@@ -1152,19 +1152,19 @@ msgctxt "@info:plugin_failed"
 msgid ""
 "Couldn't start EnginePlugin: {self._plugin_id}\n"
 "No permission to execute process."
-msgstr ""
+msgstr "無法啟動 EnginePlugin：{self._plugin_id}\n沒有執行程序的權限。"
 
 msgctxt "@info:plugin_failed"
 msgid ""
 "Couldn't start EnginePlugin: {self._plugin_id}\n"
 "Operating system is blocking it (antivirus?)"
-msgstr ""
+msgstr "無法啟動 EnginePlugin：{self._plugin_id}\n作業系統正在阻擋它（防毒軟體？）"
 
 msgctxt "@info:plugin_failed"
 msgid ""
 "Couldn't start EnginePlugin: {self._plugin_id}\n"
 "Resource is temporarily unavailable"
-msgstr ""
+msgstr "無法啟動 EnginePlugin：{self._plugin_id}\n資源暫時無法使用"
 
 msgctxt "@title:window"
 msgid "Crash Report"
@@ -1192,15 +1192,15 @@ msgstr "新建設定"
 
 msgctxt "@action:button"
 msgid "Create new"
-msgstr ""
+msgstr "新建"
 
 msgctxt "@button"
 msgid "Create new"
-msgstr ""
+msgstr "新建"
 
 msgctxt "@action:tooltip"
 msgid "Create new profile from current settings/overrides"
-msgstr ""
+msgstr "以目前設定/覆寫值建立新的設定檔"
 
 msgctxt "@tooltip:button"
 msgid "Create print projects in Digital Library."
@@ -1308,7 +1308,7 @@ msgstr "自訂列印參數"
 
 msgctxt "@info"
 msgid "Custom profile name:"
-msgstr ""
+msgstr "自訂設定檔名稱："
 
 msgctxt "@label"
 msgid "Custom profiles"
@@ -1320,7 +1320,7 @@ msgstr "自訂列印參數"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Cut"
-msgstr ""
+msgstr "剪下"
 
 msgctxt "@item:inlistbox"
 msgid "Cutting mesh"
@@ -1364,19 +1364,19 @@ msgstr "開啟專案檔案時的預設行為： "
 
 msgctxt "@window:text"
 msgid "Default file load location:"
-msgstr ""
+msgstr "預設檔案載入位置："
 
 msgctxt "@window:text"
 msgid "Default file save location:"
-msgstr ""
+msgstr "預設檔案儲存位置："
 
 msgctxt "@action:button"
 msgid "Defaults"
-msgstr ""
+msgstr "預設值"
 
 msgctxt "@label"
 msgid "Defines the thickness of your part side walls, roof and floor."
-msgstr ""
+msgstr "定義零件側壁、頂部與底部的厚度。"
 
 msgctxt "@label"
 msgid "Delete"
@@ -1412,7 +1412,7 @@ msgstr "衍生自"
 
 msgctxt "@header"
 msgid "Description"
-msgstr ""
+msgstr "說明"
 
 msgctxt "@label"
 msgid "Description"
@@ -1428,7 +1428,7 @@ msgstr "直徑"
 
 msgctxt "@button"
 msgid "Disable"
-msgstr ""
+msgstr "停用"
 
 msgctxt "@action:inmenu"
 msgid "Disable Extruder"
@@ -1436,7 +1436,7 @@ msgstr "關閉擠出機"
 
 msgctxt "@button"
 msgid "Disable unused extruder(s)"
-msgstr ""
+msgstr "停用未使用的擠出機"
 
 msgctxt "@option:discardOrKeep"
 msgid "Discard and never ask again"
@@ -1492,11 +1492,11 @@ msgstr "完成"
 
 msgctxt "@button"
 msgid "Downgrade"
-msgstr ""
+msgstr "降級"
 
 msgctxt "@button"
 msgid "Downgrading..."
-msgstr ""
+msgstr "降級中..."
 
 msgctxt "quick intent label"
 msgid "Draft"
@@ -1504,7 +1504,7 @@ msgstr "草稿"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Drop All Models to buildplate"
-msgstr ""
+msgstr "將所有模型放到底板上"
 
 msgctxt "@action:button"
 msgid "Duplicate"
@@ -1544,11 +1544,11 @@ msgstr "空的"
 
 msgctxt "@button"
 msgid "Enable"
-msgstr ""
+msgstr "啟用"
 
 msgctxt "@button"
 msgid "Enable Auto-Support"
-msgstr ""
+msgstr "啟用自動支撐"
 
 msgctxt "@action:inmenu"
 msgid "Enable Extruder"
@@ -1556,15 +1556,15 @@ msgstr "啟用擠出機"
 
 msgctxt "@option:check"
 msgid "Enable USB-cable printing (* restart required)"
-msgstr ""
+msgstr "啟用 USB 連接線列印（* 需要重新啟動）"
 
 msgctxt "@label"
 msgid "Enable printing a brim or raft. This will add a flat area around or under your object which is easy to cut off afterwards. Disabling it results in a skirt around object by default."
-msgstr ""
+msgstr "啟用列印邊緣或筏層。這會在物件周圍或下方新增一個平面區域，之後容易切除。停用時，預設會在物件周圍形成裙邊。"
 
 msgctxt "@button"
 msgid "Enable required extruder(s)"
-msgstr ""
+msgstr "啟用所需的擠出機"
 
 msgctxt "@label"
 msgid "Enabled"
@@ -1584,7 +1584,7 @@ msgstr "熔絲 3D 列印技術的的端對端解決方案。"
 
 msgctxt "@info:title"
 msgid "EnginePlugin"
-msgstr ""
+msgstr "EnginePlugin"
 
 msgctxt "engineering intent label"
 msgid "Engineering"
@@ -1604,7 +1604,7 @@ msgstr "輸入印表機的 IP 位址。"
 
 msgctxt "@action:button"
 msgid "Erase"
-msgstr ""
+msgstr "擦除"
 
 msgctxt "@info:title"
 msgid "Error"
@@ -1640,7 +1640,7 @@ msgstr "匯出線材設定"
 
 msgctxt "@action:inmenu menubar:help"
 msgid "Export Package For Technical Support"
-msgstr ""
+msgstr "匯出技術支援套件"
 
 msgctxt "@title:window"
 msgid "Export Profile"
@@ -1652,7 +1652,7 @@ msgstr "匯出選擇..."
 
 msgctxt "@title:window Don't translate 'Universal Cura Project'"
 msgid "Export Universal Cura Project"
-msgstr ""
+msgstr "匯出 Universal Cura Project"
 
 msgctxt "@button"
 msgid "Export material archive"
@@ -1684,7 +1684,7 @@ msgstr "擠出機 %1"
 
 msgctxt "@label"
 msgid "Extruder Change duration"
-msgstr ""
+msgstr "擠出機切換時間"
 
 msgctxt "@title:label"
 msgid "Extruder End G-code"
@@ -1692,11 +1692,11 @@ msgstr "擠出機結束 G-code"
 
 msgctxt "@label"
 msgid "Extruder End G-code duration"
-msgstr ""
+msgstr "擠出機結束 G-code 時間"
 
 msgctxt "@title:label"
 msgid "Extruder Prestart G-code"
-msgstr ""
+msgstr "擠出機預啟動 G-code"
 
 msgctxt "@title:label"
 msgid "Extruder Start G-code"
@@ -1704,11 +1704,11 @@ msgstr "擠出機起始 G-code"
 
 msgctxt "@label"
 msgid "Extruder Start G-code duration"
-msgstr ""
+msgstr "擠出機起始 G-code 時間"
 
 msgctxt "@label"
 msgid "Extruder {0}"
-msgstr ""
+msgstr "擠出機 {0}"
 
 msgctxt "@info:title"
 msgid "Extruder(s) Disabled"
@@ -1716,7 +1716,7 @@ msgstr "擠出機已停用"
 
 msgctxt "@action:button"
 msgid "Face"
-msgstr ""
+msgstr "面"
 
 msgctxt "@label:status"
 msgid "Failed"
@@ -1764,7 +1764,7 @@ msgstr "無法從 <filename>{0}</filename> 匯入列印參數：{1}"
 
 msgctxt "@button"
 msgid "Failed to load packages:"
-msgstr ""
+msgstr "無法載入套件："
 
 msgctxt "@text:error"
 msgid "Failed to load the archive of materials to sync it with printers."
@@ -1776,7 +1776,7 @@ msgstr "線材資料儲存失敗"
 
 msgctxt "@info:status"
 msgid "Failed writing to specific cloud printer: {0} not in remote clusters."
-msgstr ""
+msgstr "無法寫入指定的雲端印表機：{0} 不在遠端叢集中。"
 
 msgctxt "@label:category menu label"
 msgid "Favorites"
@@ -1784,7 +1784,7 @@ msgstr "常用"
 
 msgctxt "@info:backup_status"
 msgid "Fetch re-downloadable package-ids..."
-msgstr ""
+msgstr "擷取可重新下載的套件 ID..."
 
 msgctxt "@label"
 msgid "Filament Cost"
@@ -1804,7 +1804,7 @@ msgstr "檔案已經存在"
 
 msgctxt "@info:title"
 msgid "File Not Found"
-msgstr ""
+msgstr "找不到檔案"
 
 msgctxt "@info:title"
 msgid "File Saved"
@@ -1892,7 +1892,7 @@ msgstr "可用的第一個"
 
 msgctxt "@option:check"
 msgid "Flip model's toolhandle Y axis (* restart required)"
-msgstr ""
+msgstr "翻轉模型工具控制把手的 Y 軸（* 需要重新啟動）"
 
 msgctxt "@label:listbox"
 msgid "Flow"
@@ -1904,7 +1904,7 @@ msgstr "請依照下述步驟載入新的線材設定檔至印表機."
 
 msgctxt "@info"
 msgid "Follow the procedure to add a new printer"
-msgstr ""
+msgstr "依照程序新增新印表機"
 
 msgctxt "@text"
 msgid "Following a few simple steps, you will be able to synchronize all your material profiles with your printers."
@@ -1924,14 +1924,14 @@ msgstr "若要列印浮雕，深色像素應該對應到較厚的位置，以阻
 
 msgctxt "@option:check"
 msgid "Force layer view compatibility mode (* restart required)"
-msgstr ""
+msgstr "強制使用圖層檢視相容模式（* 需要重新啟動）"
 
 msgctxt "@action:inmenu menubar:file"
 msgid "From Disk"
 msgstr "從磁碟"
 
 msgid "FreeCAD trackpad"
-msgstr ""
+msgstr "FreeCAD 觸控板"
 
 msgctxt "@action:inmenu menubar:view"
 msgid "Front View"
@@ -2007,7 +2007,7 @@ msgstr "開始"
 
 msgctxt "@label"
 msgid "Global"
-msgstr ""
+msgstr "全域"
 
 msgctxt "@title:tab"
 msgid "Global Settings"
@@ -2015,7 +2015,7 @@ msgstr "全局設定"
 
 msgctxt "@label"
 msgid "Grid Placement"
-msgstr ""
+msgstr "格線放置"
 
 msgctxt "@label"
 msgid "Group #{group_nr}"
@@ -2051,11 +2051,11 @@ msgstr "輔助結構"
 
 msgctxt "@label"
 msgid "Hide all connected printers"
-msgstr ""
+msgstr "隱藏所有已連線的印表機"
 
 msgctxt "@action:button"
 msgid "Hide settings"
-msgstr ""
+msgstr "隱藏設定"
 
 msgctxt "@info:tooltip"
 msgid "Highlight missing or extraneous surfaces of the model using warning signs. The toolpaths will often be missing parts of the intended geometry."
@@ -2083,7 +2083,7 @@ msgstr "閒置中"
 
 msgctxt "@label"
 msgid "If you are trying to add a new UltiMaker printer to Cura"
-msgstr ""
+msgstr "如果您想將新的 UltiMaker 印表機新增至 Cura"
 
 msgctxt "@label"
 msgid "If your printer is not listed, read the <a href='%1'>network printing troubleshooting guide</a>"
@@ -2123,15 +2123,15 @@ msgstr "為了監控您的印表機，請連結印表機."
 
 msgctxt "@label"
 msgid "In order to start using Cura you will need to configure a printer."
-msgstr ""
+msgstr "若要開始使用 Cura，您需要設定一台印表機。"
 
 msgctxt "@button"
 msgid "In order to use the package you will need to restart Cura"
-msgstr ""
+msgstr "若要使用此套件，您需要重新啟動 Cura"
 
 msgctxt "@option:radio"
 msgid "Include UltiMaker account name"
-msgstr ""
+msgstr "包含 UltiMaker 帳戶名稱"
 
 msgctxt "@label"
 msgid "Infill"
@@ -2143,11 +2143,11 @@ msgstr "填充"
 
 msgctxt "infill_sparse_density description"
 msgid "Infill Density"
-msgstr ""
+msgstr "填充密度"
 
 msgctxt "@action:label"
 msgid "Infill Pattern"
-msgstr ""
+msgstr "填充圖案"
 
 msgctxt "@item:inlistbox"
 msgid "Infill mesh only"
@@ -2187,15 +2187,15 @@ msgstr "內壁"
 
 msgctxt "@label"
 msgid "Inner wall"
-msgstr ""
+msgstr "內壁"
 
 msgctxt "@label"
 msgid "Inner wall - Bridging"
-msgstr ""
+msgstr "內壁 - 橋接"
 
 msgctxt "@label"
 msgid "Inner wall - Overhanging"
-msgstr ""
+msgstr "內壁 - 懸垂"
 
 msgctxt "@text"
 msgid "Insert the USB stick into your printer and launch the procedure to load new material profiles."
@@ -2203,11 +2203,11 @@ msgstr "插入USB至您的列印機，並啟動程式去載入新的線材設定
 
 msgctxt "@button"
 msgid "Install"
-msgstr ""
+msgstr "安裝"
 
 msgctxt "@header"
 msgid "Install Materials"
-msgstr ""
+msgstr "安裝材料"
 
 msgctxt "@window:title"
 msgid "Install Package"
@@ -2215,27 +2215,27 @@ msgstr "安裝套件"
 
 msgctxt "@action:button"
 msgid "Install Packages"
-msgstr ""
+msgstr "安裝套件"
 
 msgctxt "@header"
 msgid "Install Packages"
-msgstr ""
+msgstr "安裝套件"
 
 msgctxt "@header"
 msgid "Install Plugins"
-msgstr ""
+msgstr "安裝外掛程式"
 
 msgctxt "@action:button"
 msgid "Install missing packages"
-msgstr ""
+msgstr "安裝缺少的套件"
 
 msgctxt "@title"
 msgid "Install missing packages"
-msgstr ""
+msgstr "安裝缺少的套件"
 
 msgctxt "@label"
 msgid "Install missing packages from project file."
-msgstr ""
+msgstr "從專案檔案安裝缺少的套件。"
 
 msgctxt "@button"
 msgid "Install pending updates"
@@ -2243,15 +2243,15 @@ msgstr "安裝待處理的更新"
 
 msgctxt "@label"
 msgid "Installed Materials"
-msgstr ""
+msgstr "已安裝的材料"
 
 msgctxt "@label"
 msgid "Installed Plugins"
-msgstr ""
+msgstr "已安裝的外掛程式"
 
 msgctxt "@button"
 msgid "Installing..."
-msgstr ""
+msgstr "安裝中..."
 
 msgctxt "@action:label"
 msgid "Intent"
@@ -2328,7 +2328,7 @@ msgstr "分層檢視"
 
 msgctxt "@button:label"
 msgid "Learn More"
-msgstr ""
+msgstr "瞭解更多"
 
 msgctxt "@button"
 msgid "Learn how to connect your printer to Digital Factory"
@@ -2352,19 +2352,19 @@ msgstr "學習更多"
 
 msgctxt "@button:label"
 msgid "Learn more"
-msgstr ""
+msgstr "瞭解更多"
 
 msgctxt "@action:button"
 msgid "Learn more about Cura print profiles"
-msgstr ""
+msgstr "瞭解更多關於 Cura 列印設定檔的資訊"
 
 msgctxt "@button"
 msgid "Learn more about adding printers to Cura"
-msgstr ""
+msgstr "瞭解更多關於將印表機新增至 Cura 的資訊"
 
 msgctxt "@label"
 msgid "Learn more about project packages."
-msgstr ""
+msgstr "瞭解更多關於專案套件的資訊。"
 
 msgctxt "@action:inmenu menubar:view"
 msgid "Left Side View"
@@ -2388,7 +2388,7 @@ msgstr "調整列印平台水平"
 
 msgctxt "@title:window The argument is a package name, and the second is the version."
 msgid "License for %1 %2"
-msgstr ""
+msgstr "%1 %2 的授權"
 
 msgctxt "@item:inlistbox"
 msgid "Lighter is higher"
@@ -2412,11 +2412,11 @@ msgstr "將 %3 做為線材 %1 載入（無法覆寫）。"
 
 msgctxt "@button"
 msgid "Load more"
-msgstr ""
+msgstr "載入更多"
 
 msgctxt "@button"
 msgid "Loading"
-msgstr ""
+msgstr "載入中"
 
 msgctxt "@action:warning"
 msgid "Loading a project will clear all models on the build plate."
@@ -2440,7 +2440,7 @@ msgstr "正在載入..."
 
 msgctxt "@title"
 msgid "Loading..."
-msgstr ""
+msgstr "載入中..."
 
 msgctxt "@label:category menu label"
 msgid "Local printers"
@@ -2488,27 +2488,27 @@ msgstr "發送檔案之前，請確保 G-code 適用於目前印表機和印表�
 
 msgctxt "@item:inlistbox"
 msgid "Makerbot Printfile"
-msgstr ""
+msgstr "Makerbot 列印檔案"
 
 msgctxt "name"
 msgid "Makerbot Printfile Writer"
-msgstr ""
+msgstr "Makerbot 列印檔案寫入器"
 
 msgctxt "@item:inlistbox"
 msgid "Makerbot Replicator+ Printfile"
-msgstr ""
+msgstr "Makerbot Replicator+ 列印檔案"
 
 msgctxt "@item:inlistbox"
 msgid "Makerbot Sketch Printfile"
-msgstr ""
+msgstr "Makerbot Sketch 列印檔案"
 
 msgctxt "@error"
 msgid "MakerbotWriter could not save to the designated path."
-msgstr ""
+msgstr "MakerbotWriter 無法儲存至指定路徑。"
 
 msgctxt "@error:not supported"
 msgid "MakerbotWriter does not support text mode."
-msgstr ""
+msgstr "MakerbotWriter 不支援文字模式。"
 
 msgctxt "@action:inmenu"
 msgid "Manage Materials..."
@@ -2536,15 +2536,15 @@ msgstr "使用瀏覽器管理"
 
 msgctxt "@header"
 msgid "Manage packages"
-msgstr ""
+msgstr "管理套件"
 
 msgctxt "@info:tooltip"
 msgid "Manage packages"
-msgstr ""
+msgstr "管理套件"
 
 msgctxt "@action"
 msgid "Manage print jobs"
-msgstr ""
+msgstr "管理列印工作"
 
 msgctxt "@label link to Connect and Cloud interfaces"
 msgid "Manage printer"
@@ -2556,15 +2556,15 @@ msgstr "管理印表機"
 
 msgctxt "@text"
 msgid "Manage your UltiMaker Cura plugins and material profiles here. Make sure to keep your plugins up to date and backup your setup regularly."
-msgstr ""
+msgstr "在此管理您的 UltiMaker Cura 外掛程式與材料設定檔。請確保外掛程式保持最新，並定期備份您的設定。"
 
 msgctxt "description"
 msgid "Manages extensions to the application and allows browsing extensions from the UltiMaker website."
-msgstr ""
+msgstr "管理應用程式的擴充功能，並允許從 UltiMaker 網站瀏覽擴充功能。"
 
 msgctxt "description"
 msgid "Manages network connections to UltiMaker networked printers."
-msgstr ""
+msgstr "管理與 UltiMaker 網路印表機的網路連線。"
 
 msgctxt "@label"
 msgid "Manufacturer"
@@ -2572,7 +2572,7 @@ msgstr "製造商"
 
 msgctxt "@label"
 msgid "Mark as"
-msgstr ""
+msgstr "標記為"
 
 msgctxt "@action:button"
 msgid "Marketplace"
@@ -2584,11 +2584,11 @@ msgstr "市集"
 
 msgctxt "name"
 msgid "Marketplace"
-msgstr ""
+msgstr "市集"
 
 msgctxt "@action:button"
 msgid "Material"
-msgstr ""
+msgstr "材料"
 
 msgctxt "@action:label"
 msgid "Material"
@@ -2616,7 +2616,7 @@ msgstr "線材類型"
 
 msgctxt "@title"
 msgid "Material color picker"
-msgstr ""
+msgstr "材料顏色選擇器"
 
 msgctxt "@label"
 msgid "Material estimation"
@@ -2636,7 +2636,7 @@ msgstr "線材"
 
 msgctxt "@button"
 msgid "Materials"
-msgstr ""
+msgstr "材料"
 
 msgctxt "@title:tab"
 msgid "Materials"
@@ -2644,7 +2644,7 @@ msgstr "線材"
 
 msgctxt "@label"
 msgid "Materials compatible with active printer:"
-msgstr ""
+msgstr "與使用中印表機相容的材料："
 
 msgctxt "@label"
 msgid "Mesh Type"
@@ -2692,7 +2692,7 @@ msgstr "從Ultimaker Digital Factory中監控我的列印機."
 
 msgctxt "@info"
 msgid "Monitor your printers from everywhere using Ultimaker Digital Factory"
-msgstr ""
+msgstr "使用 Ultimaker Digital Factory 隨處監控您的印表機"
 
 msgctxt "@title:window"
 msgid "More information on anonymous data collection"
@@ -2725,7 +2725,7 @@ msgstr[0] "複製所選模型"
 
 msgctxt "@info"
 msgid "Multiply selected item and place them in a grid of build plate."
-msgstr ""
+msgstr "複製所選項目並將它們放置在底板的格線中。"
 
 msgctxt "@info:status"
 msgid "Multiplying and placing objects"
@@ -2757,11 +2757,11 @@ msgstr "新的%s軟體已可使用"
 
 msgctxt "@textfield:placeholder"
 msgid "New Custom Profile"
-msgstr ""
+msgstr "新的自訂設定檔"
 
 msgctxt "@label"
 msgid "New UltiMaker printers can be connected to Digital Factory and monitored remotely."
-msgstr ""
+msgstr "新的 UltiMaker 印表機可連線至 Digital Factory 並進行遠端監控。"
 
 msgctxt "@info Don't translate {machine_name}, since it gets replaced by a printer name!"
 msgid "New features or bug-fixes may be available for your {machine_name}! If you haven't done so already, it is recommended to update the firmware on your printer to version {latest_version}."
@@ -2774,7 +2774,7 @@ msgstr "新線材資料安裝"
 msgctxt "info:status"
 msgid "New printer detected from your Ultimaker account"
 msgid_plural "New printers detected from your Ultimaker account"
-msgstr[0] ""
+msgstr[0] "從您的 Ultimaker 帳戶偵測到新的印表機"
 
 msgctxt "@title:window"
 msgid "New project"
@@ -2790,19 +2790,19 @@ msgstr "下一步"
 
 msgctxt "@info:title"
 msgid "Nightly build"
-msgstr ""
+msgstr "每夜建置版本"
 
 msgctxt "@info"
 msgid "No"
-msgstr ""
+msgstr "否"
 
 msgctxt "@info"
 msgid "No compatibility information"
-msgstr ""
+msgstr "無相容性資訊"
 
 msgctxt "@description"
 msgid "No compatible printers, that are currently online, were found."
-msgstr ""
+msgstr "找不到目前在線的相容印表機。"
 
 msgctxt "@label"
 msgid "No cost estimation available"
@@ -2822,7 +2822,7 @@ msgstr "沒有列印層可顯示"
 
 msgctxt "@message"
 msgid "No more results to load"
-msgstr ""
+msgstr "沒有更多結果可載入"
 
 msgctxt "@error:zip"
 msgid "No permission to write the workspace here."
@@ -2838,19 +2838,19 @@ msgstr "在你的帳號未發現任何印表機？"
 
 msgctxt "@message:text %1 is the name the printer uses for 'nozzle'."
 msgid "No profiles are available for the selected material/%1 configuration. Please change your configuration."
-msgstr ""
+msgstr "所選材料/%1 設定沒有可用的設定檔。請變更您的設定。"
 
 msgctxt "@message"
 msgid "No results found with current filter"
-msgstr ""
+msgstr "目前的篩選條件沒有找到結果"
 
 msgctxt "@info:status"
 msgid "No settings have been changed from the active profile defaults."
-msgstr ""
+msgstr "使用中設定檔的預設設定未有任何變更。"
 
 msgctxt "@label"
 msgid "No specific value has been set"
-msgstr ""
+msgstr "未設定特定值"
 
 msgctxt "@label"
 msgid "No time estimation available"
@@ -2858,11 +2858,11 @@ msgstr "沒有時間估計"
 
 msgctxt "@button"
 msgid "Non UltiMaker printer"
-msgstr ""
+msgstr "非 UltiMaker 印表機"
 
 msgctxt "@info No materials"
 msgid "None"
-msgstr ""
+msgstr "無"
 
 msgctxt "@label"
 msgid "Normal model"
@@ -2886,7 +2886,7 @@ msgstr "不覆寫"
 
 msgctxt "@label"
 msgid "Not retracted"
-msgstr ""
+msgstr "未回抽"
 
 msgctxt "@info:not supported profile"
 msgid "Not supported"
@@ -2894,7 +2894,7 @@ msgstr "不支援"
 
 msgctxt "@label"
 msgid "Not yet initialized"
-msgstr ""
+msgstr "尚未初始化"
 
 msgctxt "@info:status"
 msgid "Nothing is shown because you need to slice first."
@@ -2958,7 +2958,7 @@ msgstr "一次只能載入一個 G-code 檔案。{0} 已跳過匯入"
 
 msgctxt "@message"
 msgid "Oops! We encountered an unexpected error during your slicing process. Rest assured, we've automatically received the crash logs for analysis, if you have not disabled data sharing in your preferences. To assist us further, consider sharing your project details on our issue tracker."
-msgstr ""
+msgstr "哎呀！切片過程中發生未預期的錯誤。請放心，若您未在偏好設定中停用資料分享，我們已自動收到當機記錄以供分析。若要進一步協助我們，請考慮在我們的錯誤追蹤系統上分享您的專案詳細資訊。"
 
 msgctxt "@action:button"
 msgid "Open"
@@ -2974,7 +2974,7 @@ msgstr "打開壓縮的三角面網格"
 
 msgctxt "@action:inmenu menubar:help"
 msgid "Open Cura Log File"
-msgstr ""
+msgstr "開啟 Cura 記錄檔"
 
 msgctxt "@title:window"
 msgid "Open File(s)"
@@ -2994,19 +2994,19 @@ msgstr "開啟專案檔案"
 
 msgctxt "@title:window Don't translate 'Universal Cura Project'"
 msgid "Open Universal Cura Project (UCP)"
-msgstr ""
+msgstr "開啟 Universal Cura Project (UCP)"
 
 msgctxt "@title:window Don't translate 'Universal Cura Project'"
 msgid "Open Universal Cura Project (UCP) file"
-msgstr ""
+msgstr "開啟 Universal Cura Project (UCP) 檔案"
 
 msgctxt "@action:label"
 msgid "Open With"
-msgstr ""
+msgstr "開啟方式"
 
 msgctxt "@action:button"
 msgid "Open as UCP"
-msgstr ""
+msgstr "以 UCP 開啟"
 
 msgctxt "@action:button"
 msgid "Open as project"
@@ -3018,7 +3018,7 @@ msgstr "開啟檔案"
 
 msgctxt "@action:button"
 msgid "Open project anyway"
-msgstr ""
+msgstr "仍要開啟專案"
 
 msgctxt "@title:window"
 msgid "Open project file"
@@ -3034,7 +3034,7 @@ msgstr "開啟並儲存檔案"
 
 msgctxt "@header"
 msgid "Optimized for Air Manager"
-msgstr ""
+msgstr "已針對 Air Manager 最佳化"
 
 msgctxt "@label"
 msgid "Origin at center"
@@ -3057,7 +3057,7 @@ msgstr "與此模型重疊的其他模型已被更改。"
 
 msgctxt "@label"
 msgid "Other printers"
-msgstr ""
+msgstr "其他印表機"
 
 msgctxt "@tooltip"
 msgid "Outer Wall"
@@ -3065,15 +3065,15 @@ msgstr "外壁"
 
 msgctxt "@label"
 msgid "Outer wall"
-msgstr ""
+msgstr "外壁"
 
 msgctxt "@label"
 msgid "Outer wall - Bridging"
-msgstr ""
+msgstr "外壁 - 橋接"
 
 msgctxt "@label"
 msgid "Outer wall - Overhanging"
-msgstr ""
+msgstr "外壁 - 懸垂"
 
 msgctxt "@label"
 msgid "Overlaps with this model are not supported."
@@ -3094,7 +3094,7 @@ msgstr[0] "覆寫 %1 設定。"
 
 msgctxt "@label:category menu label"
 msgid "Overview"
-msgstr ""
+msgstr "總覽"
 
 msgctxt "@title:menu menubar:toplevel"
 msgid "P&references"
@@ -3106,31 +3106,31 @@ msgstr "PNG 圖片"
 
 msgctxt "@header"
 msgid "Package details"
-msgstr ""
+msgstr "套件詳細資訊"
 
 msgctxt "@action:button"
 msgid "Paint"
-msgstr ""
+msgstr "塗繪"
 
 msgctxt "@info:tooltip"
 msgid "Paint Model"
-msgstr ""
+msgstr "塗繪模型"
 
 msgctxt "name"
 msgid "Paint Tools"
-msgstr ""
+msgstr "塗繪工具"
 
 msgctxt "@tooltip"
 msgid "Paint on model to select the material to be used"
-msgstr ""
+msgstr "在模型上塗繪以選擇要使用的材料"
 
 msgctxt "@item:inmenu"
 msgid "Paint view"
-msgstr ""
+msgstr "塗繪檢視"
 
 msgctxt "@label"
 msgid "Painting is not available on this device. Your graphics card or drivers do not fully support it. Updating your graphics drivers may enable this feature."
-msgstr ""
+msgstr "此裝置無法使用塗繪功能。您的顯示卡或驅動程式未完全支援。更新顯示卡驅動程式可能啟用此功能。"
 
 msgctxt "@info:status"
 msgid "Parsing G-code"
@@ -3138,7 +3138,7 @@ msgstr "正在解析 G-code"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Paste from clipboard"
-msgstr ""
+msgstr "從剪貼簿貼上"
 
 msgctxt "@label"
 msgid "Pause"
@@ -3177,7 +3177,7 @@ msgstr "透視"
 
 msgctxt "@action:label"
 msgid "Placement"
-msgstr ""
+msgstr "放置"
 
 msgctxt "@info:title"
 msgid "Placing Object"
@@ -3229,11 +3229,11 @@ msgstr "請為此參數提供一個名字。"
 
 msgctxt "@info"
 msgid "Please provide a new name."
-msgstr ""
+msgstr "請提供新名稱。"
 
 msgctxt "@text"
 msgid "Please read and agree with the plugin licence."
-msgstr ""
+msgstr "請閱讀並同意外掛程式授權。"
 
 msgctxt "@label:MonitorStatus"
 msgid "Please remove the print"
@@ -3259,7 +3259,7 @@ msgstr "請登入以取得 UltiMaker Cura Enterprise 驗証的外掛及線材"
 
 msgctxt "@info:tooltip"
 msgid "Please sign in to your UltiMaker account to allow sending non-anonymous data."
-msgstr ""
+msgstr "請登入您的 UltiMaker 帳戶，以允許傳送非匿名資料。"
 
 msgctxt "@action:button"
 msgid "Please sync the material profiles with your printers before starting to print."
@@ -3279,7 +3279,7 @@ msgstr "外掛授權協議"
 
 msgctxt "@button"
 msgid "Plugin license agreement"
-msgstr ""
+msgstr "外掛程式授權協議"
 
 msgctxt "@backuplist:label"
 msgid "Plugins"
@@ -3287,7 +3287,7 @@ msgstr "外掛"
 
 msgctxt "@button"
 msgid "Plugins"
-msgstr ""
+msgstr "外掛程式"
 
 msgctxt "@item:inmenu"
 msgid "Post Processing"
@@ -3311,11 +3311,11 @@ msgstr "預熱"
 
 msgctxt "@title:window"
 msgid "Preferences"
-msgstr ""
+msgstr "偏好設定"
 
 msgctxt "@action:button"
 msgid "Preferred"
-msgstr ""
+msgstr "首選"
 
 msgctxt "@item:inmenu"
 msgid "Prepare"
@@ -3327,7 +3327,7 @@ msgstr "準備介面"
 
 msgctxt "@label"
 msgid "Preparing model for painting..."
-msgstr ""
+msgstr "正在準備模型以進行塗繪..."
 
 msgctxt "@label:MonitorStatus"
 msgid "Preparing..."
@@ -3359,11 +3359,11 @@ msgstr "裝填塔"
 
 msgctxt "@label"
 msgid "Prime tower"
-msgstr ""
+msgstr "擦拭塔"
 
 msgctxt "@label"
 msgid "Priming"
-msgstr ""
+msgstr "引料"
 
 msgctxt "@action:button"
 msgid "Print"
@@ -3389,7 +3389,7 @@ msgstr[0] "用 %1 列印所選模型"
 
 msgctxt "@label"
 msgid "Print Time Estimation Factor"
-msgstr ""
+msgstr "列印時間估算係數"
 
 msgctxt "@label"
 msgid "Print as support"
@@ -3457,7 +3457,7 @@ msgstr "透過雲端服務列印"
 
 msgctxt "@action:label"
 msgid "Print with"
-msgstr ""
+msgstr "列印方式"
 
 msgctxt "@title:tab"
 msgid "Printer"
@@ -3485,7 +3485,7 @@ msgstr "印表機不接受命令"
 
 msgctxt "@info:title"
 msgid "Printer inactive"
-msgstr ""
+msgstr "印表機未啟用"
 
 msgctxt "@label"
 msgid "Printer name"
@@ -3501,7 +3501,7 @@ msgstr "印表機設定"
 
 msgctxt "@info:tooltip"
 msgid "Printer settings will be updated to match the settings saved with the project."
-msgstr ""
+msgstr "印表機設定將更新為與專案一同儲存的設定相符。"
 
 msgctxt "@title:tab"
 msgid "Printers"
@@ -3529,7 +3529,7 @@ msgstr "列印時間"
 
 msgctxt "@info:tooltip"
 msgid "Printing via USB-cable does not work with all printers and scanning for ports can interfere with other connected serial devices (ex: earbuds). It is no longer 'Automatically Enabled' for new Cura installations. If you wish to use USB Printing then enable it by checking the box and then restarting Cura. Please Note: USB Printing is no longer maintained. It will either work with your computer/printer combination, or it won't."
-msgstr ""
+msgstr "透過 USB 連接線列印並非適用於所有印表機，掃描連接埠可能會干擾其他已連線的序列裝置（例如耳機）。新安裝的 Cura 不再「自動啟用」此功能。若要使用 USB 列印，請勾選方塊後重新啟動 Cura。請注意：USB 列印已不再維護。它可能適用於您的電腦/印表機組合，也可能不適用。"
 
 msgctxt "@label:MonitorStatus"
 msgid "Printing..."
@@ -3589,7 +3589,7 @@ msgstr "列印參數"
 
 msgctxt "@label"
 msgid "Profiles compatible with active printer:"
-msgstr ""
+msgstr "與使用中印表機相容的設定檔："
 
 msgctxt "@info:status Don't translate the XML tags <filename> or <message>!"
 msgid "Project file <filename>{0}</filename> contains an unknown machine type <message>{1}</message>. Cannot import the machine. Models will be imported instead."
@@ -3673,7 +3673,7 @@ msgstr "提供對讀取 AMF 格式檔案的支援。"
 
 msgctxt "description"
 msgid "Provides support for reading Ultimaker Format Packages."
-msgstr ""
+msgstr "提供讀取 Ultimaker 格式套件的支援。"
 
 msgctxt "description"
 msgid "Provides support for reading X3D files."
@@ -3685,15 +3685,15 @@ msgstr "提供讀取模型檔案的支援。"
 
 msgctxt "description"
 msgid "Provides support for writing 3MF and UCP files."
-msgstr ""
+msgstr "提供寫入 3MF 與 UCP 檔案的支援。"
 
 msgctxt "description"
 msgid "Provides support for writing MakerBot Format Packages."
-msgstr ""
+msgstr "提供寫入 MakerBot 格式套件的支援。"
 
 msgctxt "description"
 msgid "Provides support for writing Ultimaker Format Packages."
-msgstr ""
+msgstr "提供寫入 Ultimaker 格式套件的支援。"
 
 msgctxt "description"
 msgid "Provides the Per Model Settings."
@@ -3709,11 +3709,11 @@ msgstr "提供連結到 Cura 切片引擎後台。"
 
 msgctxt "description"
 msgid "Provides the paint tools."
-msgstr ""
+msgstr "提供塗繪工具。"
 
 msgctxt "description"
 msgid "Provides the preview of sliced layerdata."
-msgstr ""
+msgstr "提供切片圖層資料的預覽。"
 
 msgctxt "@label"
 msgid "PyQt version"
@@ -3753,23 +3753,23 @@ msgstr "推薦"
 
 msgctxt "@label"
 msgid "Recommended print settings"
-msgstr ""
+msgstr "建議的列印設定"
 
 msgctxt "@info %1 is the name of a profile"
 msgid "Recommended settings (for <b>%1</b>) were altered."
-msgstr ""
+msgstr "建議設定（適用於 <b>%1</b>）已變更。"
 
 msgctxt "@action:button"
 msgid "Redo Stroke (Ctrl+Shift+L)"
-msgstr ""
+msgstr "重做筆畫 (Ctrl+Shift+L)"
 
 msgctxt "@tooltip"
 msgid "Refine seam placement by defining preferred/avoidance areas"
-msgstr ""
+msgstr "透過定義偏好／避開區域來微調接縫位置"
 
 msgctxt "@tooltip"
 msgid "Refine support placement by defining preferred/avoidance areas"
-msgstr ""
+msgstr "透過定義偏好／避開區域來微調支撐位置"
 
 msgctxt "@action:button"
 msgid "Refresh"
@@ -3789,7 +3789,7 @@ msgstr "重新載入清單"
 
 msgctxt "@button"
 msgid "Refreshing..."
-msgstr ""
+msgstr "重新整理中..."
 
 msgctxt "@label"
 msgid "Release Notes"
@@ -3817,7 +3817,7 @@ msgstr "移除"
 
 msgctxt "@action:menu"
 msgid "Remove from visible settings"
-msgstr ""
+msgstr "從可見設定中移除"
 
 msgctxt "@action:button"
 msgid "Remove printers"
@@ -3833,7 +3833,7 @@ msgstr "重命名"
 
 msgctxt "@title:window"
 msgid "Rename"
-msgstr ""
+msgstr "重新命名"
 
 msgctxt "@title:window"
 msgid "Rename Profile"
@@ -3869,11 +3869,11 @@ msgstr "重置所有模型旋轉"
 
 msgctxt "@info"
 msgid "Reset to defaults."
-msgstr ""
+msgstr "重設為預設值。"
 
 msgctxt "@label"
 msgid "Resolution"
-msgstr ""
+msgstr "解析度"
 
 msgctxt "@button"
 msgid "Restore"
@@ -3901,11 +3901,11 @@ msgstr "正在繼續..."
 
 msgctxt "@label"
 msgid "Retracted"
-msgstr ""
+msgstr "已回抽"
 
 msgctxt "@label"
 msgid "Retracting"
-msgstr ""
+msgstr "回抽中"
 
 msgctxt "@tooltip"
 msgid "Retractions"
@@ -3913,7 +3913,7 @@ msgstr "回抽"
 
 msgctxt "@button"
 msgid "Retry?"
-msgstr ""
+msgstr "重試？"
 
 msgctxt "@action:inmenu menubar:view"
 msgid "Right Side View"
@@ -3929,7 +3929,7 @@ msgstr "安全移除硬體"
 
 msgctxt "@button"
 msgid "Safety datasheet"
-msgstr ""
+msgstr "安全資料表"
 
 msgctxt "@action:button"
 msgid "Save"
@@ -3937,19 +3937,19 @@ msgstr "儲存"
 
 msgctxt "@option"
 msgid "Save Cura project"
-msgstr ""
+msgstr "儲存 Cura 專案"
 
 msgctxt "@option"
 msgid "Save Cura project and .makerbot print file"
-msgstr ""
+msgstr "儲存 Cura 專案和 .makerbot 列印檔案"
 
 msgctxt "@option"
 msgid "Save Cura project and .ufp print file"
-msgstr ""
+msgstr "儲存 Cura 專案和 .ufp 列印檔案"
 
 msgctxt "@title:window"
 msgid "Save Custom Profile"
-msgstr ""
+msgstr "儲存自訂設定檔"
 
 msgctxt "@title:window"
 msgid "Save Project"
@@ -3961,19 +3961,19 @@ msgstr "儲存專案."
 
 msgctxt "@action:button"
 msgid "Save as new custom profile"
-msgstr ""
+msgstr "另存為新的自訂設定檔"
 
 msgctxt "@action:button"
 msgid "Save changes"
-msgstr ""
+msgstr "儲存變更"
 
 msgctxt "@button"
 msgid "Save new profile"
-msgstr ""
+msgstr "儲存新設定檔"
 
 msgctxt "@action:button"
 msgid "Save project"
-msgstr ""
+msgstr "儲存專案"
 
 msgctxt "@text"
 msgid "Save the .umm file on a USB stick."
@@ -4009,19 +4009,19 @@ msgstr "縮小過大模型"
 
 msgctxt "@action:button"
 msgid "Seam"
-msgstr ""
+msgstr "接縫"
 
 msgctxt "@placeholder"
 msgid "Search"
-msgstr ""
+msgstr "搜尋"
 
 msgctxt "@label:textbox"
 msgid "Search Printer"
-msgstr ""
+msgstr "搜尋印表機"
 
 msgctxt "@info"
 msgid "Search in the browser"
-msgstr ""
+msgstr "在瀏覽器中搜尋"
 
 msgctxt "@label:textbox"
 msgid "Search settings"
@@ -4033,15 +4033,15 @@ msgstr "選擇所有模型"
 
 msgctxt "@title:window"
 msgid "Select Default Load Folder"
-msgstr ""
+msgstr "選擇預設載入資料夾"
 
 msgctxt "@title:window"
 msgid "Select Default Save Folder"
-msgstr ""
+msgstr "選擇預設儲存資料夾"
 
 msgctxt "@title:window"
 msgid "Select Printer"
-msgstr ""
+msgstr "選擇印表機"
 
 msgctxt "@title:window"
 msgid "Select Settings to Customize for this model"
@@ -4049,11 +4049,11 @@ msgstr "選擇對此模型的自訂設定"
 
 msgctxt "@label"
 msgid "Select a single ungrouped model to start painting"
-msgstr ""
+msgstr "選擇單一未群組的模型以開始繪製"
 
 msgctxt "@text"
 msgid "Select and install material profiles optimised for your UltiMaker 3D printers."
-msgstr ""
+msgstr "選擇並安裝針對您的 UltiMaker 3D 印表機最佳化的材料設定檔。"
 
 msgctxt "@label"
 msgid "Select configuration"
@@ -4069,7 +4069,7 @@ msgstr "模型載入後選擇模型"
 
 msgctxt "@tooltip"
 msgid "Select neighboring faces whose angle differs by no more than this value."
-msgstr ""
+msgstr "選擇角度差不超過此值的相鄰面。"
 
 msgctxt "@action:button"
 msgid "Select settings"
@@ -4077,7 +4077,7 @@ msgstr "選擇設定"
 
 msgctxt "@tooltip"
 msgid "Select the size of the brush for painting."
-msgstr ""
+msgstr "選擇繪製用筆刷的大小。"
 
 msgctxt "@action"
 msgid "Select upgrades"
@@ -4105,15 +4105,15 @@ msgstr "傳送錯誤報告給 UltiMaker"
 
 msgctxt "@info:tooltip"
 msgid "Send crash reports with your registered UltiMaker account name and the project name to UltiMaker Sentry. No actual model data is being send."
-msgstr ""
+msgstr "將包含您註冊的 UltiMaker 帳號名稱和專案名稱的當機報告傳送至 UltiMaker Sentry。不會傳送任何實際模型資料。"
 
 msgctxt "@info:tooltip"
 msgid "Send crash reports without any personally identifiable information or models data to UltiMaker."
-msgstr ""
+msgstr "將不含任何個人識別資訊或模型資料的當機報告傳送至 UltiMaker。"
 
 msgctxt "@option:check"
 msgid "Send engine crash reports"
-msgstr ""
+msgstr "傳送引擎當機報告"
 
 msgctxt "@action:button"
 msgid "Send report"
@@ -4165,7 +4165,7 @@ msgstr "設定"
 
 msgctxt "@action:label"
 msgid "Settings Loaded from UCP file"
-msgstr ""
+msgstr "從 UCP 檔案載入的設定"
 
 msgctxt "@info:message Followed by a list of settings."
 msgid "Settings have been changed to match the current availability of extruders:"
@@ -4185,7 +4185,7 @@ msgstr "外殼"
 
 msgctxt "@action:label"
 msgid "Shell Thickness"
-msgstr ""
+msgstr "外殼厚度"
 
 msgctxt "@info:tooltip"
 msgid "Should Cura check for updates when the program is started?"
@@ -4237,11 +4237,11 @@ msgstr "從桌面或外部程式開啟檔案時，使用同一 Cura 視窗嗎？
 
 msgctxt "@info:tooltip"
 msgid "Should slicing crashes be automatically reported to Ultimaker? Note, no models, IP addresses or other personally identifiable information is sent or stored, unless you give explicit permission."
-msgstr ""
+msgstr "是否應自動向 Ultimaker 報告切片當機？請注意，除非您明確許可，否則不會傳送或儲存任何模型、IP 位址或其他個人識別資訊。"
 
 msgctxt "@info:tooltip"
 msgid "Should the Y axis of the translate toolhandle be flipped? This will only affect model's Y coordinate, all other settings such as machine Printhead settings are unaffected and still behave as before."
-msgstr ""
+msgstr "是否應翻轉平移工具手柄的 Y 軸？這只會影響模型的 Y 座標，其他所有設定（例如機器列印頭設定）不受影響，仍維持原有行為。"
 
 msgctxt "@info:tooltip"
 msgid "Should the build plate be cleared before loading a new model in the single instance of Cura?"
@@ -4265,11 +4265,11 @@ msgstr "顯示設定資料夾"
 
 msgctxt "@button"
 msgid "Show Custom"
-msgstr ""
+msgstr "顯示自訂"
 
 msgctxt "@action:inmenu"
 msgid "Show File Location"
-msgstr ""
+msgstr "顯示檔案位置"
 
 msgctxt "@action:inmenu menubar:help"
 msgid "Show Online &Documentation"
@@ -4281,11 +4281,11 @@ msgstr "顯示全部"
 
 msgctxt "@label"
 msgid "Show all connected printers"
-msgstr ""
+msgstr "顯示所有已連線的印表機"
 
 msgctxt "@info:tooltip"
 msgid "Show an icon and notifications in the system notification area."
-msgstr ""
+msgstr "在系統通知區顯示圖示和通知。"
 
 msgctxt "@info:tooltip"
 msgid "Show caution message in g-code reader."
@@ -4301,7 +4301,7 @@ msgstr "顯示詳細的錯誤報告"
 
 msgctxt "@action:button"
 msgid "Show settings"
-msgstr ""
+msgstr "顯示設定"
 
 msgctxt "@option:check"
 msgid "Show summary dialog when saving project"
@@ -4309,7 +4309,7 @@ msgstr "儲存專案時顯示摘要對話框"
 
 msgctxt "@tooltip:button"
 msgid "Show your support for Cura with a donation."
-msgstr ""
+msgstr "透過捐款表達您對 Cura 的支持。"
 
 msgctxt "@button"
 msgid "Sign Out"
@@ -4329,11 +4329,11 @@ msgstr "登入"
 
 msgctxt "@info"
 msgid "Sign in into UltiMaker Digital Factory"
-msgstr ""
+msgstr "登入 UltiMaker Digital Factory"
 
 msgctxt "@button"
 msgid "Sign in to Digital Factory"
-msgstr ""
+msgstr "登入 Digital Factory"
 
 msgctxt "@label"
 msgid "Sign in to the UltiMaker platform"
@@ -4361,7 +4361,7 @@ msgstr "裙邊"
 
 msgctxt "@label"
 msgid "Skirt / Brim"
-msgstr ""
+msgstr "裙邊 / 邊緣"
 
 msgctxt "@button"
 msgid "Slice"
@@ -4415,15 +4415,15 @@ msgstr ""
 
 msgctxt "@info:status"
 msgid "Some of the packages used in the project file are currently not installed in Cura, this might produce undesirable print results. We highly recommend installing the all required packages from the Marketplace."
-msgstr ""
+msgstr "專案檔案中使用的某些套件目前未安裝在 Cura 中，這可能導致不理想的列印結果。強烈建議從 Marketplace 安裝所有必要的套件。"
 
 msgctxt "@info:title"
 msgid "Some required packages are not installed"
-msgstr ""
+msgstr "某些必要套件尚未安裝"
 
 msgctxt "@info %1 is the name of a profile"
 msgid "Some setting-values defined in <b>%1</b> were overridden."
-msgstr ""
+msgstr "<b>%1</b> 中定義的某些設定值已被覆寫。"
 
 msgctxt "@tooltip"
 msgid ""
@@ -4437,7 +4437,7 @@ msgstr ""
 
 msgctxt "@action:label"
 msgid "Some settings from current profile were overwritten."
-msgstr ""
+msgstr "目前設定檔的某些設定已被覆寫。"
 
 msgctxt "@message"
 msgid "Something unexpected happened when trying to log in, please try again."
@@ -4453,7 +4453,7 @@ msgstr "出了些問題..."
 
 msgctxt "@option:check"
 msgid "Sort by installed"
-msgstr ""
+msgstr "依已安裝排序"
 
 msgctxt "@label:listbox"
 msgid "Speed"
@@ -4461,15 +4461,15 @@ msgstr "速度"
 
 msgctxt "@action:inmenu"
 msgid "Sponsor Cura"
-msgstr ""
+msgstr "贊助 Cura"
 
 msgctxt "@label:button"
 msgid "Sponsor Cura"
-msgstr ""
+msgstr "贊助 Cura"
 
 msgctxt "@action:button"
 msgid "Square"
-msgstr ""
+msgstr "方形"
 
 msgctxt "@option:radio"
 msgid "Stable and Beta releases"
@@ -4497,7 +4497,7 @@ msgstr "起始 G-code"
 
 msgctxt "@label"
 msgid "Start GCode must be first"
-msgstr ""
+msgstr "起始 GCode 必須排在最前面"
 
 msgctxt "@label"
 msgid "Start the slicing process"
@@ -4509,11 +4509,11 @@ msgstr "啟動"
 
 msgctxt "@text"
 msgid "Streamline your workflow and customize your UltiMaker Cura experience with plugins contributed by our amazing community of users."
-msgstr ""
+msgstr "使用我們出色的使用者社群提供的外掛，簡化您的工作流程並自訂您的 UltiMaker Cura 使用體驗。"
 
 msgctxt "@label"
 msgid "Strength"
-msgstr ""
+msgstr "強度"
 
 msgctxt "description"
 msgid "Submits anonymous slice info. Can be disabled through preferences."
@@ -4533,11 +4533,11 @@ msgstr "已成功匯入列印參數 {0}。"
 
 msgctxt "@action:label"
 msgid "Suggested Material settings"
-msgstr ""
+msgstr "建議的材料設定"
 
 msgctxt "@action:label"
 msgid "Suggested Profile settings"
-msgstr ""
+msgstr "建議的設定檔設定"
 
 msgctxt "@action:title"
 msgid "Summary - Cura Project"
@@ -4545,15 +4545,15 @@ msgstr "摘要 - Cura 專案"
 
 msgctxt "@action:title Don't translate 'Universal Cura Project'"
 msgid "Summary - Open Universal Cura Project (UCP)"
-msgstr ""
+msgstr "摘要 - 開啟 Universal Cura Project (UCP)"
 
 msgctxt "@action:title Don't translate 'Universal Cura Project'"
 msgid "Summary - Universal Cura Project"
-msgstr ""
+msgstr "摘要 - Universal Cura Project"
 
 msgctxt "@action:button"
 msgid "Support"
-msgstr ""
+msgstr "支撐"
 
 msgctxt "@label"
 msgid "Support"
@@ -4581,15 +4581,15 @@ msgstr "支撐介面"
 
 msgctxt "@action:label"
 msgid "Support Structure"
-msgstr ""
+msgstr "支撐結構"
 
 msgctxt "@label"
 msgid "Support for the model is currently off, turn auto-support on."
-msgstr ""
+msgstr "模型的支撐目前已關閉，請開啟自動支撐。"
 
 msgctxt "@label"
 msgid "Support interface"
-msgstr ""
+msgstr "支撐介面"
 
 msgctxt "@action:button"
 msgid "Sync"
@@ -4605,7 +4605,7 @@ msgstr "透過USB同步您的線材設定檔"
 
 msgctxt "@action:button"
 msgid "Sync materials"
-msgstr ""
+msgstr "同步材料"
 
 msgctxt "@button"
 msgid "Sync materials with USB"
@@ -4621,7 +4621,7 @@ msgstr "同步印表機線材設定"
 
 msgctxt "@action:button"
 msgid "Sync with Printers"
-msgstr ""
+msgstr "與印表機同步"
 
 msgctxt "@button"
 msgid "Syncing"
@@ -4637,7 +4637,7 @@ msgstr "系統資訊"
 
 msgctxt "@button"
 msgid "Technical datasheet"
-msgstr ""
+msgstr "技術資料表"
 
 msgctxt "@info:tooltip"
 msgid "The amount of smoothing to apply to the image."
@@ -4645,7 +4645,7 @@ msgstr "影像平滑程度。"
 
 msgctxt "annealing intent description"
 msgid "The annealing profile requires post-processing in an oven after the print is finished. This profile retains the dimensional accuracy of the printed part after annealing and improves strength, stiffness, and thermal resistance."
-msgstr ""
+msgstr "退火設定檔需要在列印完成後於烤箱中進行後處理。此設定檔可在退火後保留列印零件的尺寸精度，並提高強度、剛性和耐熱性。"
 
 msgctxt "@label"
 msgid "The assigned printer, %1, requires the following configuration change:"
@@ -4658,7 +4658,7 @@ msgstr "備份超過了最大檔案大小。"
 
 msgctxt "default intent description"
 msgid "The balanced profile is designed to strike a balance between productivity, surface quality, mechanical properties and dimensional accuracy."
-msgstr ""
+msgstr "平衡設定檔旨在於生產力、表面品質、機械性質和尺寸精度之間取得平衡。"
 
 msgctxt "@info:tooltip"
 msgid "The base height from the build plate in millimeters."
@@ -4702,11 +4702,11 @@ msgstr "此加熱頭的目前溫度。"
 
 msgctxt "@info:tooltip"
 msgid "The default folder to open when loading files."
-msgstr ""
+msgstr "載入檔案時要開啟的預設資料夾。"
 
 msgctxt "@info:tooltip"
 msgid "The default folder to open when saving files."
-msgstr ""
+msgstr "儲存檔案時要開啟的預設資料夾。"
 
 msgctxt "@info:tooltip"
 msgid "The depth in millimeters on the build plate"
@@ -4722,7 +4722,7 @@ msgstr "工程參數是設計來列印較高精度和較小公差的功能性原
 
 msgctxt "@label"
 msgid "The extruder train to use for printing the support. This is used in multi-extrusion."
-msgstr ""
+msgstr "用於列印支撐的擠出機組。用於多重擠出。"
 
 msgctxt "@label Don't translate the XML tag <filename>!"
 msgid "The file <filename>{0}</filename> already exists. Are you sure you want to overwrite it?"
@@ -4759,7 +4759,7 @@ msgstr[0] "下列為啟用中的腳本："
 
 msgctxt "@label"
 msgid "The following settings define the strength of your part."
-msgstr ""
+msgstr "以下設定定義您零件的強度。"
 
 msgctxt "@info:status"
 msgid "The highlighted areas indicate either missing or extraneous surfaces. Fix your model and open it again into Cura."
@@ -4771,7 +4771,7 @@ msgstr "該擠出機中的線材。"
 
 msgctxt "@label:label Ultimaker Marketplace is a brand name, don't translate"
 msgid "The material package associated with the Cura project could not be found on the Ultimaker Marketplace. Use the partial material profile definition stored in the Cura project file at your own risk."
-msgstr ""
+msgstr "在 Ultimaker Marketplace 上找不到與 Cura 專案相關的材料套件。使用儲存在 Cura 專案檔案中的部分材料設定檔定義，風險自負。"
 
 msgctxt "@info:tooltip"
 msgid "The maximum distance of each pixel from \"Base.\""
@@ -4791,11 +4791,11 @@ msgstr "光線穿透 1mm 厚度列印件的百分比。降低此值可增加暗�
 
 msgctxt "@label:label Ultimaker Marketplace is a brand name, don't translate"
 msgid "The plugin associated with the Cura project could not be found on the Ultimaker Marketplace. As the plugin may be required to slice the project it might not be possible to correctly slice the file."
-msgstr ""
+msgstr "在 Ultimaker Marketplace 上找不到與 Cura 專案相關的外掛。由於切片專案可能需要該外掛，因此可能無法正確切片該檔案。"
 
 msgctxt "@info:title"
 msgid "The print job was successfully submitted"
-msgstr ""
+msgstr "列印工作已成功提交"
 
 msgctxt "@label"
 msgid "The printer %1 is assigned, but the job contains an unknown material configuration."
@@ -4811,7 +4811,7 @@ msgstr "該網路位址的印表機尚無回應。"
 
 msgctxt "@info:status"
 msgid "The printer is inactive and cannot accept a new print job."
-msgstr ""
+msgstr "印表機未啟用，無法接受新的列印工作。"
 
 msgctxt "@info:status"
 msgid "The printer is not connected."
@@ -4839,11 +4839,11 @@ msgstr "從Digital Factory的回應似乎遺漏重要資訊."
 
 msgctxt "@info:message"
 msgid "The send-print-job process was aborted. Please try again."
-msgstr ""
+msgstr "傳送列印工作的程序已中止。請再試一次。"
 
 msgctxt "@info:status"
 msgid "The source file could not be found. It may have been moved or deleted."
-msgstr ""
+msgstr "找不到來源檔案。它可能已被移動或刪除。"
 
 msgctxt "@tooltip"
 msgid "The target temperature of the heated bed. The bed will heat up or cool down towards this temperature. If this is 0, the bed heating is turned off."
@@ -4867,11 +4867,11 @@ msgstr "外觀參數是設計來列印較高品質形狀和表面的視覺性原
 
 msgctxt "@info:tooltip"
 msgid "The width in millimeters on the build plate"
-msgstr ""
+msgstr "底板寬度（毫米）"
 
 msgctxt "@label: Please keep the asterix, it's to indicate that a restart is needed."
 msgid "Theme (* restart required):"
-msgstr ""
+msgstr "主題 (* 需要重新啟動):"
 
 msgctxt "@info:status"
 msgid "There are no file formats available to write with!"
@@ -4915,11 +4915,11 @@ msgstr "由於無法識別 %1，因此無法使用此設定。 請連上 %2 下�
 
 msgctxt "@label"
 msgid "This configuration is not available because there is a mismatch or other problem with core-type %1. Please visit <a href='%2'>the support page</a> to check which cores this printer-type supports w.r.t. new slices."
-msgstr ""
+msgstr "此組態無法使用，因為核心類型 %1 不相符或有其他問題。請造訪 <a href='%2'>支援頁面</a>，查看此印表機類型在新切片方面支援哪些核心。"
 
 msgctxt "@text:window"
 msgid "This is a Cura Universal project file. Would you like to open it as a Cura Universal Project or import the models from it?"
-msgstr ""
+msgstr "這是 Cura Universal 專案檔案。您想將它作為 Cura Universal Project 開啟，還是從中匯入模型？"
 
 msgctxt "@text:window"
 msgid "This is a Cura project file. Would you like to open it as a project or import the models from it?"
@@ -4939,7 +4939,7 @@ msgstr "無法添加此印表機，因為它是未知的印表機，或者它不
 
 msgctxt "@status"
 msgid "This printer is deactivated and can not accept commands or jobs."
-msgstr ""
+msgstr "此印表機已停用，無法接受指令或工作。"
 
 msgctxt "info:status"
 msgid "This printer is not linked to the Digital Factory:"
@@ -4968,7 +4968,7 @@ msgstr "此列印參數使用印表機指定的預設值，因此在下面的清
 
 msgctxt "@label"
 msgid "This project contains materials or plugins that are currently not installed in Cura.<br/>Install the missing packages and reopen the project."
-msgstr ""
+msgstr "此專案包含目前未安裝在 Cura 中的材料或外掛。<br/>請安裝缺少的套件，然後重新開啟專案。"
 
 msgctxt "@label"
 msgid ""
@@ -4982,12 +4982,12 @@ msgstr ""
 
 msgctxt "@item:tooltip"
 msgid "This setting has been hidden by the active machine and will not be visible."
-msgstr ""
+msgstr "此設定已被目前的機器隱藏，將不會顯示。"
 
 msgctxt "@item:tooltip %1 is list of setting names"
 msgid "This setting has been hidden by the value of %1. Change the value of that setting to make this setting visible."
 msgid_plural "This setting has been hidden by the values of %1. Change the values of those settings to make this setting visible."
-msgstr[0] ""
+msgstr[0] "此設定已被 %1 的值隱藏。變更該設定的值即可顯示此設定。"
 
 msgctxt "@label"
 msgid "This setting is always shared between all extruders. Changing it here will change the value for all extruders."
@@ -5013,15 +5013,15 @@ msgstr "此設定是透過解決擠出機設定值衝突獲得："
 
 msgctxt "@tooltip Don't translate 'Universal Cura Project'"
 msgid "This setting may not perform well while exporting to Universal Cura Project, Users are asked to add it at their own risk."
-msgstr ""
+msgstr "匯出至 Universal Cura Project 時，此設定可能無法良好運作，使用者新增時風險自負。"
 
 msgctxt "@tooltip Don't translate 'Universal Cura Project'"
 msgid "This setting may not perform well while exporting to Universal Cura Project. Users are asked to add it at their own risk."
-msgstr ""
+msgstr "匯出至 Universal Cura Project 時，此設定可能無法良好運作。使用者新增時風險自負。"
 
 msgctxt "@info:warning"
 msgid "This version is not intended for production use. If you encounter any issues, please report them on our GitHub page, mentioning the full version {self.getVersion()}"
-msgstr ""
+msgstr "此版本並非供正式生產使用。如果您遇到任何問題，請在我們的 GitHub 頁面上回報，並註明完整版本 {self.getVersion()}"
 
 msgctxt "@label"
 msgid "Time estimation"
@@ -5061,7 +5061,7 @@ msgstr "頂 / 底層"
 
 msgctxt "@label"
 msgid "Top / Bottom - Bridging"
-msgstr ""
+msgstr "頂部 / 底部 - 橋接"
 
 msgctxt "@action:inmenu menubar:view"
 msgid "Top View"
@@ -5145,7 +5145,7 @@ msgstr "UltiMaker 帳號"
 
 msgctxt "@info"
 msgid "UltiMaker Certified Material"
-msgstr ""
+msgstr "UltiMaker 認證材料"
 
 msgctxt "@text:window"
 msgid "UltiMaker Cura collects anonymous data in order to improve the print quality and user experience. Below is an example of all the data that is shared:"
@@ -5161,19 +5161,19 @@ msgstr "UltiMaker 網絡連線"
 
 msgctxt "@info"
 msgid "UltiMaker Verified Package"
-msgstr ""
+msgstr "UltiMaker 已驗證套件"
 
 msgctxt "@info"
 msgid "UltiMaker Verified Plug-in"
-msgstr ""
+msgstr "UltiMaker 已驗證外掛"
 
 msgctxt "name"
 msgid "UltiMaker machine actions"
-msgstr ""
+msgstr "UltiMaker 機器操作"
 
 msgctxt "@button"
 msgid "UltiMaker printer"
-msgstr ""
+msgstr "UltiMaker 印表機"
 
 msgctxt "@label:button"
 msgid "UltiMaker support"
@@ -5197,13 +5197,13 @@ msgstr "無法在列印範圍內放下全部物件"
 
 msgctxt "@info:plugin_failed"
 msgid "Unable to find local EnginePlugin server executable for: {self._plugin_id}"
-msgstr ""
+msgstr "找不到本機 EnginePlugin 伺服器執行檔：{self._plugin_id}"
 
 msgctxt "@info:plugin_failed"
 msgid ""
 "Unable to kill running EnginePlugin: {self._plugin_id}\n"
 "Access is denied."
-msgstr ""
+msgstr "無法結束正在執行的 EnginePlugin：{self._plugin_id}\n存取被拒。"
 
 msgctxt "@info"
 msgid "Unable to reach the UltiMaker account server."
@@ -5215,11 +5215,11 @@ msgstr "無法讀取範例資料檔案."
 
 msgctxt "@info:status"
 msgid "Unable to send the model data to the engine. Please try again, or contact support."
-msgstr ""
+msgstr "無法將模型資料傳送至引擎。請再試一次，或聯絡支援人員。"
 
 msgctxt "@info:status"
 msgid "Unable to send the model data to the engine. Please try to use a less detailed model, or reduce the number of instances."
-msgstr ""
+msgstr "無法將模型資料傳送至引擎。請嘗試使用較不精細的模型，或減少實例數量。"
 
 msgctxt "@info:title"
 msgid "Unable to slice"
@@ -5251,7 +5251,7 @@ msgstr "無法開始新的登入程序。檢查是否有其他登入仍在進行
 
 msgctxt "@info:error"
 msgid "Unable to write to file: {0}"
-msgstr ""
+msgstr "無法寫入檔案：{0}"
 
 msgctxt "@label:status"
 msgid "Unavailable"
@@ -5263,7 +5263,7 @@ msgstr "無法使用的印表機"
 
 msgctxt "@action:button"
 msgid "Undo Stroke (Ctrl+L)"
-msgstr ""
+msgstr "復原筆畫 (Ctrl+L)"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Ungroup Models"
@@ -5271,19 +5271,19 @@ msgstr "取消模型群組"
 
 msgctxt "@button"
 msgid "Uninstall"
-msgstr ""
+msgstr "解除安裝"
 
 msgctxt "@title:column Unit of measurement"
 msgid "Unit"
-msgstr ""
+msgstr "單位"
 
 msgctxt "@item:inlistbox"
 msgid "Universal Cura Project"
-msgstr ""
+msgstr "Universal Cura Project"
 
 msgctxt "@action:description Don't translate 'Universal Cura Project'"
 msgid "Universal Cura Project files can be printed on different 3D printers while retaining positional data and selected settings. When exported, all models present on the build plate will be included along with their current position, orientation, and scale. You can also select which per-extruder or per-model settings should be included to ensure proper printing."
-msgstr ""
+msgstr "Universal Cura Project 檔案可在不同的 3D 印表機上列印，同時保留位置資料和選取的設定。匯出時，底板上的所有模型都會連同其目前位置、方向和比例一併包含。您也可以選擇要包含哪些每擠出機或每模型設定，以確保正確列印。"
 
 msgctxt "@label"
 msgid "Unknown"
@@ -5295,11 +5295,11 @@ msgstr "未知"
 
 msgctxt "@label:property"
 msgid "Unknown Author"
-msgstr ""
+msgstr "未知作者"
 
 msgctxt "@label:property"
 msgid "Unknown Package"
-msgstr ""
+msgstr "未知套件"
 
 msgctxt "@error:send"
 msgid "Unknown error code when uploading print job: {0}"
@@ -5327,11 +5327,11 @@ msgstr "無標題"
 
 msgctxt "@message:title"
 msgid "Unused Extruder(s)"
-msgstr ""
+msgstr "未使用的擠出機"
 
 msgctxt "@button"
 msgid "Update"
-msgstr ""
+msgstr "更新"
 
 msgctxt "@action"
 msgid "Update Firmware"
@@ -5343,19 +5343,19 @@ msgstr "更新韌體"
 
 msgctxt "@button"
 msgid "Update all"
-msgstr ""
+msgstr "全部更新"
 
 msgctxt "@label"
 msgid "Update all the Materials: %1 materials have a new version available."
-msgstr ""
+msgstr "更新所有材料：%1 種材料有新版本可用。"
 
 msgctxt "@label"
 msgid "Update all the Plugins: %1 plugins have a new version available."
-msgstr ""
+msgstr "更新所有外掛：%1 個外掛有新版本可用。"
 
 msgctxt "@label"
 msgid "Update all the packages: %1 packages have a new version available."
-msgstr ""
+msgstr "更新所有套件：%1 個套件有新版本可用。"
 
 msgctxt "@action:ComboBox Update/override existing profile"
 msgid "Update existing"
@@ -5363,11 +5363,11 @@ msgstr "更新已有設定"
 
 msgctxt "@action:tooltip"
 msgid "Update profile with current settings/overrides"
-msgstr ""
+msgstr "以目前設定／覆寫值更新設定檔"
 
 msgctxt "@action:button"
 msgid "Update profile."
-msgstr ""
+msgstr "更新設定檔。"
 
 msgctxt "@info:title"
 msgid "Update your printer"
@@ -5383,7 +5383,7 @@ msgstr "更新韌體中..."
 
 msgctxt "@button"
 msgid "Updating..."
-msgstr ""
+msgstr "更新中..."
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 2.1 to Cura 2.2."
@@ -5439,7 +5439,7 @@ msgstr "將設定從 Cura 4.11 版本升級至 4.12 版本。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 4.13 to Cura 5.0."
-msgstr ""
+msgstr "將組態從 Cura 4.13 升級至 Cura 5.0。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 4.2 to Cura 4.3."
@@ -5479,11 +5479,11 @@ msgstr "將設定從 Cura 4.9 版本升級至 4.10 版本。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.11 to Cura 5.12"
-msgstr ""
+msgstr "將組態從 Cura 5.11 升級至 Cura 5.12"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.12 to Cura 5.13"
-msgstr ""
+msgstr "將組態從 Cura 5.12 升級至 Cura 5.13"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.2 to Cura 5.3."
@@ -5491,23 +5491,23 @@ msgstr "將設定從 Cura 5.2 版本升級至 5.3 版本。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.3 to Cura 5.4."
-msgstr ""
+msgstr "將組態從 Cura 5.3 升級至 Cura 5.4。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.4 to Cura 5.5."
-msgstr ""
+msgstr "將組態從 Cura 5.4 升級至 Cura 5.5。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.6 to Cura 5.7."
-msgstr ""
+msgstr "將組態從 Cura 5.6 升級至 Cura 5.7。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.8 to Cura 5.9."
-msgstr ""
+msgstr "將組態從 Cura 5.8 升級至 Cura 5.9。"
 
 msgctxt "description"
 msgid "Upgrades configurations from Cura 5.9 to Cura 5.10"
-msgstr ""
+msgstr "將組態從 Cura 5.9 升級至 Cura 5.10"
 
 msgctxt "@action:button"
 msgid "Upload custom Firmware"
@@ -5523,7 +5523,7 @@ msgstr "正在上傳你的備份..."
 
 msgctxt "@option:check"
 msgid "Use a single instance of Cura (* restart required)"
-msgstr ""
+msgstr "使用單一 Cura 實例 (* 需要重新啟動)"
 
 msgctxt "@label"
 msgid "Use glue for better adhesion with this material combination."
@@ -5535,7 +5535,7 @@ msgstr "使用者授權"
 
 msgctxt "@title:column"
 msgid "Value"
-msgstr ""
+msgstr "值"
 
 msgctxt "name"
 msgid "Version Upgrade 2.1 to 2.2"
@@ -5591,7 +5591,7 @@ msgstr "升級版本 4.11 到 4.12"
 
 msgctxt "name"
 msgid "Version Upgrade 4.13 to 5.0"
-msgstr ""
+msgstr "版本升級 4.13 至 5.0"
 
 msgctxt "name"
 msgid "Version Upgrade 4.2 to 4.3"
@@ -5631,11 +5631,11 @@ msgstr "升級版本 4.9 到 4.10"
 
 msgctxt "name"
 msgid "Version Upgrade 5.11 to 5.12"
-msgstr ""
+msgstr "版本升級 5.11 至 5.12"
 
 msgctxt "name"
 msgid "Version Upgrade 5.12 to 5.13"
-msgstr ""
+msgstr "版本升級 5.12 至 5.13"
 
 msgctxt "name"
 msgid "Version Upgrade 5.2 to 5.3"
@@ -5643,27 +5643,27 @@ msgstr "升級版本 5.2 到 5.3"
 
 msgctxt "name"
 msgid "Version Upgrade 5.3 to 5.4"
-msgstr ""
+msgstr "版本升級 5.3 至 5.4"
 
 msgctxt "name"
 msgid "Version Upgrade 5.4 to 5.5"
-msgstr ""
+msgstr "版本升級 5.4 至 5.5"
 
 msgctxt "name"
 msgid "Version Upgrade 5.6 to 5.7"
-msgstr ""
+msgstr "版本升級 5.6 至 5.7"
 
 msgctxt "name"
 msgid "Version Upgrade 5.8 to 5.9"
-msgstr ""
+msgstr "版本升級 5.8 至 5.9"
 
 msgctxt "name"
 msgid "Version Upgrade 5.9 to 5.10"
-msgstr ""
+msgstr "版本升級 5.9 至 5.10"
 
 msgctxt "@button"
 msgid "View printers in Digital Factory"
-msgstr ""
+msgstr "在 Digital Factory 中查看印表機"
 
 msgctxt "@label"
 msgid "View type"
@@ -5683,7 +5683,7 @@ msgstr "顯示設定"
 
 msgctxt "@button"
 msgid "Visit plug-in website"
-msgstr ""
+msgstr "造訪外掛網站"
 
 msgctxt "@tooltip:button"
 msgid "Visit the UltiMaker website."
@@ -5703,7 +5703,7 @@ msgstr "等待雲端服務回應"
 
 msgctxt "@button"
 msgid "Waiting for new printers"
-msgstr ""
+msgstr "等待新印表機"
 
 msgctxt "@button"
 msgid "Want more?"
@@ -5731,15 +5731,15 @@ msgstr "網路攝影機無法從UltiMaker Cura中瀏覽，請點擊\"管理列�
 
 msgctxt "@button"
 msgid "Website"
-msgstr ""
+msgstr "網站"
 
 msgctxt "@label"
 msgid "What printer would you like to setup?"
-msgstr ""
+msgstr "您想設定哪一台印表機？"
 
 msgctxt "@info:tooltip"
 msgid "What type of camera navigation should be used?"
-msgstr ""
+msgstr "應使用哪種類型的攝影機導覽？"
 
 msgctxt "@info:tooltip"
 msgid "What type of camera rendering should be used?"
@@ -5767,7 +5767,7 @@ msgstr "當檢查更新時，只檢查正式版本."
 
 msgctxt "@info:tooltip"
 msgid "When enabled, file open and save dialogs will always start at the specified locations below. When disabled, dialogs remember the last folder you navigated to."
-msgstr ""
+msgstr "啟用時，開啟和儲存檔案的對話框一律會從下方指定的位置開始。停用時，對話框會記住您上次瀏覽的資料夾。"
 
 msgctxt "@info:tooltip"
 msgid "When you have made changes to a profile and switched to a different one, a dialog will be shown asking whether you want to keep your modifications or not, or you can choose a default behaviour and never show that dialog again."
@@ -5827,15 +5827,15 @@ msgstr "Y (深度)"
 
 msgctxt "@label"
 msgid "Y max ( '+' towards front)"
-msgstr ""
+msgstr "Y 最大值 ( '+' 朝前)"
 
 msgctxt "@label"
 msgid "Y min ( '-' towards back)"
-msgstr ""
+msgstr "Y 最小值 ( '-' 朝後)"
 
 msgctxt "@info"
 msgid "Yes"
-msgstr ""
+msgstr "是"
 
 msgctxt "@label"
 msgid ""
@@ -5870,7 +5870,7 @@ msgstr "你目前沒有任何備份。 使用「立即備份」按鈕建立一�
 
 msgctxt "@text:window, %1 is a profile name"
 msgid "You have customized some profile settings. Would you like to Keep these changed settings after switching profiles? Alternatively, you can discard the changes to load the defaults from '%1'."
-msgstr ""
+msgstr "您已自訂某些設定檔設定。切換設定檔後，是否要保留這些已變更的設定？或者，您可以捨棄變更，以從 '%1' 載入預設值。"
 
 msgctxt "@label"
 msgid "You need to accept the license to install the package"
@@ -5886,7 +5886,7 @@ msgstr "在復原備份之前，你需要重新啟動 Cura。 你想要現在關
 
 msgctxt "@info:status"
 msgid "You will receive a confirmation via email when the print job is approved"
-msgstr ""
+msgstr "列印工作核准後，您將收到電子郵件確認"
 
 msgctxt "@info:backup_status"
 msgid "Your backup has finished uploading."
@@ -5898,7 +5898,7 @@ msgstr "你目前的設定與選定的列印參數相匹配。"
 
 msgctxt "@info"
 msgid "Your new printer will automatically appear in Cura"
-msgstr ""
+msgstr "您的新印表機將自動出現在 Cura 中"
 
 msgctxt "@info:status"
 msgid ""
@@ -5926,7 +5926,7 @@ msgstr "正交透視不支援游標縮放功能。"
 
 msgctxt "@text Placeholder for the username if it has been deleted"
 msgid "deleted user"
-msgstr ""
+msgstr "已刪除的使用者"
 
 msgctxt "@item:inlistbox"
 msgid "glTF Binary"
@@ -5950,7 +5950,7 @@ msgstr "mm"
 
 msgctxt "@label"
 msgid "s"
-msgstr ""
+msgstr "s"
 
 msgctxt "@info:status"
 msgid "today"

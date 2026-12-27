@@ -31,11 +31,11 @@ msgstr "列印平台附著"
 
 msgctxt "command_line_settings label"
 msgid "Command Line Settings"
-msgstr ""
+msgstr "命令列設定"
 
 msgctxt "material_id label"
 msgid "Cura Material ID"
-msgstr ""
+msgstr "Cura 線材 ID"
 
 msgctxt "material_diameter label"
 msgid "Diameter"
@@ -51,7 +51,7 @@ msgstr "擠出機"
 
 msgctxt "machine_extruder_change_duration label"
 msgid "Extruder Change duration"
-msgstr ""
+msgstr "擠出機切換時間"
 
 msgctxt "machine_extruder_end_code label"
 msgid "Extruder End G-Code"
@@ -59,7 +59,7 @@ msgstr "擠出機結束 Gcode"
 
 msgctxt "machine_extruder_end_code_duration label"
 msgid "Extruder End G-Code Duration"
-msgstr ""
+msgstr "擠出機結束 G-Code 時間"
 
 msgctxt "machine_extruder_end_pos_abs label"
 msgid "Extruder End Position Absolute"
@@ -75,7 +75,7 @@ msgstr "擠出機終點位置 Y 座標"
 
 msgctxt "machine_extruder_prestart_code label"
 msgid "Extruder Prestart G-Code"
-msgstr ""
+msgstr "擠出機預先起始 G-Code"
 
 msgctxt "extruder_prime_pos_x label"
 msgid "Extruder Prime X Position"
@@ -99,7 +99,7 @@ msgstr "擠出機起始 G-code"
 
 msgctxt "machine_extruder_start_code_duration label"
 msgid "Extruder Start G-Code Duration"
-msgstr ""
+msgstr "擠出機起始 G-Code 時間"
 
 msgctxt "machine_extruder_start_pos_abs label"
 msgid "Extruder Start Position Absolute"
@@ -139,31 +139,31 @@ msgstr "線材"
 
 msgctxt "material_brand label"
 msgid "Material Brand"
-msgstr ""
+msgstr "線材品牌"
 
 msgctxt "material_guid label"
 msgid "Material GUID"
-msgstr ""
+msgstr "線材 GUID"
 
 msgctxt "material_name label"
 msgid "Material Name"
-msgstr ""
+msgstr "線材名稱"
 
 msgctxt "material_spool_cost label"
 msgid "Material Spool Cost"
-msgstr ""
+msgstr "線材捲成本"
 
 msgctxt "material_spool_weight label"
 msgid "Material Spool Weight"
-msgstr ""
+msgstr "線材捲重量"
 
 msgctxt "material_type label"
 msgid "Material Type"
-msgstr ""
+msgstr "線材類型"
 
 msgctxt "material_density label"
 msgid "Material density"
-msgstr ""
+msgstr "線材密度"
 
 msgctxt "machine_nozzle_size label"
 msgid "Nozzle Diameter"
@@ -175,7 +175,7 @@ msgstr "噴頭 ID"
 
 msgctxt "machine_nozzle_head_distance label"
 msgid "Nozzle Length"
-msgstr ""
+msgstr "噴嘴長度"
 
 msgctxt "machine_nozzle_offset_x label"
 msgid "Nozzle X Offset"
@@ -187,11 +187,11 @@ msgstr "噴頭 Y 軸偏移量"
 
 msgctxt "machine_extruder_prestart_code description"
 msgid "Prestart g-code to execute before switching to this extruder."
-msgstr ""
+msgstr "切換到此擠出機之前要執行的預先起始 g-code。"
 
 msgctxt "command_line_settings description"
 msgid "Settings which are only used if CuraEngine isn't called from the Cura frontend."
-msgstr ""
+msgstr "僅在 CuraEngine 不是由 Cura 前端呼叫時才使用的設定。"
 
 msgctxt "machine_extruder_start_code description"
 msgid "Start g-code to execute when switching to this extruder."
@@ -199,7 +199,7 @@ msgstr "切換到此擠出機時，要執行的啟動 G-code。"
 
 msgctxt "material_id description"
 msgid "The ID of the material that is used internally."
-msgstr ""
+msgstr "內部使用的線材 ID。"
 
 msgctxt "extruder_prime_pos_x description"
 msgid "The X coordinate of the position where the nozzle primes at the start of printing."
@@ -215,11 +215,11 @@ msgstr "列印開始時，噴頭在 Z 軸座標上的起始位置."
 
 msgctxt "material_type description"
 msgid "The base type of printed material, e.g. PLA or ABS."
-msgstr ""
+msgstr "列印線材的基本類型，例如 PLA 或 ABS。"
 
 msgctxt "material_spool_cost description"
 msgid "The cost of a full spool of material."
-msgstr ""
+msgstr "一整捲線材的成本。"
 
 msgctxt "extruder_nr description"
 msgid "The extruder train used for printing. This is used in multi-extrusion."
@@ -227,11 +227,11 @@ msgstr "用於列印的擠出機，在多擠出機情況下適用。"
 
 msgctxt "material_name description"
 msgid "The fully qualified material name, e.g. 'UltiMaker PLA White'."
-msgstr ""
+msgstr "完整的線材名稱，例如「UltiMaker PLA White」。"
 
 msgctxt "machine_nozzle_head_distance description"
 msgid "The height difference between the tip of the nozzle and the lowest part of the print head."
-msgstr ""
+msgstr "噴嘴尖端與列印頭最低部分之間的高度差。"
 
 msgctxt "machine_nozzle_size description"
 msgid "The inner diameter of the nozzle. Change this setting when using a non-standard nozzle size."
@@ -239,7 +239,7 @@ msgstr "噴頭內徑，在使用非標準噴頭尺寸時需更改此設定。"
 
 msgctxt "material_brand description"
 msgid "The material brand, e.g. 'UltiMaker'."
-msgstr ""
+msgstr "線材品牌，例如「UltiMaker」。"
 
 msgctxt "machine_nozzle_id description"
 msgid "The nozzle ID for an extruder train, such as \"AA 0.4\" and \"BB 0.8\"."
@@ -251,23 +251,23 @@ msgstr "與此擠出機關聯的列印冷卻風扇的數量。只有當每個擠
 
 msgctxt "material_density description"
 msgid "The printed material density, in g/cm3."
-msgstr ""
+msgstr "列印線材的密度，單位為 g/cm3。"
 
 msgctxt "machine_extruder_end_code_duration description"
 msgid "The time it takes to execute the end g-code, when switching away from this extruder."
-msgstr ""
+msgstr "切換離開此擠出機時，執行結束 g-code 所需的時間。"
 
 msgctxt "machine_extruder_start_code_duration description"
 msgid "The time it'll take to execute the start g-code, when switching to this extruder."
-msgstr ""
+msgstr "切換到此擠出機時，執行起始 g-code 所需的時間。"
 
 msgctxt "material_guid description"
 msgid "The unique ID of the material."
-msgstr ""
+msgstr "線材的唯一 ID。"
 
 msgctxt "material_spool_weight description"
 msgid "The weight of a full spool of material, in grams."
-msgstr ""
+msgstr "一整捲線材的重量，單位為公克。"
 
 msgctxt "machine_extruder_end_pos_x description"
 msgid "The x-coordinate of the ending position when turning the extruder off."
@@ -295,7 +295,7 @@ msgstr "打開擠出機時的起始位置 Y 座標。"
 
 msgctxt "machine_extruder_change_duration description"
 msgid "When using a multi tool setup, this value is the tool change time in seconds.  This value will be added to the estimate time based on the number of changes that occur."
-msgstr ""
+msgstr "使用多工具設定時，此值為工具切換時間（秒）。此值將依發生的切換次數加入預估時間。"
 
 #~ msgctxt "machine_extruder_end_code description"
 #~ msgid "End g-code to execute whenever turning the extruder off."
