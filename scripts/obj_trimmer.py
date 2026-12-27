@@ -1,7 +1,7 @@
 # Copyright (c) 2022 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 import argparse
-import os
+import tempfile
 from typing import Optional, List, TextIO
 
 """
@@ -14,13 +14,13 @@ from typing import Optional, List, TextIO
 
 
 def process_obj(input_file: str, output_file: str) -> None:
-    with open(input_file, "r") as in_obj, open("temp", "w") as temp:
-        trim_lines(in_obj, temp)
+    with tempfile.TemporaryFile(mode = "w+") as temp:
+        with open(input_file, "r") as in_obj:
+            trim_lines(in_obj, temp)
 
-    with open("temp", "r") as temp, open(output_file, "w") as out_obj:
-        merge_duplicate_vt(temp, out_obj)
-
-    os.remove("temp")
+        temp.seek(0)
+        with open(output_file, "w") as out_obj:
+            merge_duplicate_vt(temp, out_obj)
 
 
 def trim_lines(in_obj: TextIO, out_obj: TextIO) -> None:
@@ -33,6 +33,8 @@ def trim_lines(in_obj: TextIO, out_obj: TextIO) -> None:
 def trim_line(line: str) -> Optional[str]:
     # Discards all rows that are not a vertex ("v"), face ("f") or vertex texture ("vt")
     values = line.split()
+    if not values:
+        return None
 
     if values[0] == "vt":
         return trim_vertex_texture(values)
@@ -48,8 +50,10 @@ def trim_face(values: List[str]) -> str:
     # Removes face normals (vn)
     # f 15/15/17 15/15/17 14/14/17 -> f 15/15 15/15 14/14
     for i, coordinates in enumerate(values[1:]):
-        v, vt = coordinates.split("/")[:2]
-        values[i + 1] = v + "/" + vt
+        # Both v and v//vn are untextured. Keep just the vertex in either case.
+        v, _, rest = coordinates.partition("/")
+        vt = rest.split("/", 1)[0]
+        values[i + 1] = v + "/" + vt if vt else v
 
     return " ".join(values)
 
@@ -113,13 +117,10 @@ def merge_duplicate_vt(in_obj, out_obj):
         values = line.split()
 
         for i, coordinates in enumerate(values[1:]):
-            v, vt = coordinates.split("/")[:2]
-            vt = int(vt)
-
-            if vt in vt_index_mapping.keys():
-                vt = vt_index_mapping[vt]
-
-            values[i + 1] = v + "/" + str(vt)
+            v, _, texture = coordinates.partition("/")
+            if texture:
+                vt = int(texture)
+                values[i + 1] = v + "/" + str(vt_index_mapping.get(vt, vt))
 
         out_obj.write(" ".join(values) + "\n")
 
