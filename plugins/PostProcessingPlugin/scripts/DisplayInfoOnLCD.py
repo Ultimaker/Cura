@@ -696,8 +696,9 @@ class DisplayInfoOnLCD(Script):
         filament_line_t0 += f";  Filament Type: {self.global_stack.extruderList[0].material.getMetaDataEntry("material", "")}\n"
         filament_line_t0 += f";  Filament Dia.: {self.global_stack.extruderList[0].getProperty("material_diameter", "value")}mm\n"
         filament_line_t0 += f";  Nozzle Size  : {self.global_stack.extruderList[0].getProperty("machine_nozzle_size", "value")}mm\n"
-        filament_line_t0 += f";  Print Temp.  : {self.global_stack.extruderList[0].getProperty("material_print_temperature", "value")}\u00b0\n"
-        filament_line_t0 += f";  Bed Temp.    : {self.global_stack.extruderList[0].getProperty("material_bed_temperature", "value")}\u00b0"
+        # Later post-processors can write these comments using an ASCII locale.
+        filament_line_t0 += f";  Print Temp.  : {self.global_stack.extruderList[0].getProperty("material_print_temperature", "value")}C\n"
+        filament_line_t0 += f";  Bed Temp.    : {self.global_stack.extruderList[0].getProperty("material_bed_temperature", "value")}C"
 
         # if there is more than one extruder then get the stats for the second one.
         filament_line_t1 = ""
@@ -707,10 +708,10 @@ class DisplayInfoOnLCD(Script):
             filament_line_t1 += f";  Filament Type: {self.global_stack.extruderList[1].material.getMetaDataEntry("material", "")}\n"
             filament_line_t1 += f";  Filament Dia.: {self.global_stack.extruderList[1].getProperty("material_diameter", "value")}mm\n"
             filament_line_t1 += f";  Nozzle Size  : {self.global_stack.extruderList[1].getProperty("machine_nozzle_size", "value")}mm\n"
-            filament_line_t1 += f";  Print Temp.  : {self.global_stack.extruderList[1].getProperty("material_print_temperature", "value")}\u00b0"
+            filament_line_t1 += f";  Print Temp.  : {self.global_stack.extruderList[1].getProperty("material_print_temperature", "value")}C"
 
         # Calculate the cost of electricity for the print
-        electric_line = self.getElectricCostLine()
+        electric_line = self.getElectricCostLine(for_gcode = True)
 
         # Add the stats to the gcode file
         lines = data[0].split("\n")
@@ -736,12 +737,14 @@ class DisplayInfoOnLCD(Script):
                 lines[index - 1] += f"\n;Model List: {str(model_list)}"
         return "\n".join(lines)
 
-    def getElectricCostLine(self) -> str:
+    def getElectricCostLine(self, *, for_gcode: bool = False) -> str:
         electricity_cost = self.getSettingValueByKey("electricity_cost")
         printer_power_usage = self.getSettingValueByKey("printer_power_usage")
         if electricity_cost == 0 or printer_power_usage == 0:
             return ""
         currency_unit = Application.getInstance().getPreferences().getValue("cura/currency")
+        if for_gcode and currency_unit == "€":
+            currency_unit = "EUR "
         total_cost_electricity = (printer_power_usage / 1000) * (self.time_total / 3600) * electricity_cost
         electric_line = f"Electric Cost: {currency_unit}{total_cost_electricity:.2f}"
         return electric_line
