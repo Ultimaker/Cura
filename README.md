@@ -1,8 +1,6 @@
 
 > [!IMPORTANT]
-> Due to recent malicious activity on public GitHub repositories, where attackers have posted malware and harmful instructions in issues, I (HellAholic) have restricted repository interactions to contributors only.
->
-> This temporary measure is intended to protect less experienced users while we evaluate additional safeguards.
+> Due to recent malicious activity on public GitHub repositories, where attackers have posted malware and harmful instructions in issues:
 >
 > **Warning:** Do not execute random code snippets provided by unknown parties.
 >
