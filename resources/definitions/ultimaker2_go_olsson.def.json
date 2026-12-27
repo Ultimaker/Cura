@@ -1,0 +1,10 @@
+{
+    "version": 2,
+    "name": "Ultimaker 2 Go with Olsson Block",
+    "inherits": "ultimaker2_go",
+    "metadata": { "has_variants": true },
+    "overrides":
+    {
+        "machine_name": { "default_value": "Ultimaker 2 Go with Olsson Block" }
+    }
+}

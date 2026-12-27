@@ -126,6 +126,13 @@ class MaterialNode(ContainerNode):
                     # but that do have materials and profiles specific to that machine)
                     qualities.extend([quality for quality in qualities_any_material if quality.get("global_quality", "False") != "False"])
 
+                    # Switching from UltiGCode to Marlin enables materials on the stack, but the
+                    # printer definition can still have only global qualities shared by all nozzles.
+                    if not qualities_any_material and self.variant.machine.getMetaDataEntry("has_materials") is False:
+                        qualities = container_registry.findInstanceContainersMetadata(type = "quality",
+                                                                                      definition = self.variant.machine.quality_definition,
+                                                                                      global_quality = "True")
+
         for quality in qualities:
             quality_id = quality["id"]
             if quality_id not in self.qualities:
