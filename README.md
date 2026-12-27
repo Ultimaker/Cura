@@ -1,4 +1,10 @@
 
+> [!IMPORTANT]
+> Due to the recent malicious activities on public Github repositories where bad actors are posting malware/malicious instructions on Github issues, I (HellAholic) have limited the interactions to Contributors only.
+> This is to prevent trouble for novice users until further actions and mitigations have been decided.
+> As a general warning: 🔴🔴🔴🔴🔴DO NOT EXECUTE RANDOM CODE SNIPPETS YOU GET FROM UNKNOWN PARTIES.🔴🔴🔴🔴🔴
+<br>
+
 > [!IMPORTANT]  
 > We switched to a 🔴NEW🔴, new remote server for our Conan Artifacts (again; **16 December 2026**).
 > 
