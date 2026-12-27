@@ -42,13 +42,12 @@ class CreateBackupJob(Job):
         self._backup_zip = None  # type: Optional[bytes]
         self._job_done = threading.Event()
         """Set when the job completes. Does not indicate success."""
-        self.backup_upload_error_message = ""
-        """After the job completes, an empty string indicates success. Otherwise, the value is a translated message."""
+        # Only a confirmed upload may mark this job as successful.
+        self.backup_upload_error_message = self.DEFAULT_UPLOAD_ERROR_MESSAGE
 
     def _setPluginFetchErrorMessage(self, error_msg: str) -> None:
         Logger.error(f"Fetching plugins for backup resulted in error: {error_msg}")
         self.backup_upload_error_message = "Couldn't update currently available plugins, backup stopped."
-        self._upload_message.hide()
         self._job_done.set()
 
     def run(self) -> None:
@@ -70,7 +69,19 @@ class CreateBackupJob(Job):
         else:
             self._continueRun()
 
+        # Keep the worker alive until the HTTP callbacks finish. JobQueue emits finished when run returns.
+        if not self._job_done.wait(timeout=100):
+            Logger.warning("Timed out waiting for the backup upload.")
+            self._job_done.set()
+        if self.backup_upload_error_message:
+            self._upload_message.hide()
+        else:
+            self._upload_message.setText(catalog.i18nc("@info:backup_status", "Your backup has finished uploading."))
+            self._upload_message.setProgress(None)
+
     def _continueRun(self, reply: "QNetworkReply" = None) -> None:
+        if self._job_done.is_set():
+            return
         if reply is not None:
             response_data = HttpRequestManager.readJSON(reply)
             if "data" not in response_data:
@@ -87,7 +98,7 @@ class CreateBackupJob(Job):
 
         if not self._backup_zip or not backup_meta_data:
             self.backup_upload_error_message = catalog.i18nc("@info:backup_status", "There was an error while creating your backup.")
-            self._upload_message.hide()
+            self._job_done.set()
             return
 
         self._upload_message.setText(catalog.i18nc("@info:backup_status", "Uploading your backup..."))
@@ -97,19 +108,6 @@ class CreateBackupJob(Job):
         timestamp = datetime.now().isoformat()
         backup_meta_data["description"] = "{}.backup.{}.cura.zip".format(timestamp, backup_meta_data["cura_release"])
         self._requestUploadSlot(backup_meta_data, len(self._backup_zip))
-
-        # Note: One 'process events' call wasn't enough with the changed situation somehow.
-        for _ in range(5000):
-            CuraApplication.getInstance().processEvents()
-            if self._job_done.wait(0.02):
-                break
-
-        if self.backup_upload_error_message == "":
-            self._upload_message.setText(catalog.i18nc("@info:backup_status", "Your backup has finished uploading."))
-            self._upload_message.setProgress(None)  # Hide progress bar
-        else:
-            # some error occurred. This error is presented to the user by DrivePluginExtension
-            self._upload_message.hide()
 
     def _requestUploadSlot(self, backup_metadata: Dict[str, Any], backup_size: int) -> None:
         """Request a backup upload slot from the API.
@@ -130,11 +128,11 @@ class CreateBackupJob(Job):
             scope = self._json_cloud_scope)
 
     def _onUploadSlotCompleted(self, reply: QNetworkReply, error: Optional["QNetworkReply.NetworkError"] = None) -> None:
+        if self._job_done.is_set():
+            return
         if HttpRequestManager.safeHttpStatus(reply) >= 300:
             replyText = HttpRequestManager.readText(reply)
             Logger.warning("Could not request backup upload: %s", replyText)
-            self.backup_upload_error_message = self.DEFAULT_UPLOAD_ERROR_MESSAGE
-
             if HttpRequestManager.safeHttpStatus(reply) == 400:
                 errors = json.loads(replyText)["errors"]
                 if "moreThanMaximum" in [error["code"] for error in errors if error["meta"] and error["meta"]["field_name"] == "backup_size"]:
@@ -145,7 +143,6 @@ class CreateBackupJob(Job):
 
         if error is not None:
             Logger.warning("Could not request backup upload: %s", HttpRequestManager.qt_network_error_name(error))
-            self.backup_upload_error_message = self.DEFAULT_UPLOAD_ERROR_MESSAGE
             self._job_done.set()
             return
 
@@ -159,9 +156,12 @@ class CreateBackupJob(Job):
             error_callback=self._uploadFinishedCallback
         )
 
-    def _uploadFinishedCallback(self, reply: QNetworkReply, error: QNetworkReply.NetworkError = None):
-        if not HttpRequestManager.replyIndicatesSuccess(reply, error):
+    def _uploadFinishedCallback(self, reply: QNetworkReply, error: Optional[QNetworkReply.NetworkError] = None) -> None:
+        if self._job_done.is_set():
+            return
+        if HttpRequestManager.replyIndicatesSuccess(reply, error):
+            self.backup_upload_error_message = ""
+        else:
             Logger.log("w", "Could not upload backup file: %s", HttpRequestManager.readText(reply))
-            self.backup_upload_error_message = self.DEFAULT_UPLOAD_ERROR_MESSAGE
 
         self._job_done.set()

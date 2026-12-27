@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from typing import Any, cast, Dict, List, Optional
 
-from PyQt6.QtCore import QObject, pyqtSlot, pyqtProperty, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, pyqtSlot, pyqtProperty, pyqtSignal
 
 from UM.Extension import Extension
 from UM.Logger import Logger
@@ -50,11 +50,11 @@ class DrivePluginExtension(QObject, Extension):
         self._backup_id_being_restored = ""
 
         # Initialize services.
-        preferences = CuraApplication.getInstance().getPreferences()
+        application = CuraApplication.getInstance()
+        preferences = application.getPreferences()
         self._drive_api_service = DriveApiService()
 
         # Attach signals.
-        CuraApplication.getInstance().getCuraAPI().account.loginStateChanged.connect(self._onLoginStateChanged)
         self._drive_api_service.restoringStateChanged.connect(self._onRestoringStateChanged)
         self._drive_api_service.creatingStateChanged.connect(self._onCreatingStateChanged)
 
@@ -66,8 +66,13 @@ class DrivePluginExtension(QObject, Extension):
         # Register the menu item
         self.addMenuItem(catalog.i18nc("@item:inmenu", "Manage backups"), self.showDriveWindow)
 
-        # Make auto-backup on boot if required.
-        CuraApplication.getInstance().engineCreatedSignal.connect(self._autoBackup)
+        # Cura initializes AutoSave just after emitting initializationFinished.
+        application.initializationFinished.connect(self._onApplicationInitialized, Qt.ConnectionType.QueuedConnection)
+
+    def _onApplicationInitialized(self) -> None:
+        account = CuraApplication.getInstance().getCuraAPI().account
+        account.loginStateChanged.connect(self._onLoginStateChanged)
+        self._onLoginStateChanged(account.isLoggedIn)
 
     def showDriveWindow(self) -> None:
         self.refreshBackups()
@@ -77,11 +82,6 @@ class DrivePluginExtension(QObject, Extension):
         drive_window = CuraApplication.getInstance().createQmlSubWindow(path, {"CuraDrive": self})
         if drive_window:
             drive_window.show()
-
-    def _autoBackup(self) -> None:
-        preferences = CuraApplication.getInstance().getPreferences()
-        if preferences.getValue(Settings.AUTO_BACKUP_ENABLED_PREFERENCE_KEY) and self._isLastBackupTooLongAgo():
-            self.createBackup()
 
     def _isLastBackupTooLongAgo(self) -> bool:
         current_date = datetime.now()
@@ -100,8 +100,14 @@ class DrivePluginExtension(QObject, Extension):
         preferences.setValue(Settings.AUTO_BACKUP_LAST_DATE_PREFERENCE_KEY, backup_date)
 
     def _onLoginStateChanged(self, logged_in: bool = False) -> None:
-        if logged_in:
-            self.refreshBackups()
+        if not logged_in:
+            return
+
+        self.refreshBackups()
+        if self.isCreatingBackup or self.isRestoringBackup:
+            return
+        if self.autoBackupEnabled and self._isLastBackupTooLongAgo():
+            self.createBackup()
 
     def _onRestoringStateChanged(self, is_restoring: bool = False, error_message: Optional[str] = None) -> None:
         self._is_restoring_backup = is_restoring
@@ -119,10 +125,8 @@ class DrivePluginExtension(QObject, Extension):
             Message(error_message,
                     title = catalog.i18nc("@info:title", "Backup"),
                     message_type = Message.MessageType.ERROR).show()
-        else:
+        elif not is_creating:
             self._storeBackupDate()
-        if not is_creating and not error_message:
-            # We've finished creating a new backup, to the list has to be updated.
             self.refreshBackups()
 
     @pyqtSlot(bool, name = "toggleAutoBackup")
