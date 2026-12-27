@@ -171,7 +171,12 @@ class PlatformPhysics:
             if not Vector.Null.equals(move_vector, epsilon = 1e-5):
                 transformed_nodes.append(node)
                 op = PlatformPhysicsOperation.PlatformPhysicsOperation(node, move_vector)
-                op.push()
+                if app_instance.getOperationStack().canRedo() and not self._app_all_model_drop:
+                    # Undo can restore a transform from before a mesh reload. Pushing the
+                    # automatic correction as a new edit would discard the redo history.
+                    op.redo()
+                else:
+                    op.push()
 
         # setting this drop to model same as app_automatic_drop_down
         self._app_all_model_drop = False
