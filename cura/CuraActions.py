@@ -317,6 +317,13 @@ class CuraActions(QObject):
             # Nothing to paste
             return
 
+        build_volume = application.getBuildVolume()
+        if build_volume.getBoundingBox() is None:
+            build_volume.rebuild()
+            if build_volume.getBoundingBox() is None:
+                Logger.warning("Cannot paste until the build volume is ready.")
+                return
+
         # Find all fixed nodes, these are the nodes that should be avoided when arranging
         fixed_nodes = []
         root = application.getController().getScene().getRoot()
@@ -326,7 +333,7 @@ class CuraActions(QObject):
                 fixed_nodes.append(node)
         # Add the new nodes to the scene, and arrange them
 
-        arranger = GridArrange(nodes, application.getBuildVolume(), fixed_nodes)
+        arranger = GridArrange(nodes, build_volume, fixed_nodes)
         group_operation, not_fit_count = arranger.createGroupOperationForArrange(add_new_nodes_in_scene = True)
         group_operation.push()
 
