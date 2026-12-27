@@ -5227,6 +5227,11 @@
                     "type": "bool",
                     "default_value": false,
                     "enabled": "cool_min_layer_time > 0",
+                    "warning_value": "True if magic_spiralize and cool_min_layer_time > 0 else None",
+                    "force_depends_on_settings": [
+                        "magic_spiralize",
+                        "cool_min_layer_time"
+                    ],
                     "settable_per_mesh": false,
                     "settable_per_extruder": true
                 },
