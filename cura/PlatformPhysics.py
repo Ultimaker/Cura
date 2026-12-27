@@ -1,6 +1,7 @@
 # Copyright (c) 2022 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
+import numpy
 from PyQt6.QtCore import QTimer
 
 from UM.Application import Application
@@ -87,7 +88,11 @@ class PlatformPhysics:
 
             if (node.getSetting(SceneNodeSettings.AutoDropDown, app_automatic_drop_down) or self._app_all_model_drop) and not (node.getParent() and node.getParent().callDecoration("isGroup") or node.getParent() != root)  and node.isEnabled():
                 z_offset = node.callDecoration("getZOffset") if node.getDecorator(ZOffsetDecorator.ZOffsetDecorator) else 0
-                move_vector = move_vector.set(y=-bbox.bottom + z_offset)
+                # Bounding boxes use float32 transforms. On tall models, correcting the remaining
+                # rounding error can keep moving the model and cancel every slice.
+                drop = z_offset - bbox.bottom
+                if abs(drop) > bbox.height * numpy.finfo(numpy.float32).eps:
+                    move_vector = move_vector.set(y = drop)
 
             # If there is no convex hull for the node, start calculating it and continue.
             if not node.getDecorator(ConvexHullDecorator) and not node.callDecoration("isNonPrintingMesh") and node.callDecoration("getLayerData") is None:
