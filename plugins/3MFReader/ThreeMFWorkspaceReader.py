@@ -253,9 +253,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         self._resolve_strategies = {k: None for k in resolve_strategy_keys}
         containers_found_dict = {k: False for k in resolve_strategy_keys}
 
-        # Check whether the file is a UCP, which changes some import options
-        is_ucp = USER_SETTINGS_PATH in cura_file_names
-
         #
         # Read definition containers
         #
@@ -361,20 +358,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
                 custom_quality_name = parser["general"]["name"]
                 values = parser["values"] if parser.has_section("values") else dict()
                 num_settings_overridden_by_quality_changes += len(values)
-                # Check if quality changes already exists.
-                quality_changes = self._container_registry.findInstanceContainers(name = custom_quality_name,
-                                                                                  type = "quality_changes")
-                if quality_changes:
-                    containers_found_dict["quality_changes"] = True
-                    # Check if there really is a conflict by comparing the values
-                    instance_container = InstanceContainer(container_id)
-                    try:
-                        instance_container.deserialize(serialized, file_name = instance_container_file_name)
-                    except ContainerFormatError:
-                        Logger.logException("e", f"Failed to deserialize InstanceContainer {instance_container_file_name} from project file {file_name}")
-                        return ThreeMFWorkspaceReader.PreReadResult.failed
-                    if quality_changes[0] != instance_container:
-                        quality_changes_conflict = True
             elif container_type == "quality":
                 if not quality_name:
                     quality_name = parser["general"]["name"]
@@ -392,6 +375,21 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
 
         if self._machine_info.quality_changes_info.global_info is None:
             self._machine_info.quality_changes_info = None
+        elif not self._is_ucp:
+            existing = self._container_registry.findInstanceContainers(name = self._machine_info.quality_changes_info.name,
+                                                                       type = "quality_changes")
+            if existing:
+                containers_found_dict["quality_changes"] = True
+                project = []
+                for info in quality_changes_info_list:
+                    container = InstanceContainer(self._stripFileToId(info.file_name))
+                    try:
+                        container.deserialize(info.serialized, file_name = info.file_name)
+                    except ContainerFormatError:
+                        Logger.logException("e", f"Failed to deserialize InstanceContainer {info.file_name} from project file {file_name}")
+                        return ThreeMFWorkspaceReader.PreReadResult.failed
+                    project.append(container)
+                quality_changes_conflict = self._hasQualityChangesConflict(existing, project)
 
         # Load ContainerStack files and ExtruderStack files
         try:
@@ -655,6 +653,8 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         dialog.setMachineConflict(machine_conflict)
         dialog.setIsPrinterGroup(is_printer_group)
         dialog.setQualityChangesConflict(quality_changes_conflict)
+        if quality_changes_conflict:
+            dialog.setResolveStrategy("quality_changes", "new")
         dialog.setMaterialConflict(material_conflict)
         dialog.setHasVisibleSettingsField(has_visible_settings_string)
         dialog.setNumVisibleSettings(num_visible_settings)
@@ -730,6 +730,23 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
                 continue
             self._resolve_strategies[key] = "override" if containers_found_dict[key] else "new"
         return WorkspaceReader.PreReadResult.accepted
+
+    @staticmethod
+    def _hasQualityChangesConflict(existing: List[InstanceContainer], project: List[InstanceContainer]) -> bool:
+        # Match the global profile (no position) and each extruder as in _processQualityChanges.
+        # Whole-container equality also compares incidental metadata such as the serialized setting version.
+        by_position = {container.getMetaDataEntry("position"): container for container in existing}
+        for container in project:
+            saved = by_position.pop(container.getMetaDataEntry("position"), None)
+            if saved is None:
+                return True
+            for key in ("definition", "quality_type", "intent_category"):
+                if saved.getMetaDataEntry(key) != container.getMetaDataEntry(key):
+                    return True
+            keys = container.getAllKeys()
+            if saved.getAllKeys() != keys or any(saved.getProperty(key, "value") != container.getProperty(key, "value") for key in keys):
+                return True
+        return bool(by_position)
 
     @call_on_qt_thread
     def makePreReadDialog(self, dialog_closed_event: threading.Event):

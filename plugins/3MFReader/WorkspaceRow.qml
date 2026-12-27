@@ -15,6 +15,7 @@ RowLayout
 
     property alias leftLabelText: leftLabel.text
     property alias rightLabelText: rightLabel.text
+    property bool fillRightLabel: false
     property alias buttonText: button.text
     signal buttonClicked
 
@@ -31,8 +32,9 @@ RowLayout
     UM.Label
     {
         id: rightLabel
+        Layout.fillWidth: root.fillRightLabel
         text: manager.machineType
-        wrapMode: Text.WordWrap
+        wrapMode: root.fillRightLabel ? Text.Wrap : Text.WordWrap
     }
 
     Cura.TertiaryButton
