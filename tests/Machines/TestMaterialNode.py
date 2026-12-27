@@ -77,6 +77,27 @@ def test_materialNodeInit_MachineQuality(container_registry):
     assert "quality_3" in node.qualities
 
 
+@pytest.mark.parametrize("has_materials, expected_quality", [(False, "global_quality"), (True, "empty_quality")])
+def test_variantWithoutMatchingQuality(container_registry, has_materials, expected_quality):
+    # Switching an UltiGCode printer to Marlin enables materials on the active stack only.
+    variant_node = MagicMock()
+    variant_node.machine.has_materials = True
+    variant_node.machine.has_variants = True
+    variant_node.machine.has_machine_quality = True
+    variant_node.machine.getMetaDataEntry.return_value = has_materials
+
+    def findProfiles(**filters):
+        if filters.get("type") == "quality" and filters.get("global_quality") == "True":
+            return [{"id": "global_quality", "global_quality": "True"}]
+        return []
+
+    container_registry.findInstanceContainersMetadata.side_effect = findProfiles
+    with patch("cura.Machines.MaterialNode.QualityNode"), patch("UM.Settings.ContainerRegistry.ContainerRegistry.getInstance", return_value = container_registry):
+        node = MaterialNode("material_1", variant_node)
+
+    assert list(node.qualities) == [expected_quality]
+
+
 def test_onRemoved_wrongContainer(container_registry):
     variant_node = MagicMock()
     variant_node.variant_name = "variant_1"
