@@ -43,6 +43,7 @@ Cura.Menu
         {
             required property var modelData
 
+            // Leave text unset so it follows the action when the material or print core changes.
             action: modelData
             visible: base.shouldShowExtruders
             enabled: UM.Selection.hasSelection && action.enabled
@@ -59,7 +60,6 @@ Cura.Menu
                 }
             }
             base.insertItem(extruder_header_location + index, object);
-            if (Qt.platform.os == "osx") object.text += " ";
         }
         onObjectRemoved: function(index, object) {  base.removeItem(object) }
     }
