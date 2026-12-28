@@ -272,7 +272,10 @@ class ExtruderManager(QObject):
                                           "infill_extruder_nr",
                                           ]
         for extruder_nr_feature_name in limit_to_extruder_feature_list:
-            extruder_nr = int(global_stack.getProperty(extruder_nr_feature_name, "value"))
+            extruder_value = global_stack.getProperty(extruder_nr_feature_name, "value")
+            if extruder_value is None:  # A missing optional setting does not force an extruder to be used.
+                continue
+            extruder_nr = int(extruder_value)
             if extruder_nr == -1:
                 continue
             if str(extruder_nr) not in self.extruderIds:
