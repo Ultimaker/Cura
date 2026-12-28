@@ -443,8 +443,11 @@ class FlavorParser:
                 except:
                     pass
 
-            # This line is a comment. Ignore it (except for the layer_keyword)
             if line.startswith(";"):
+                # CuraEngine emits a layer count per object in One at a Time mode.
+                # Measure the next object's first extrusion from the bed again.
+                if line.startswith(";LAYER_COUNT:"):
+                    self._previous_z = 0.0
                 continue
 
             G = self._getInt(line, "G")
