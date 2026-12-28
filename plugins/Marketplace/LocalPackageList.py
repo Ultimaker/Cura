@@ -3,7 +3,7 @@
 
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
-from PyQt6.QtCore import pyqtSlot, QObject
+from PyQt6.QtCore import pyqtSlot, QObject, Qt
 
 from UM.Version import Version
 from UM.i18n import i18nCatalog
@@ -39,19 +39,16 @@ class LocalPackageList(PackageList):
         super().__init__(parent)
         self._has_footer = False
         self._ongoing_requests["check_updates"] = None
-        self._package_manager.packagesWithUpdateChanged.connect(self._sortSectionsOnUpdate)
+        # Sort after the individual package models have received the update.
+        self._package_manager.packagesWithUpdateChanged.connect(
+            self._sortSectionsOnUpdate, Qt.ConnectionType.QueuedConnection
+        )
         self._package_manager.packageUninstalled.connect(self._removePackageModel)
 
     def _sortSectionsOnUpdate(self) -> None:
-        """
-        Sort the list of packages based on the following criteria:
-            1. Bundled packages are sorted to the bottom of the list.
-            2. Plugins before materials/other future packageTypes within each group.
-            3. Packages that can be updated are sorted to the top of the list. (not canUpdate = False → sorts first = lower value).
-            4. Packages are sorted alphabetically by their display name as tie breaker.
-        """
-
-        self.sort(lambda model: (model.isBundled, model.packageType != PACKAGE_TYPE_PLUGIN, not model.canUpdate, model.displayName.lower()), key = "package")
+        """Group updates first, keeping the usual category and name order within each group."""
+        self.sort(lambda model: (not model.canUpdate, model.isBundled, model.packageType != PACKAGE_TYPE_PLUGIN,
+                                 model.displayName.lower()), key = "package")
 
     def _removePackageModel(self, package_id: str) -> None:
         """

@@ -26,7 +26,7 @@ ListView
     property bool showDisableButton
     property bool showInstallButton
     property int updatablePackagesCount: model.updatablePackagesCount
-    property string updateAllText: catalog.i18nc("@label", "Update all the packages: %1 packages have a new version available.").arg(packages.updatablePackagesCount)
+    property string updateAllText: catalog.i18ncp("@label", "%1 package update available", "%1 package updates available", updatablePackagesCount).arg(updatablePackagesCount)
 
     clip: true
 
