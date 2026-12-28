@@ -59,7 +59,10 @@ class PackageList(ListModel):
         self._bulk_update_in_progress = False
         self._package_manager.packageInstalled.connect(self._onBulkUpdateFinished)
         self._package_manager.packageInstallingFailed.connect(self._onBulkUpdateFinished)
-        self._package_manager.packagesWithUpdateChanged.connect(self.hasUpdatablePackagesChanged)
+        # Let the package models refresh canUpdate before QML reads the count.
+        self._package_manager.packagesWithUpdateChanged.connect(
+            self.hasUpdatablePackagesChanged, Qt.ConnectionType.QueuedConnection
+        )
 
     def __del__(self) -> None:
         """ When this object is deleted it will loop through all registered API requests and aborts them """

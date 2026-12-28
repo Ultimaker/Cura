@@ -284,10 +284,6 @@ class PackageModel(QObject):
         return self._author_info_url
 
     @pyqtProperty(str, constant = True)
-    def sectionTitle(self) -> Optional[str]:
-        return self._section_title
-
-    @pyqtProperty(str, constant = True)
     def technicalDataSheet(self) -> str:
         return self._technical_data_sheet
 
@@ -383,6 +379,12 @@ class PackageModel(QObject):
             self.stateManageButtonChanged.emit()
         except RuntimeError:
             pass
+
+    @pyqtProperty(str, notify = stateManageButtonChanged)
+    def sectionTitle(self) -> Optional[str]:
+        if self._section_title and self.canUpdate:
+            return catalog.i18nc("@label", "Available updates")
+        return self._section_title
 
     @pyqtProperty(bool, notify = stateManageButtonChanged)
     def isInstalled(self) -> bool:

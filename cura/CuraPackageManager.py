@@ -35,6 +35,11 @@ class CuraPackageManager(PackageManager):
         self._local_packages = self.getAllLocalPackages()
         self._local_packages_ids = set(pkg["package_id"] for pkg in self._local_packages)
 
+        # Updates queued for the next restart no longer have an Update button.
+        pending_updates = self.packagesWithUpdate.difference(self.getPackagesToInstall())
+        if pending_updates != self.packagesWithUpdate:
+            self.setPackagesWithUpdate(pending_updates)
+
     @property
     def local_packages(self) -> List[Dict[str, Any]]:
         """locally installed packages, lazy execution"""
