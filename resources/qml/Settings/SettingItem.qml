@@ -161,6 +161,13 @@ Item
             opacity: (definition && definition.visible) ? 1 : 0.5
             // Emphasize the setting if it has a value in the user or quality profile
             font: base.doQualityUserSettingEmphasis && base.stackLevel !== undefined && base.stackLevel <= 1 ? UM.Theme.getFont("default_italic") : UM.Theme.getFont("default")
+
+            // Native rendering can drop thin strokes when scrolling lands text between device pixels on Windows.
+            Binding on renderType
+            {
+                when: Qt.platform.os === "windows" && label.Screen.devicePixelRatio % 1 !== 0
+                value: Text.QtRendering
+            }
         }
 
         Row
