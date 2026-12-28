@@ -1262,6 +1262,11 @@
                     "description": "Prints an extra wall at every other layer. This way infill gets caught between these extra walls, resulting in stronger prints.",
                     "type": "bool",
                     "default_value": false,
+                    "warning_value": "True if wall_line_count > 0 and infill_line_distance == 0 else None",
+                    "force_depends_on_settings": [
+                        "wall_line_count",
+                        "infill_line_distance"
+                    ],
                     "limit_to_extruder": "infill_extruder_nr",
                     "settable_per_mesh": true
                 },
