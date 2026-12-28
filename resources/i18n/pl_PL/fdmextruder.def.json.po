@@ -7,15 +7,14 @@ msgstr ""
 "Project-Id-Version: Cura 5.1\n"
 "Report-Msgid-Bugs-To: plugins@ultimaker.com\n"
 "POT-Creation-Date: 2026-09-16 16:53+0000\n"
-"PO-Revision-Date: 2019-03-13 14:00+0200\n"
-"Last-Translator: Mariusz 'Virgin71' Matłosz <matliks@gmail.com>\n"
+"PO-Revision-Date: 2026-12-25 13:11+0000\n"
+"Last-Translator: \n"
 "Language-Team: reprapy.pl\n"
 "Language: pl_PL\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Poedit 2.1.1\n"
 
 msgctxt "platform_adhesion description"
 msgid "Adhesion"
@@ -23,7 +22,7 @@ msgstr "Przyczepność"
 
 msgctxt "material_diameter description"
 msgid "Adjusts the diameter of the filament used. Match this value with the diameter of the used filament."
-msgstr "Dostosuj średnicę użytego filamentu. Dopasuj tę wartość do średnicy używanego filamentu."
+msgstr "Określa średnicę używanego filamentu. Dopasuj tę wartość do średnicy swojego filamentu."
 
 msgctxt "platform_adhesion label"
 msgid "Build Plate Adhesion"
@@ -31,11 +30,11 @@ msgstr "Przyczepność do stołu"
 
 msgctxt "command_line_settings label"
 msgid "Command Line Settings"
-msgstr ""
+msgstr "Ustawienia wiersza poleceń"
 
 msgctxt "material_id label"
 msgid "Cura Material ID"
-msgstr ""
+msgstr "ID materiału Cury"
 
 msgctxt "material_diameter label"
 msgid "Diameter"
@@ -43,7 +42,7 @@ msgstr "Średnica"
 
 msgctxt "machine_extruder_end_code description"
 msgid "End g-code to execute when switching away from this extruder."
-msgstr "Końcowy G-code do wykonania przy przełączeniu na ten ekstruder."
+msgstr "Końcowy G-code wykonywany przy przełączaniu z tego ekstrudera na inny."
 
 msgctxt "extruder_nr label"
 msgid "Extruder"
@@ -51,83 +50,83 @@ msgstr "Ekstruder"
 
 msgctxt "machine_extruder_change_duration label"
 msgid "Extruder Change duration"
-msgstr ""
+msgstr "Czas zmiany ekstrudera"
 
 msgctxt "machine_extruder_end_code label"
 msgid "Extruder End G-Code"
-msgstr "Końcowy G-code Ekstrudera"
+msgstr "Końcowy G-code ekstrudera"
 
 msgctxt "machine_extruder_end_code_duration label"
 msgid "Extruder End G-Code Duration"
-msgstr ""
+msgstr "Czas końcowego G-code ekstrudera"
 
 msgctxt "machine_extruder_end_pos_abs label"
 msgid "Extruder End Position Absolute"
-msgstr "Bezwzgl. Końcowa Pozycja Ekstrudera"
+msgstr "Bezwzględna pozycja końcowa ekstrudera"
 
 msgctxt "machine_extruder_end_pos_x label"
 msgid "Extruder End Position X"
-msgstr "Końcowa Pozycja X Ekstrudera"
+msgstr "Pozycja końcowa X ekstrudera"
 
 msgctxt "machine_extruder_end_pos_y label"
 msgid "Extruder End Position Y"
-msgstr "Końcowa Pozycja Y Ekstrudera"
+msgstr "Pozycja końcowa Y ekstrudera"
 
 msgctxt "machine_extruder_prestart_code label"
 msgid "Extruder Prestart G-Code"
-msgstr ""
+msgstr "Wstępny G-code ekstrudera"
 
 msgctxt "extruder_prime_pos_x label"
 msgid "Extruder Prime X Position"
-msgstr "Pozycja X Czyszczenia Dyszy"
+msgstr "Pozycja X napełniania dyszy"
 
 msgctxt "extruder_prime_pos_y label"
 msgid "Extruder Prime Y Position"
-msgstr "Pozycja Y Czyszczenia Dyszy"
+msgstr "Pozycja Y napełniania dyszy"
 
 msgctxt "extruder_prime_pos_z label"
 msgid "Extruder Prime Z Position"
-msgstr "Pozycja Z Czyszczenia Dyszy"
+msgstr "Pozycja Z napełniania dyszy"
 
 msgctxt "machine_extruder_cooling_fan_number label"
 msgid "Extruder Print Cooling Fan"
-msgstr "Wentylator ekstrudera"
+msgstr "Numer wentylatora chłodzącego wydruk"
 
 msgctxt "machine_extruder_start_code label"
 msgid "Extruder Start G-Code"
-msgstr "Początkowy G-code Ekstrudera"
+msgstr "Początkowy G-code ekstrudera"
 
 msgctxt "machine_extruder_start_code_duration label"
 msgid "Extruder Start G-Code Duration"
-msgstr ""
+msgstr "Czas początkowego G-code ekstrudera"
 
 msgctxt "machine_extruder_start_pos_abs label"
 msgid "Extruder Start Position Absolute"
-msgstr "Bezwzględna Pozycja Początkowa Ekstrudera"
+msgstr "Bezwzględna pozycja początkowa ekstrudera"
 
 msgctxt "machine_extruder_start_pos_x label"
 msgid "Extruder Start Position X"
-msgstr "Początkowa Pozycja X Ekstrudera"
+msgstr "Pozycja początkowa X ekstrudera"
 
 msgctxt "machine_extruder_start_pos_y label"
 msgid "Extruder Start Position Y"
-msgstr "Początkowa Pozycja Y Ekstrudera"
+msgstr "Pozycja początkowa Y ekstrudera"
 
 msgctxt "machine_settings label"
 msgid "Machine"
-msgstr "Maszyna"
+msgstr "Drukarka"
 
 msgctxt "machine_settings description"
 msgid "Machine specific settings"
-msgstr "Specyficzne ustawienia maszyny"
+msgstr "Ustawienia specyficzne dla drukarki"
 
 msgctxt "machine_extruder_end_pos_abs description"
 msgid "Make the extruder ending position absolute rather than relative to the last-known location of the head."
-msgstr "Zmień pozycję końcową ekstrudera na bezwzględną, zamiast względem ostatniej pozycji głowicy."
+msgstr "Sprawia, że pozycja końcowa ekstrudera jest bezwzględna, a nie liczona względem ostatniej znanej pozycji głowicy."
 
 msgctxt "machine_extruder_start_pos_abs description"
 msgid "Make the extruder starting position absolute rather than relative to the last-known location of the head."
-msgstr "Zmień pozycję początkową ekstrudera na bezwzględną, zamiast względem ostatniej pozycji głowicy."
+msgstr "Sprawia, że pozycja początkowa ekstrudera jest bezwzględna, a nie liczona względem ostatniej znanej pozycji głowicy."
 
 msgctxt "material description"
 msgid "Material"
@@ -139,135 +138,135 @@ msgstr "Materiał"
 
 msgctxt "material_brand label"
 msgid "Material Brand"
-msgstr ""
+msgstr "Marka materiału"
 
 msgctxt "material_guid label"
 msgid "Material GUID"
-msgstr ""
+msgstr "GUID materiału"
 
 msgctxt "material_name label"
 msgid "Material Name"
-msgstr ""
+msgstr "Nazwa materiału"
 
 msgctxt "material_spool_cost label"
 msgid "Material Spool Cost"
-msgstr ""
+msgstr "Koszt szpuli materiału"
 
 msgctxt "material_spool_weight label"
 msgid "Material Spool Weight"
-msgstr ""
+msgstr "Waga szpuli materiału"
 
 msgctxt "material_type label"
 msgid "Material Type"
-msgstr ""
+msgstr "Typ materiału"
 
 msgctxt "material_density label"
 msgid "Material density"
-msgstr ""
+msgstr "Gęstość materiału"
 
 msgctxt "machine_nozzle_size label"
 msgid "Nozzle Diameter"
-msgstr "Średnica Dyszy"
+msgstr "Średnica dyszy"
 
 msgctxt "machine_nozzle_id label"
 msgid "Nozzle ID"
-msgstr "ID Dyszy"
+msgstr "ID dyszy"
 
 msgctxt "machine_nozzle_head_distance label"
 msgid "Nozzle Length"
-msgstr ""
+msgstr "Długość dyszy"
 
 msgctxt "machine_nozzle_offset_x label"
 msgid "Nozzle X Offset"
-msgstr "Przesunięcie X Dyszy"
+msgstr "Przesunięcie X dyszy"
 
 msgctxt "machine_nozzle_offset_y label"
 msgid "Nozzle Y Offset"
-msgstr "Przesunięcie Y Dyszy"
+msgstr "Przesunięcie Y dyszy"
 
 msgctxt "machine_extruder_prestart_code description"
 msgid "Prestart g-code to execute before switching to this extruder."
-msgstr ""
+msgstr "Wstępny G-code wykonywany przed przełączeniem na ten ekstruder."
 
 msgctxt "command_line_settings description"
 msgid "Settings which are only used if CuraEngine isn't called from the Cura frontend."
-msgstr ""
+msgstr "Ustawienia używane tylko wtedy, gdy CuraEngine nie jest wywoływany z interfejsu Cury."
 
 msgctxt "machine_extruder_start_code description"
 msgid "Start g-code to execute when switching to this extruder."
-msgstr "Początkowy G-code do wykonania przy przełączeniu na ten ekstruder."
+msgstr "Początkowy G-code wykonywany przy przełączaniu na ten ekstruder."
 
 msgctxt "material_id description"
 msgid "The ID of the material that is used internally."
-msgstr ""
+msgstr "ID materiału używane wewnętrznie."
 
 msgctxt "extruder_prime_pos_x description"
 msgid "The X coordinate of the position where the nozzle primes at the start of printing."
-msgstr "Współrzędna X, w której dysza jest czyszczona na początku wydruku."
+msgstr "Współrzędna X miejsca, w którym dysza jest napełniana materiałem na początku wydruku."
 
 msgctxt "extruder_prime_pos_y description"
 msgid "The Y coordinate of the position where the nozzle primes at the start of printing."
-msgstr "Współrzędna Y, w której dysza jest czyszczona na początku wydruku."
+msgstr "Współrzędna Y miejsca, w którym dysza jest napełniana materiałem na początku wydruku."
 
 msgctxt "extruder_prime_pos_z description"
 msgid "The Z coordinate of the position where the nozzle primes at the start of printing."
-msgstr "Współrzędna Z, w której dysza jest czyszczona na początku wydruku."
+msgstr "Współrzędna Z miejsca, w którym dysza jest napełniana materiałem na początku wydruku."
 
 msgctxt "material_type description"
 msgid "The base type of printed material, e.g. PLA or ABS."
-msgstr ""
+msgstr "Podstawowy typ drukowanego materiału, np. PLA lub ABS."
 
 msgctxt "material_spool_cost description"
 msgid "The cost of a full spool of material."
-msgstr ""
+msgstr "Koszt pełnej szpuli materiału."
 
 msgctxt "extruder_nr description"
 msgid "The extruder train used for printing. This is used in multi-extrusion."
-msgstr "Ekstruder używany do drukowania. Ta opcja używana jest podczas multi-ekstruzji."
+msgstr "Ekstruder używany do drukowania. Używane przy druku z wieloma ekstruderami."
 
 msgctxt "material_name description"
 msgid "The fully qualified material name, e.g. 'UltiMaker PLA White'."
-msgstr ""
+msgstr "Pełna nazwa materiału, np. „UltiMaker PLA White”."
 
 msgctxt "machine_nozzle_head_distance description"
 msgid "The height difference between the tip of the nozzle and the lowest part of the print head."
-msgstr ""
+msgstr "Różnica wysokości między końcówką dyszy a najniższą częścią głowicy drukującej."
 
 msgctxt "machine_nozzle_size description"
 msgid "The inner diameter of the nozzle. Change this setting when using a non-standard nozzle size."
-msgstr "Wewnętrzna średnica dyszy. Zmień to ustawienie kiedy używasz niestandardowego rozmiaru dyszy."
+msgstr "Wewnętrzna średnica dyszy. Zmień to ustawienie, gdy używasz dyszy o niestandardowym rozmiarze."
 
 msgctxt "material_brand description"
 msgid "The material brand, e.g. 'UltiMaker'."
-msgstr ""
+msgstr "Marka materiału, np. „UltiMaker”."
 
 msgctxt "machine_nozzle_id description"
 msgid "The nozzle ID for an extruder train, such as \"AA 0.4\" and \"BB 0.8\"."
-msgstr "ID dyszy dla wózka ekstrudera np. \"AA 0.4\" i \"BB 0.8\"."
+msgstr "ID dyszy zespołu ekstrudera, np. „AA 0.4” i „BB 0.8”."
 
 msgctxt "machine_extruder_cooling_fan_number description"
 msgid "The number of the print cooling fan associated with this extruder. Only change this from the default value of 0 when you have a different print cooling fan for each extruder."
-msgstr "Numer wentylatora przypisanego do ekstrudera. Zmień z domyślnej wartości 0, tylko w przypadku, kiedy posiadasz oddzielny wentylator dla każdego ekstrudera."
+msgstr "Numer wentylatora chłodzącego wydruk przypisanego do tego ekstrudera. Zmień domyślną wartość 0 tylko wtedy, gdy każdy ekstruder ma oddzielny wentylator."
 
 msgctxt "material_density description"
 msgid "The printed material density, in g/cm3."
-msgstr ""
+msgstr "Gęstość drukowanego materiału w g/cm³."
 
 msgctxt "machine_extruder_end_code_duration description"
 msgid "The time it takes to execute the end g-code, when switching away from this extruder."
-msgstr ""
+msgstr "Czas wykonania końcowego G-code przy przełączaniu z tego ekstrudera na inny."
 
 msgctxt "machine_extruder_start_code_duration description"
 msgid "The time it'll take to execute the start g-code, when switching to this extruder."
-msgstr ""
+msgstr "Czas wykonania początkowego G-code przy przełączaniu na ten ekstruder."
 
 msgctxt "material_guid description"
 msgid "The unique ID of the material."
-msgstr ""
+msgstr "Unikalne ID materiału."
 
 msgctxt "material_spool_weight description"
 msgid "The weight of a full spool of material, in grams."
-msgstr ""
+msgstr "Waga pełnej szpuli materiału w gramach."
 
 msgctxt "machine_extruder_end_pos_x description"
 msgid "The x-coordinate of the ending position when turning the extruder off."
@@ -295,7 +294,7 @@ msgstr "Współrzędna Y początkowej pozycji ekstrudera podczas jego włączani
 
 msgctxt "machine_extruder_change_duration description"
 msgid "When using a multi tool setup, this value is the tool change time in seconds.  This value will be added to the estimate time based on the number of changes that occur."
-msgstr ""
+msgstr "W układzie z wieloma narzędziami jest to czas zmiany narzędzia w sekundach. Ta wartość zostanie dodana do szacowanego czasu druku na podstawie liczby zmian."
 
 #~ msgctxt "machine_extruder_end_code description"
 #~ msgid "End g-code to execute whenever turning the extruder off."
