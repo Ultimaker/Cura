@@ -32,6 +32,11 @@ Item
     property var resolve: propertyProvider.properties.resolve
     property var stackLevels: propertyProvider.stackLevels
     property var stackLevel: stackLevels[0]
+
+    // Even with both values overridden, turning on the interface reveals the Roof and Floor controls.
+    readonly property bool canEditValue: propertyProvider.isValueUsed ||
+        (settingKey === "support_interface_enable" && propertyProvider.properties.value === "False")
+
     // A list of stack levels that will trigger to show the revert button
     property var showRevertStackLevels: [0]
     property bool resetButtonVisible: {
@@ -82,7 +87,7 @@ Item
 
         var tooltip = "<b>%1</b><p>%2</p>".arg(definition ? definition.label : "").arg(definition ? definition.description : "")
 
-        if(!propertyProvider.isValueUsed)
+        if (!base.canEditValue)
         {
             tooltip += "<i>%1</i><br/><br/>".arg(catalog.i18nc("@label", "This setting is not used because all the settings that it influences are overridden."))
         }
@@ -233,6 +238,13 @@ Item
                     }
                     else
                     {
+                        // Resetting a disabled, checked interface hides both controls. Restore their
+                        // profile values too so they can follow the interface when it is turned back on.
+                        if (base.settingKey === "support_interface_enable" && !base.canEditValue)
+                        {
+                            Cura.MachineManager.clearUserSettingAllCurrentStacks("support_roof_enable")
+                            Cura.MachineManager.clearUserSettingAllCurrentStacks("support_bottom_enable")
+                        }
                         Cura.MachineManager.clearUserSettingAllCurrentStacks(propertyProvider.key)
                     }
                 }
@@ -349,7 +361,7 @@ Item
         {
             id: controlContainer
 
-            enabled: propertyProvider.isValueUsed
+            enabled: base.canEditValue
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
