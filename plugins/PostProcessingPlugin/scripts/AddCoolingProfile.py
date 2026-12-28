@@ -492,8 +492,8 @@ class AddCoolingProfile(Script):
             # If there is no '/' delimiter then ignore the line else put the settings in a list
             for num in range(0,15,2):
                 if "/" in fan_list[num]:
-                    fan_list[num + 1] = self._layer_checker(fan_list[num], "p", fan_mode)
-                    fan_list[num] = self._layer_checker(fan_list[num], "l", fan_mode)
+                    fan_list[num + 1] = self._layer_checker(fan_list[num], "p", fan_mode, data)
+                    fan_list[num] = self._layer_checker(fan_list[num], "l", fan_mode, data)
 
         # Assign the variable values if "By Feature"
         elif by_layer_or_feature == "by_feature":
@@ -931,7 +931,7 @@ class AddCoolingProfile(Script):
         return multi_fan_data
 
     # Try to catch layer input errors, set the minimum speed to 12%, and put the strings together
-    def _layer_checker(self, fan_string: str, ty_pe: str, fan_mode: bool) -> str:
+    def _layer_checker(self, fan_string: str, ty_pe: str, fan_mode: bool, data: list) -> str:
         fan_string_l = str(fan_string.split("/")[0])
         try:
             if int(fan_string_l) <= 1: fan_string_l = "1"
