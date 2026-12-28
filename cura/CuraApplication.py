@@ -1225,6 +1225,11 @@ class CuraApplication(QtApplication):
                     self._open_url_queue.append(event.url())
 
         if int(event.type()) == 20:  # 'QEvent.Type.Quit' enum isn't there, even though it should be according to docs.
+            if Platform.isWindows():
+                # QtApplication installs itself as a global event filter. Windows can still deliver
+                # events during DLL teardown, when it is no longer safe to call back into PyQt.
+                self.removeEventFilter(self)
+
             # Once we're at this point, everything should have been flushed already (past OnExitCallbackManager).
             # It's more difficult to call sys.exit(0): That requires that it happens as the result of a pyqtSignal-emit.
             # (See https://doc.qt.io/qt-6/qcoreapplication.html#quit)
