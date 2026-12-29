@@ -72,3 +72,93 @@ def test_serializeNonBaseMaterial():
         with pytest.raises(NotImplementedError):
             # This material is not a base material, so it can't be serialized!
             material_1.serialize()
+
+
+_SAMPLE_MATERIAL_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<fdmmaterial xmlns="http://www.ultimaker.com/material" xmlns:cura="http://www.ultimaker.com/cura" version="1.3">
+  <metadata>
+    <name>
+      <brand>Generic</brand>
+      <material>PLA</material>
+      <color>Blue</color>
+    </name>
+    <GUID>12345678-1234-1234-1234-1234567890ab</GUID>
+    <version>1</version>
+    <color_code>#0000ff</color_code>
+    <description>Sample PLA</description>
+    <adhesion_info>Use glue</adhesion_info>
+  </metadata>
+  <properties>
+    <density>1.24</density>
+    <diameter>1.75</diameter>
+  </properties>
+  <settings>
+    <setting key="print temperature">205</setting>
+    <setting key="heated bed temperature">60</setting>
+    <setting key="hardware compatible">yes</setting>
+    <cura:setting key="retraction_enable">yes</cura:setting>
+    <machine>
+      <machine_identifier manufacturer="Ultimaker B.V." product="Ultimaker S5"/>
+      <setting key="print temperature">210</setting>
+      <setting key="hardware compatible">yes</setting>
+      <hotend id="AA 0.4">
+        <setting key="print temperature">215</setting>
+        <setting key="hardware compatible">no</setting>
+      </hotend>
+    </machine>
+  </settings>
+</fdmmaterial>
+"""
+
+
+def test_getVersionFromSerialized_fast_and_comment_fallback():
+    cls = createXmlMaterialProfile("ver_test").__class__
+    expected_v13 = cls.Version * 1000000 + cls.xmlVersionToSettingVersion("1.3")
+    expected_v12 = cls.Version * 1000000 + cls.xmlVersionToSettingVersion("1.2")
+
+    assert cls.getVersionFromSerialized(_SAMPLE_MATERIAL_XML) == expected_v13
+
+    # XML comment containing a fake <fdmmaterial version="1.2"> before the real tag must fall back safely
+    commented_xml = '<?xml version="1.0"?><!-- <fdmmaterial version="1.2"> -->' + _SAMPLE_MATERIAL_XML.split("?>", 1)[1]
+    assert cls.getVersionFromSerialized(commented_xml) == expected_v13
+
+    # Missing version attribute defaults to 1.2
+    no_version_xml = _SAMPLE_MATERIAL_XML.replace(' version="1.3"', "")
+    assert cls.getVersionFromSerialized(no_version_xml) == expected_v12
+
+
+def test_deserialize_and_deserializeMetadata_isolate_derived_metadata():
+    profile = createXmlMaterialProfile("generic_pla_175")
+    cls = profile.__class__
+
+    added = []
+    registry = MagicMock()
+    registry.findDefinitionContainersMetadata.side_effect = lambda id=None, **kw: (
+        [{"id": "ultimaker_s5", "manufacturer": "Ultimaker B.V."}] if id == "ultimaker_s5" else []
+    )
+    registry.findInstanceContainersMetadata.return_value = []
+    registry.isLoaded.return_value = False
+    registry.isReadOnly.return_value = False
+    registry.addContainer.side_effect = lambda c: added.append(c) or True
+
+    with patch("UM.Settings.ContainerRegistry.ContainerRegistry.getInstance", return_value=registry), \
+         patch("cura.PrinterOutput.FormatMaps.FormatMaps.getProductIdMap", return_value={"Ultimaker S5": ["ultimaker_s5"]}), \
+         patch.object(cls, "_updateSerialized", side_effect=lambda s, *a, **kw: s):
+        metadata_list = cls.deserializeMetadata(_SAMPLE_MATERIAL_XML, "generic_pla_175")
+        assert len(metadata_list) == 3
+        assert metadata_list[0]["id"] == "generic_pla_175"
+        assert metadata_list[0]["approximate_diameter"] == "2"
+        assert metadata_list[1]["id"] == "generic_pla_175_ultimaker_s5"
+        assert metadata_list[1]["compatible"] is True
+        assert metadata_list[2]["id"] == "generic_pla_175_ultimaker_s5_AA_0.4"
+        assert metadata_list[2]["compatible"] is False
+
+        profile.deserialize(_SAMPLE_MATERIAL_XML)
+        assert len(added) == 2
+        assert profile._cached_values["default_material_print_temperature"] == "205"
+        assert profile._cached_values["retraction_enable"] is True
+        assert added[0]._cached_values["default_material_print_temperature"] == "210"
+        assert added[1]._cached_values["default_material_print_temperature"] == "215"
+        # Mutating properties on derived container must not leak to base container
+        added[0].getMetaData()["properties"]["density"] = "9.99"
+        assert profile.getMetaData()["properties"]["density"] == "1.24"
