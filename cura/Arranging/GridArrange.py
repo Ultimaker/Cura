@@ -63,20 +63,22 @@ class GridArrange(Arranger):
         # Find grid indexes that intersect with fixed objects
         self._fixed_nodes_grid_ids = set()
         for node in self._fixed_nodes:
-            self._fixed_nodes_grid_ids = self._fixed_nodes_grid_ids.union(
+            self._fixed_nodes_grid_ids.update(
                 self._intersectingGridIdxInclusive(node.getBoundingBox()))
 
         # grid indexes that are in disallowed area
         for polygon in self._build_volume.getDisallowedAreas():
-            self._fixed_nodes_grid_ids = self._fixed_nodes_grid_ids.union(self._intersectingGridIdxInclusive(polygon))
+            self._fixed_nodes_grid_ids.update(self._intersectingGridIdxInclusive(polygon))
 
         self._build_plate_grid_ids = self._intersectingGridIdxExclusive(self._build_volume_bounding_box)
 
         # Filter out the corner grid squares if the build plate shape is elliptic
         if self._build_volume.getShape() == "elliptic":
-            self._build_plate_grid_ids = set(
-                filter(lambda grid_id: self._checkGridUnderDiscSpace(grid_id[0], grid_id[1]),
-                       self._build_plate_grid_ids))
+            self._build_plate_grid_ids = {
+                grid_id
+                for grid_id in self._build_plate_grid_ids
+                if self._checkGridUnderDiscSpace(grid_id[0], grid_id[1])
+            }
 
         self._allowed_grid_idx = self._build_plate_grid_ids.difference(self._fixed_nodes_grid_ids)
 
@@ -257,15 +259,19 @@ class GridArrange(Arranger):
             coord_y1 = bounds.back - margin_y
             coord_y2 = bounds.front + margin_y
         elif isinstance(bounds, Polygon):
-            coord_x1 = float('inf')
-            coord_y1 = float('inf')
-            coord_x2 = float('-inf')
-            coord_y2 = float('-inf')
-            for x, y in bounds.getPoints():
-                coord_x1 = min(coord_x1, x)
-                coord_y1 = min(coord_y1, y)
-                coord_x2 = max(coord_x2, x)
-                coord_y2 = max(coord_y2, y)
+            points = bounds.getPoints()
+            if len(points) > 0:
+                min_xy = points.min(axis = 0)
+                max_xy = points.max(axis = 0)
+                coord_x1 = float(min_xy[0])
+                coord_y1 = float(min_xy[1])
+                coord_x2 = float(max_xy[0])
+                coord_y2 = float(max_xy[1])
+            else:
+                coord_x1 = float('inf')
+                coord_y1 = float('inf')
+                coord_x2 = float('-inf')
+                coord_y2 = float('-inf')
         else:
             raise TypeError("bounds must be either an AxisAlignedBox or a Polygon")
 
@@ -315,8 +321,8 @@ class GridArrange(Arranger):
     def _checkGridUnderDiscSpace(self, grid_x: int, grid_y: int) -> bool:
         left, back = self._gridSpaceToCoordSpace(grid_x, grid_y)
         right, front = self._gridSpaceToCoordSpace(grid_x + 1, grid_y + 1)
-        corners = [(left, back), (right, back), (right, front), (left, front)]
-        return all([self._checkPointUnderDiscSpace(x, y) for x, y in corners])
+        corners = ((left, back), (right, back), (right, front), (left, front))
+        return all(self._checkPointUnderDiscSpace(x, y) for x, y in corners)
 
     def _checkPointUnderDiscSpace(self, x: float, y: float) -> bool:
         disc_x, disc_y = self._coordSpaceToDiscSpace(x, y)

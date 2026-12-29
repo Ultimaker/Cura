@@ -53,3 +53,13 @@ class TestCollidesWithAreas:
 def test_outsideBuildArea(cura_scene_node):
     cura_scene_node.setOutsideBuildArea(True)
     assert cura_scene_node.isOutsideBuildArea
+
+
+def test_deepcopy_does_not_recalculate_source_bounding_box_mesh():
+    import copy
+    node = CuraSceneNode(no_setting_override=True, name="test_part")
+    with patch.object(node, "calculateBoundingBoxMesh") as calc_bbox:
+        copied = copy.deepcopy(node)
+    assert copied is not node
+    assert copied.getName() == "test_part"
+    assert calc_bbox.call_count == 0
