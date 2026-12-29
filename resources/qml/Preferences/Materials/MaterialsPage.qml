@@ -186,6 +186,16 @@ UM.ManagementPage
                 text: catalog.i18nc("@action:button", "Remove")
                 enabled: base.hasCurrentItem && !base.currentItem.is_read_only && !base.isCurrentItemActivated && base.materialManagementModel.canMaterialBeRemoved(base.currentItem.container_node)
 
+                UM.ToolTip
+                {
+                    width: UM.Theme.getSize("tooltip").width
+                    x: -width - arrowSize
+                    visible: menu.visible && removeMenuButton.hovered && !removeMenuButton.enabled && base.hasCurrentItem
+                    text: base.hasCurrentItem && base.currentItem.is_read_only
+                        ? catalog.i18nc("@info:tooltip", "Read-only materials cannot be removed.")
+                        : catalog.i18nc("@info:tooltip", "This material is in use. Activate another material on each extruder that uses it.")
+                }
+
                 onClicked:
                 {
                     forceActiveFocus();
