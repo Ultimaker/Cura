@@ -157,16 +157,15 @@ class CuraSceneNode(SceneNode):
         copy = CuraSceneNode(no_setting_override = True)  # Setting override will be added later
         copy.setTransformation(self.getLocalTransformation(copy= False))
         copy.setMeshData(self._mesh_data)
-        copy.setVisible(cast(bool, deepcopy(self._visible, memo)))
-        copy.source_mime_type = cast(str, deepcopy(self.source_mime_type, memo))
-        copy._selectable = cast(bool, deepcopy(self._selectable, memo))
-        copy._name = cast(str, deepcopy(self._name, memo))
+        copy.setVisible(self._visible)
+        copy.source_mime_type = self.source_mime_type
+        copy._selectable = self._selectable
+        copy._name = self._name
         for decorator in self._decorators:
             copy.addDecorator(cast(SceneNodeDecorator, deepcopy(decorator, memo)))
 
         for child in self._children:
             copy.addChild(cast(SceneNode, deepcopy(child, memo)))
-        self.calculateBoundingBoxMesh()
         return copy
 
     def transformChanged(self) -> None:

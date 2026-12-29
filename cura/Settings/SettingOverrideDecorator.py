@@ -35,14 +35,18 @@ class SettingOverrideDecorator(SceneNodeDecorator):
     """
     _non_thumbnail_visible_settings = {"anti_overhang_mesh", "infill_mesh", "cutting_mesh", "support_mesh"}
 
-    def __init__(self, *, force_update = True):
+    def __init__(self, *, force_update = True, user_container = None, extruder_stack_id = None):
         super().__init__()
         self._stack = PerObjectContainerStack(container_id = "per_object_stack_" + str(id(self)))
         self._stack.setDirty(False)  # This stack does not need to be saved.
-        user_container = InstanceContainer(container_id = self._generateUniqueName())
-        user_container.setMetaDataEntry("type", "user")
+        if user_container is None:
+            user_container = InstanceContainer(container_id = self._generateUniqueName())
+            user_container.setMetaDataEntry("type", "user")
         self._stack.userChanges = user_container
-        self._extruder_stack = ExtruderManager.getInstance().getExtruderStack(0).getId()
+        if extruder_stack_id is None:
+            self._extruder_stack = ExtruderManager.getInstance().getExtruderStack(0).getId()
+        else:
+            self._extruder_stack = extruder_stack_id
 
         self._is_non_printing_mesh = False
         self._is_non_thumbnail_visible_mesh = False
@@ -56,7 +60,6 @@ class SettingOverrideDecorator(SceneNodeDecorator):
         Application.getInstance().getContainerRegistry().addContainer(self._stack)
 
         Application.getInstance().globalContainerStackChanged.connect(self._updateNextStack)
-        self.activeExtruderChanged.connect(self._updateNextStack)
         if force_update:
             self._updateNextStack()
 
@@ -64,20 +67,44 @@ class SettingOverrideDecorator(SceneNodeDecorator):
         return "SettingOverrideInstanceContainer-%s" % uuid.uuid1()
 
     def __deepcopy__(self, memo):
-        deep_copy = SettingOverrideDecorator(force_update = False)
-        """Create a fresh decorator object"""
+        src_container = self._stack.getContainer(0)
+        new_id = self._generateUniqueName()
+        if (
+            type(src_container) is InstanceContainer
+            and src_container.getNumInstances() == 0
+            and not src_container._cached_values
+        ):
+            instance_container = InstanceContainer(container_id = new_id)
+            meta = copy.deepcopy(src_container.getMetaData(), memo)
+            meta["id"] = new_id
+            instance_container._metadata = meta
+            instance_container._read_only = src_container._read_only
+            instance_container._dirty = src_container._dirty
+            instance_container._path = src_container._path
+        else:
+            instance_container = copy.deepcopy(src_container, memo)
+            # A unique name must be added, or replaceContainer will not replace it
+            instance_container.setMetaDataEntry("id", new_id)
 
-        instance_container = copy.deepcopy(self._stack.getContainer(0), memo)
-        """Copy the instance"""
+        deep_copy = SettingOverrideDecorator(
+            force_update = False,
+            user_container = instance_container,
+            extruder_stack_id = self._extruder_stack,
+        )
+        deep_copy._is_non_printing_mesh = self._is_non_printing_mesh
+        deep_copy._is_non_thumbnail_visible_mesh = self._is_non_thumbnail_visible_mesh
+        deep_copy._is_support_mesh = self._is_support_mesh
+        deep_copy._is_cutting_mesh = self._is_cutting_mesh
+        deep_copy._is_infill_mesh = self._is_infill_mesh
+        deep_copy._is_anti_overhang_mesh = self._is_anti_overhang_mesh
 
-        # A unique name must be added, or replaceContainer will not replace it
-        instance_container.setMetaDataEntry("id", self._generateUniqueName())
-
-        ## Set the copied instance as the first (and only) instance container of the stack.
-        deep_copy._stack.replaceContainer(0, instance_container)
-
-        # Properly set the right extruder on the copy
-        deep_copy.setActiveExtruder(self._extruder_stack)
+        # Reuse the already-resolved extruder stack directly instead of re-querying
+        # ContainerRegistry and triggering redundant selection/slice updates per copy.
+        next_stack = self._stack.getNextStack()
+        if next_stack is not None and (not self._extruder_stack or next_stack.getId() == self._extruder_stack):
+            deep_copy._stack.setNextStack(next_stack)
+        else:
+            deep_copy._updateNextStack()
 
         return deep_copy
 
@@ -109,10 +136,14 @@ class SettingOverrideDecorator(SceneNodeDecorator):
             if global_container_stack:
                 return str(global_container_stack.getProperty("support_extruder_nr", "value"))
 
-        containers = ContainerRegistry.getInstance().findContainers(id = self.getActiveExtruder())
-        if containers:
-            container_stack = containers[0]
-            return container_stack.getMetaDataEntry("position", default=None)
+        active_extruder_id = self.getActiveExtruder()
+        next_stack = self._stack.getNextStack()
+        if next_stack is not None and next_stack.getId() == active_extruder_id:
+            return next_stack.getMetaDataEntry("position", default=None)
+
+        metadatas = ContainerRegistry.getInstance().findContainersMetadata(id = active_extruder_id)
+        if metadatas:
+            return metadatas[0].get("position", None)
 
     def isCuttingMesh(self):
         return self._is_cutting_mesh
