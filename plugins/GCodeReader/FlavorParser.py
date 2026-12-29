@@ -379,7 +379,9 @@ class FlavorParser:
         current_path = [] #type: List[List[float]]
         min_layer_number = 0
         negative_layers = 0
-        previous_layer = 0
+        has_layer = False
+        new_object = False
+        layer_offset = 0
         self._previous_extrusion_value = 0.0
 
         for line in stream.split("\n"):
@@ -415,6 +417,9 @@ class FlavorParser:
                 else:
                     Logger.log("w", "Encountered a unknown type (%s) while parsing g-code.", type)
 
+            if line.startswith(";LAYER_COUNT:"):
+                new_object = has_layer
+
             # When the layer change is reached, the polygon is computed so we have just one layer per extruder
             if self._is_layers_in_file and line[:len(self._layer_keyword)] == self._layer_keyword:
                 try:
@@ -423,6 +428,14 @@ class FlavorParser:
                     current_path.clear()
                     # Start the new layer at the end position of the last layer
                     current_path.append([current_position.x, current_position.y, current_position.z, current_position.f, current_position.e[self._extruder_number], LayerPolygon.MoveUnretractedType])
+
+                    # One at a Time restarts layer numbers for each object, unless a post-processor
+                    # already renumbered them. Append the new object, including its raft, to the preview.
+                    if new_object and layer_number <= 0:
+                        layer_offset = self._layer_number + 1
+                        min_layer_number = 0
+                        negative_layers = 0
+                    new_object = False
 
                     # When using a raft, the raft layers are stored as layers < 0, it mimics the same behavior
                     # as in ProcessSlicedLayersJob
@@ -433,13 +446,14 @@ class FlavorParser:
                         negative_layers += 1
                     else:
                         layer_number += negative_layers
+                    layer_number += layer_offset
 
                     # In case there is a gap in the layer count, empty layers are created
-                    for empty_layer in range(previous_layer + 1, layer_number):
+                    for empty_layer in range(self._layer_number + 1, layer_number):
                         self._createEmptyLayer(empty_layer)
 
                     self._layer_number = layer_number
-                    previous_layer = layer_number
+                    has_layer = True
                 except:
                     pass
 
