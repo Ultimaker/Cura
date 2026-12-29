@@ -3345,11 +3345,11 @@ msgstr "打印"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Print After"
-msgstr "打印后"
+msgstr "打印顺序晚于"
 
 msgctxt "@action:inmenu menubar:edit"
 msgid "Print Before"
-msgstr "打印前"
+msgstr "打印顺序早于"
 
 msgctxt "@label"
 msgid "Print Selected Model With:"
