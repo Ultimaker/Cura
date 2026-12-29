@@ -1032,15 +1032,17 @@ class TweakAtZ(Script):
         """
         self.start_list = []
         self.end_list = []
+        last_layer_index = 2
         for index, layer in enumerate(data):
             if index < 2 or index > len(data) - 1:
                 continue
-            if ";LAYER:0" in layer:
+            if ";LAYER:0\n" in layer:
                 self.start_list.append(index)
                 self.end_list.append(index - 1)
-            if "M140 S0" in layer:
-                self.end_list.append(index-1)
-                break
-        # Delete the initial stop index as it is not required.  This also leaves both lists the same length.
-        self.end_list.pop(0)
+            if re.search(r"(?:^|\n);LAYER:-?\d+\r?\n", layer):
+                last_layer_index = index
+        # Delete the initial stop index as it is not required and add the actual last layer of the final model.
+        if self.end_list:
+            self.end_list.pop(0)
+            self.end_list.append(last_layer_index)
         return True
