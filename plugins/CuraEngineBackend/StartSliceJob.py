@@ -34,6 +34,18 @@ from cura.CuraVersion import CuraVersion
 
 NON_PRINTING_MESH_SETTINGS = ["anti_overhang_mesh", "infill_mesh", "cutting_mesh"]
 
+_START_GCODE_COMMENT_RE = re.compile(r";.+?(\n|$)")
+_BED_TEMP_PREPEND_RE = re.compile(
+    r"\{(material_bed_temperature|material_bed_temperature_layer_0)(,\s?\w+)?\}"
+)
+_PRINT_TEMP_PREPEND_RE = re.compile(
+    r"\{(material_print_temperature|material_print_temperature_layer_0|"
+    r"default_material_print_temperature|material_initial_print_temperature|"
+    r"material_final_print_temperature|material_standby_temperature|"
+    r"print_temperature)(,\s?\w+)?\}"
+)
+_YIELD_BATCH_MASK = 63
+
 
 class StartJobResult(IntEnum):
     Finished = 1
@@ -76,17 +88,19 @@ class StartSliceJob(Job):
         """returns true if it has errors, false otherwise."""
 
         top_of_stack = cast(InstanceContainer, stack.getTop())  # Cache for efficiency.
-        changed_setting_keys = top_of_stack.getAllKeys()
+        initial_keys = top_of_stack.getAllKeys()
+        changed_setting_keys = set(initial_keys)
 
         # Add all relations to changed settings as well.
-        for key in top_of_stack.getAllKeys():
+        for idx, key in enumerate(initial_keys):
             instance = top_of_stack.getInstance(key)
             if instance is None:
                 continue
             self._addRelations(changed_setting_keys, instance.definition.relations)
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
-        for changed_setting_key in changed_setting_keys:
+        for idx, changed_setting_key in enumerate(changed_setting_keys):
             if not stack.getProperty(changed_setting_key, "enabled"):
                 continue
 
@@ -102,7 +116,8 @@ class StartSliceJob(Job):
             ValidatorState.Exception, ValidatorState.MaximumError, ValidatorState.MinimumError, ValidatorState.Invalid):
                 Logger.log("w", "Setting %s is not valid, but %s. Aborting slicing.", changed_setting_key, validation_state)
                 return True
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
         return False
 
@@ -310,32 +325,36 @@ class StartSliceJob(Job):
                 mesh_data = object.getMeshData()
                 if mesh_data is None:
                     continue
-                rot_scale = object.getWorldTransformation().getTransposed().getData()[0:3, 0:3]
-                translate = object.getWorldTransformation().getData()[:3, 3]
+                world_data = object.getWorldTransformation().getData()
+                # Fold the Y-up to Z-up 90-degree rotation ([x, y, z] -> [x, -z, y]) into the
+                # 3x3 linear transform and translation vector to avoid extra full-mesh passes/copies.
+                rot_scale = numpy.empty((3, 3), dtype = world_data.dtype)
+                rot_scale[:, 0] = world_data[0, :3]
+                rot_scale[:, 1] = -world_data[2, :3]
+                rot_scale[:, 2] = world_data[1, :3]
+                translate = numpy.array(
+                    (world_data[0, 3], -world_data[2, 3], world_data[1, 3]),
+                    dtype = world_data.dtype,
+                )
 
                 # This effectively performs a limited form of MeshData.getTransformed that ignores normals.
-                verts = mesh_data.getVertices()
-                verts = verts.dot(rot_scale)
+                verts = mesh_data.getVertices().dot(rot_scale)
                 verts += translate
-
-                # Convert from Y up axes to Z up axes. Equals a 90 degree rotation.
-                verts[:, [1, 2]] = verts[:, [2, 1]]
-                verts[:, 1] *= -1
 
                 obj = group_message.addRepeatedMessage("objects")
                 obj.id = id(object)
                 obj.name = object.getName()
                 indices = mesh_data.getIndices()
                 if indices is not None:
-                    flat_verts = numpy.take(verts, indices.flatten(), axis=0)
+                    flat_verts = numpy.take(verts, indices.ravel(), axis=0)
                 else:
-                    flat_verts = numpy.array(verts)
+                    flat_verts = verts
 
                 obj.vertices = flat_verts
 
                 uv_coordinates = mesh_data.getUVCoordinates()
                 if uv_coordinates is not None:
-                    obj.uv_coordinates = uv_coordinates.flatten()
+                    obj.uv_coordinates = numpy.ascontiguousarray(uv_coordinates).ravel()
 
                 packed_texture = object.callDecoration("packTexture")
                 if packed_texture is not None:
@@ -366,9 +385,10 @@ class StartSliceJob(Job):
         """
 
         result = {}
-        for key in stack.getAllKeys():
+        for idx, key in enumerate(stack.getAllKeys()):
             result[key] = stack.getProperty(key, "value")
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
         return result
 
@@ -472,12 +492,13 @@ class StartSliceJob(Job):
             return
 
         extruder_nr = stack.getProperty("extruder_nr", "value")
-        settings = self._all_extruders_settings[str(extruder_nr)].copy()
+        settings = self._all_extruders_settings[str(extruder_nr)]
 
         global_definition = cast(ContainerInterface, cast(ContainerStack, stack.getNextStack()).getBottom())
         own_definition = cast(ContainerInterface, stack.getBottom())
+        settings_message = message.getMessage("settings")
 
-        for key, value in settings.items():
+        for idx, (key, value) in enumerate(settings.items()):
             # Do not send settings that are not settable_per_extruder.
             # Since these can only be set in definition files, we only have to ask there.
             # Settings that have no definition are those added manually, so include them.
@@ -489,10 +510,11 @@ class StartSliceJob(Job):
                 not settable_per_extruder_own:
                 continue
 
-            setting = message.getMessage("settings").addRepeatedMessage("settings")
+            setting = settings_message.addRepeatedMessage("settings")
             setting.name = key
             setting.value = str(value).encode("utf-8")
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
     def _buildGlobalSettingsMessage(self, stack: ContainerStack) -> None:
         """Sends all global settings to the engine.
@@ -512,28 +534,26 @@ class StartSliceJob(Job):
         # Pre-compute material material_bed_temp_prepend and material_print_temp_prepend
         start_gcode = settings["machine_start_gcode"]
         # Remove all the comments from the start g-code
-        start_gcode = re.sub(r";.+?(\n|$)", "\n", start_gcode)
+        start_gcode = _START_GCODE_COMMENT_RE.sub("\n", start_gcode)
 
         if settings["material_bed_temp_prepend"]:
-            bed_temperature_settings = ["material_bed_temperature", "material_bed_temperature_layer_0"]
-            pattern = r"\{(%s)(,\s?\w+)?\}" % "|".join(bed_temperature_settings) # match {setting} as well as {setting, extruder_nr}
-            settings["material_bed_temp_prepend"] = re.search(pattern, start_gcode) == None
+            settings["material_bed_temp_prepend"] = _BED_TEMP_PREPEND_RE.search(start_gcode) is None
 
         if settings["material_print_temp_prepend"]:
-            print_temperature_settings = ["material_print_temperature", "material_print_temperature_layer_0", "default_material_print_temperature", "material_initial_print_temperature", "material_final_print_temperature", "material_standby_temperature", "print_temperature"]
-            pattern = r"\{(%s)(,\s?\w+)?\}" % "|".join(print_temperature_settings) # match {setting} as well as {setting, extruder_nr}
-            settings["material_print_temp_prepend"] = re.search(pattern, start_gcode) is None
+            settings["material_print_temp_prepend"] = _PRINT_TEMP_PREPEND_RE.search(start_gcode) is None
 
         # Manually add 'nozzle offsetting', since that is a metadata-entry instead for some reason.
         # NOTE: This probably needs to be an actual setting at some point.
         settings["nozzle_offsetting_for_disallowed_areas"] = CuraApplication.getInstance().getGlobalContainerStack().getMetaDataEntry("nozzle_offsetting_for_disallowed_areas", True)
 
         # Add all sub-messages for each individual setting.
-        for key, value in settings.items():
-            setting_message = self._slice_message.getMessage("global_settings").addRepeatedMessage("settings")
+        global_settings_message = self._slice_message.getMessage("global_settings")
+        for idx, (key, value) in enumerate(settings.items()):
+            setting_message = global_settings_message.addRepeatedMessage("settings")
             setting_message.name = key
             setting_message.value = str(value).encode("utf-8")
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
     def _buildGlobalInheritsStackMessage(self, stack: ContainerStack) -> None:
         """Sends for some settings which extruder they should fallback to if not set.
@@ -545,13 +565,14 @@ class StartSliceJob(Job):
             limit_to_extruder property.
         """
 
-        for key in stack.getAllKeys():
+        for idx, key in enumerate(stack.getAllKeys()):
             extruder_position = int(round(float(stack.getProperty(key, "limit_to_extruder"))))
             if extruder_position >= 0:  # Set to a specific extruder.
                 setting_extruder = self._slice_message.addRepeatedMessage("limit_to_extruder")
                 setting_extruder.name = key
                 setting_extruder.extruder = extruder_position
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
     def _handlePerObjectSettings(self, node: CuraSceneNode, message: Arcus.PythonMessage):
         """Check if a node has per object settings and ensure that they are set correctly in the message
@@ -568,19 +589,21 @@ class StartSliceJob(Job):
 
         # Check all settings for relations, so we can also calculate the correct values for dependent settings.
         top_of_stack = stack.getTop()  # Cache for efficiency.
-        changed_setting_keys = top_of_stack.getAllKeys()
+        initial_keys = top_of_stack.getAllKeys()
+        changed_setting_keys = set(initial_keys)
 
         # Add all relations to changed settings as well.
-        for key in top_of_stack.getAllKeys():
+        for idx, key in enumerate(initial_keys):
             instance = top_of_stack.getInstance(key)
             self._addRelations(changed_setting_keys, instance.definition.relations)
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
         # Ensure that the engine is aware what the build extruder is.
         changed_setting_keys.add("extruder_nr")
 
         # Get values for all changed settings
-        for key in changed_setting_keys:
+        for idx, key in enumerate(changed_setting_keys):
             setting = message.addRepeatedMessage("settings")
             setting.name = key
             extruder = int(round(float(stack.getProperty(key, "limit_to_extruder"))))
@@ -593,7 +616,8 @@ class StartSliceJob(Job):
 
             setting.value = str(limited_stack.getProperty(key, "value")).encode("utf-8")
 
-            Job.yieldThread()
+            if (idx & _YIELD_BATCH_MASK) == 0:
+                Job.yieldThread()
 
     def _addRelations(self, relations_set: Set[str], relations: List[SettingRelation]):
         """Recursive function to put all settings that require each other for value changes in a list
@@ -602,11 +626,17 @@ class StartSliceJob(Job):
         :param relations: list of relation objects that need to be checked.
         """
 
-        for relation in filter(lambda r: r.role == "value" or r.role == "limit_to_extruder", relations):
+        for relation in relations:
+            if relation.role != "value" and relation.role != "limit_to_extruder":
+                continue
             if relation.type == RelationType.RequiresTarget:
                 continue
 
-            relations_set.add(relation.target.key)
+            target_key = relation.target.key
+            if target_key in relations_set:
+                continue
+
+            relations_set.add(target_key)
             self._addRelations(relations_set, relation.target.relations)
 
     @staticmethod
