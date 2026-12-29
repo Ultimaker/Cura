@@ -8,7 +8,7 @@ import numpy  # To create the mesh data.
 import os.path  # To create the mesh name for the resulting mesh.
 import trimesh  # To load the files into a Trimesh.
 
-from UM.Mesh.MeshData import MeshData, calculateNormalsFromIndexedVertices  # To construct meshes from the Trimesh data.
+from UM.Mesh.MeshData import MeshData, calculateNormalsFromVertices  # To construct meshes from the Trimesh data.
 from UM.Mesh.MeshReader import MeshReader  # The plug-in type we're extending.
 from UM.MimeTypeDatabase import MimeTypeDatabase, MimeType  # To add file types that we can open.
 from UM.Scene.GroupDecorator import GroupDecorator  # Added to the parent node if we load multiple nodes at once.
@@ -135,26 +135,18 @@ class TrimeshReader(MeshReader):
         :return: Mesh data from the Trimesh in a way that Uranium can understand it.
         """
 
-        tri_faces = tri_node.faces
-        tri_vertices = tri_node.vertices
+        tri_faces = numpy.asarray(tri_node.faces)
+        tri_vertices = numpy.asarray(tri_node.vertices, dtype = numpy.float32)
 
-        indices_list = []
-        vertices_list = []
-
-        index_count = 0
-        face_count = 0
-        for tri_face in tri_faces:
-            face = []
-            for tri_index in tri_face:
-                vertices_list.append(tri_vertices[tri_index])
-                face.append(index_count)
-                index_count += 1
-            indices_list.append(face)
-            face_count += 1
-
-        vertices = numpy.asarray(vertices_list, dtype = numpy.float32)
-        indices = numpy.asarray(indices_list, dtype = numpy.int32)
-        normals = calculateNormalsFromIndexedVertices(vertices, indices, face_count)
+        face_count = len(tri_faces)
+        if face_count > 0:
+            vertices = numpy.ascontiguousarray(tri_vertices[tri_faces.ravel()], dtype = numpy.float32)
+            indices = numpy.arange(face_count * 3, dtype = numpy.int32).reshape((face_count, 3))
+            normals = calculateNormalsFromVertices(vertices, len(vertices))
+        else:
+            vertices = numpy.empty((0, 3), dtype = numpy.float32)
+            indices = numpy.empty((0, 3), dtype = numpy.int32)
+            normals = numpy.empty((0, 3), dtype = numpy.float32)
 
         mesh_data = MeshData(vertices = vertices, indices = indices, normals = normals, file_name = file_name)
         return mesh_data
