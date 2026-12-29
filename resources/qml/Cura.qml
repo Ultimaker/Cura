@@ -236,13 +236,14 @@ UM.MainWindow
                 anchors.fill: parent
                 onDropped: (drop) =>
                 {
-                    if (drop.urls.length > 0)
+                    if (drop.hasUrls)
                     {
-
+                        const text = drop.formats.indexOf("text/plain") >= 0 ? drop.text : "";
+                        const urls = CuraApplication.getDroppedFileUrls(drop.urls, text);
                         var nonPackages = [];
-                        for (var i = 0; i < drop.urls.length; i++)
+                        for (var i = 0; i < urls.length; i++)
                         {
-                            var filename = drop.urls[i];
+                            var filename = urls[i];
                             if (filename.toString().toLowerCase().endsWith(".curapackage"))
                             {
                                 // Try to install plugin & close.

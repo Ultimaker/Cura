@@ -742,6 +742,35 @@ class CuraApplication(QtApplication):
 
         self.showPreferencesWindow.emit()
 
+    @pyqtSlot("QVariantList", str, result = "QVariantList")
+    def getDroppedFileUrls(self, urls: List[QUrl], text: str) -> List[QUrl]:
+        """Resolve a single file drop before dispatching packages, projects and models."""
+
+        # A thumbnail in text/uri-list can be parsed as many valid relative URLs.
+        # None of those has a local path to pass to a file reader.
+        def hasLocalPath(url: QUrl) -> bool:
+            path = url.toLocalFile()
+            return url.isValid() and os.path.isabs(path) and "\0" not in path
+
+        local_urls = [url for url in urls if hasLocalPath(url)]
+        if local_urls:
+            return local_urls
+
+        # Recover a single model from the same drop's plain text, if available.
+        # Never route text to the package installer.
+        text = text.strip()
+        if len(text.splitlines()) == 1:
+            url = QUrl.fromLocalFile(text) if os.path.isabs(text) else QUrl(text)
+            path = url.toLocalFile()
+            if hasLocalPath(url) and not (url.host() or url.hasQuery() or url.hasFragment() or path.lower().endswith(".curapackage")):
+                if os.path.isfile(path) and self.getMeshFileHandler().getReaderForFile(path):
+                    return [url]
+
+        Message(self._i18n_catalog.i18nc("@info:status", "Cura could not read the dropped file path. Use File > Open File(s) to select the file."),
+                title = self._i18n_catalog.i18nc("@info:title", "Unable to Open File"),
+                message_type = Message.MessageType.ERROR).show()
+        return []
+
     # This is called by drag-and-dropping curapackage files.
     @pyqtSlot(QUrl)
     def installPackageViaDragAndDrop(self, file_url: str) -> Optional[str]:
