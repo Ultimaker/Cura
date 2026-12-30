@@ -174,12 +174,25 @@ WriteUninstaller "$INSTDIR\uninstall.exe"
 CreateShortCut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${MAIN_APP_EXE}"
 
 WriteRegStr ${REG_ROOT} "${REG_APP_PATH}" "" "$INSTDIR\${MAIN_APP_EXE}"
+
+; The 32-bit NSIS installer packages 64-bit Cura.
+SetRegView 64
+ClearErrors
 WriteRegStr ${REG_ROOT} "${UNINSTALL_PATH}"  "DisplayName" "${APP_NAME}"
 WriteRegStr ${REG_ROOT} "${UNINSTALL_PATH}"  "UninstallString" "$INSTDIR\uninstall.exe"
 WriteRegStr ${REG_ROOT} "${UNINSTALL_PATH}"  "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
 WriteRegStr ${REG_ROOT} "${UNINSTALL_PATH}"  "DisplayIcon" "$INSTDIR\${MAIN_APP_EXE}"
 WriteRegStr ${REG_ROOT} "${UNINSTALL_PATH}"  "DisplayVersion" "${VERSION}"
 WriteRegStr ${REG_ROOT} "${UNINSTALL_PATH}"  "Publisher" "${COMP_NAME}"
+
+; On reinstall, remove the old entry only if it belongs to this installation.
+${IfNot} ${Errors}
+    SetRegView 32
+    ReadRegStr $0 ${REG_ROOT} "${UNINSTALL_PATH}" "UninstallString"
+    ${If} $0 == "$INSTDIR\uninstall.exe"
+        DeleteRegKey ${REG_ROOT} "${UNINSTALL_PATH}"
+    ${EndIf}
+${EndIf}
 
 ; Notify the Windows shell that file associations have changed
 !insertmacro UPDATEFILEASSOC
@@ -246,6 +259,7 @@ DeleteRegKey HKCR "slicer"
 !insertmacro UPDATEFILEASSOC
 
 DeleteRegKey ${REG_ROOT} "${REG_APP_PATH}"
+SetRegView 64
 DeleteRegKey ${REG_ROOT} "${UNINSTALL_PATH}"
 SectionEnd
 
