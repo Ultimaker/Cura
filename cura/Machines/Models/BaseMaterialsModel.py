@@ -83,6 +83,8 @@ class BaseMaterialsModel(ListModel):
 
     @pyqtSlot(result = bool)
     def isUpdatePending(self) -> bool:
+        """Whether this list still has to refresh. No longer the case by the time it emits itemsChanged."""
+
         return self._update_timer.isActive()
 
     def _updateExtruderStack(self):
