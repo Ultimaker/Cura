@@ -1345,14 +1345,30 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         self._is_ucp = None
 
     @staticmethod
+    def getBoundingBoxInScene(node: "SceneNode") -> Optional[AxisAlignedBox]:
+        """Get the bounding box that a node from a 3MF file will have in the scene.
+
+        The mesh of the node gets centered around its origin after reading the file. The transformation of the node
+        already compensates for that, so until then the bounding box of the node itself is in the wrong place.
+        """
+        mesh_data = node.getMeshData()
+        if mesh_data is None:
+            # For group nodes, use the combined bounding box of all children
+            return node.getBoundingBox() if node.getChildren() else None
+        extents = mesh_data.getExtents()
+        if extents is None:
+            return None
+        transformation = node.getWorldTransformation()
+        transformation.translate(-extents.center)
+        return mesh_data.getExtents(transformation)
+
+    @staticmethod
     def centerNodesToBuildPlate(nodes: List["SceneNode"]):
         """Centers the given nodes so that their bounding box fits the build plate"""
         full_extents = None
         for node in nodes:
-            extents = node.getMeshData().getExtents() if node.getMeshData() else None
-            if extents is not None:
-                pos = node.getPosition()
-                node_box = AxisAlignedBox(extents.minimum + pos, extents.maximum + pos)
+            node_box = ThreeMFWorkspaceReader.getBoundingBoxInScene(node)
+            if node_box is not None:
                 if full_extents is None:
                     full_extents = node_box
                 else:
