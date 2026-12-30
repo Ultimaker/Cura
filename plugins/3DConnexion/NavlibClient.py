@@ -264,7 +264,9 @@ class NavlibClient(pynav.NavlibNavigationModel, Tool):
             self._renderer.removeRenderPass(self._picking_pass)
 
     def set_pivot_position(self, position) -> None:
-        self._pivot_node._target_node.setPosition(position=Vector(position._x, position._y, position._z), transform_space = SceneNode.TransformSpace.World)
+        # The target has no parent, so local and world coordinates coincide. A world-space
+        # update would invert a matrix and can overflow the driver's thread stack on macOS.
+        self._pivot_node._target_node.setPosition(Vector(position._x, position._y, position._z))
 
     def set_pivot_visible(self, visible) -> None:
         if visible:
