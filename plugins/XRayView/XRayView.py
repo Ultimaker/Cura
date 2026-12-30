@@ -34,6 +34,7 @@ class XRayView(CuraView):
         self._composite_pass = None
         self._old_composite_shader = None
         self._old_layer_bindings = None
+        self._pending_activation = None
 
     def beginRendering(self):
         scene = self.getController().getScene()
@@ -62,6 +63,11 @@ class XRayView(CuraView):
     def endRendering(self):
         pass
 
+    def _retryActivation(self, event: Event) -> None:
+        # The user may have left X-Ray and selected it again before this retry.
+        if self._pending_activation is event:
+            self.event(event)
+
     def event(self, event):
         if event.type == Event.ViewActivateEvent:
             # FIX: on Max OS X, somehow QOpenGLContext.currentContext() can become None during View switching.
@@ -78,9 +84,11 @@ class XRayView(CuraView):
             if Platform.isOSX():
                 if QOpenGLContext.currentContext() is None:
                     Logger.log("d", "current context of OpenGL is empty on Mac OS X, will try to create shaders later")
-                    CuraApplication.getInstance().callLater(lambda e = event: self.event(e))
+                    self._pending_activation = event
+                    CuraApplication.getInstance().callLater(self._retryActivation, event)
                     return
 
+            self._pending_activation = None
             if not self._xray_pass:
                 # Currently the RenderPass constructor requires a size > 0
                 # This should be fixed in RenderPass's constructor.
@@ -104,6 +112,10 @@ class XRayView(CuraView):
             self._composite_pass.setCompositeShader(self._xray_composite_shader)
 
         if event.type == Event.ViewDeactivateEvent:
+            if self._pending_activation is not None:
+                self._pending_activation = None
+                return
+
             self.getRenderer().removeRenderPass(self._xray_pass)
             self._composite_pass.setLayerBindings(self._old_layer_bindings)
             self._composite_pass.setCompositeShader(self._old_composite_shader)
