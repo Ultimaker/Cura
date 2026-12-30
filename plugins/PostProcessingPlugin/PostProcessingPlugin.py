@@ -273,16 +273,12 @@ class PostProcessingPlugin(QObject, Extension):
             if not script_str:  # There were no scripts in this one (or a corrupt file caused more than 3 consecutive newlines here).
                 continue
             script_str = script_str.replace(r"\\\n", "\n").replace(r"\\\\", "\\\\")  # Unescape escape sequences.
-            script_parser = configparser.ConfigParser(interpolation=None)
-            script_parser.optionxform = str  # type: ignore  # Don't transform the setting keys as they are case-sensitive.
             try:
-                script_parser.read_string(script_str)
-            except configparser.Error as e:
+                scripts = self._parseStoredScript(script_str)
+            except ValueError as e:
                 Logger.error("Stored post-processing scripts have syntax errors: {err}".format(err = str(e)))
                 continue
-            for script_name, settings in script_parser.items():  # There should only be one, really! Otherwise we can't guarantee the order or allow multiple uses of the same script.
-                if script_name == "DEFAULT":  # ConfigParser always has a DEFAULT section, but we don't fill it. Ignore this one.
-                    continue
+            for script_name, settings in scripts.items():  # There should only be one, really! Otherwise we can't guarantee the order or allow multiple uses of the same script.
                 if script_name not in self._loaded_scripts:  # Don't know this post-processing plug-in.
                     Logger.log("e",
                                "Unknown post-processing script {script_name} was encountered in this global stack.".format(
@@ -300,6 +296,31 @@ class PostProcessingPlugin(QObject, Extension):
         self.selectedIndexChanged.emit()
         self.scriptListChanged.emit()
         self._propertyChanged()
+
+    @staticmethod
+    def _parseStoredScript(script_str: str) -> Dict[str, Dict[str, str]]:
+        """Read a script the way writeScriptsToStack stored it.
+
+        ConfigParser is not used to read it back, because it strips the whitespace around values and skips lines that
+        start with # or ;. Both can be part of the text that the user entered in a script.
+
+        :param script_str: The config file with one section for the script, after unescaping.
+        :return: For each script name, the values of its settings.
+        """
+        scripts = {}  # type: Dict[str, Dict[str, str]]
+        settings = {}  # type: Dict[str, str]
+        key = ""
+        for line in script_str.split("\n"):
+            if line.startswith("\t") and key in settings:  # The next line of a value with multiple lines.
+                settings[key] += "\n" + line[1:]
+            elif line.startswith("[") and line.endswith("]"):
+                settings = scripts.setdefault(line[1:-1], {})
+            elif line:
+                key, separator, value = line.partition(" = ")
+                if not separator or not scripts:
+                    raise ValueError("Unexpected line {line}".format(line = repr(line)))
+                settings[key] = value
+        return scripts
 
     def _onGlobalContainerStackChanged(self) -> None:
         """When the global container stack is changed, swap out the list of active scripts."""
