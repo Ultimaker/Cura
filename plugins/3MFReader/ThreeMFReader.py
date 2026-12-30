@@ -222,6 +222,7 @@ class ThreeMFReader(MeshReader):
                 child_transformation = child_node.getLocalTransformation()
                 child_node.setTransformation(parent_transformation.multiply(child_transformation))
                 um_node = cast(CuraSceneNode, um_node.getChildren()[0])
+                um_node.setParent(None)  # Its transformation includes that of the old parent now, so don't apply it twice.
             else:
                 group_decorator = GroupDecorator()
                 um_node.addDecorator(group_decorator)
@@ -277,14 +278,13 @@ class ThreeMFReader(MeshReader):
                     continue
 
                 # compensate for original center position, if object(s) is/are not around its zero position
-                transform_matrix = Matrix()
+                # The center is a position in the mesh, so it needs to be scaled and rotated along with it.
+                transform_matrix = um_node.getLocalTransformation()
                 mesh_data = um_node.getMeshData()
                 if mesh_data is not None:
                     extents = mesh_data.getExtents()
                     if extents is not None:
-                        center_vector = Vector(extents.center.x, extents.center.y, extents.center.z)
-                        transform_matrix.setByTranslation(center_vector)
-                transform_matrix.multiply(um_node.getLocalTransformation())
+                        transform_matrix.translate(extents.center)
                 um_node.setTransformation(transform_matrix)
 
                 global_container_stack = CuraApplication.getInstance().getGlobalContainerStack()
@@ -316,12 +316,7 @@ class ThreeMFReader(MeshReader):
                 um_node.setTransformation(um_node.getLocalTransformation().preMultiply(transformation_matrix))
 
                 # Check if the model is positioned below the build plate and honor that when loading project files.
-                node_meshdata = um_node.getMeshData()
-                if node_meshdata is not None:
-                    aabb = node_meshdata.getExtents(um_node.getWorldTransformation())
-                elif len(um_node.getChildren()) > 0:
-                    # For group nodes, use the combined bounding box of all children
-                    aabb = um_node.getBoundingBox()
+                aabb = ThreeMFWorkspaceReader.getBoundingBoxInScene(um_node)
                 if aabb is not None:
                     minimum_z_value = aabb.minimum.y  # y is z in transformation coordinates
                     if minimum_z_value < 0:
