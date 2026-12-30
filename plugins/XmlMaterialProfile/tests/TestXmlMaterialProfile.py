@@ -176,3 +176,24 @@ def test_deserialize_and_deserializeMetadata_isolate_derived_metadata():
         # Mutating properties on derived container must not leak to base container
         added[0].getMetaData()["properties"]["density"] = "9.99"
         assert profile.getMetaData()["properties"]["density"] == "1.24"
+
+
+def test_deserialize_curaSettingTakesPrecedence():
+    # If a file has both the standard and the Cura-specific version of a setting, the Cura-specific one must be used even
+    # if it's listed first.
+    settings = '<cura:setting key="default_material_print_temperature">{cura}</cura:setting><setting key="print temperature">1</setting>'
+    xml = (_SAMPLE_MATERIAL_XML.split("<settings>")[0] + "<settings>"
+           + settings.format(cura = 201) + '<machine><machine_identifier manufacturer="Ultimaker B.V." product="Ultimaker S5"/>'
+           + settings.format(cura = 202) + '<hotend id="AA 0.4">' + settings.format(cura = 203) + '</hotend></machine></settings></fdmmaterial>')
+    profile = createXmlMaterialProfile("generic_pla")
+
+    registry = MagicMock()
+    registry.findDefinitionContainersMetadata = MagicMock(return_value = [{"id": "ultimaker_s5"}])
+    registry.isLoaded = MagicMock(return_value = False)
+    with patch("UM.Settings.ContainerRegistry.ContainerRegistry.getInstance", return_value = registry), \
+         patch("cura.PrinterOutput.FormatMaps.FormatMaps.getProductIdMap", return_value = {"Ultimaker S5": ["ultimaker_s5"]}), \
+         patch.object(profile.__class__, "_updateSerialized", side_effect = lambda s, *args, **kwargs: s):
+        profile.deserialize(xml)
+
+    derived = [call.args[0] for call in registry.addContainer.call_args_list]
+    assert [container._cached_values["default_material_print_temperature"] for container in [profile] + derived] == ["201", "202", "203"]

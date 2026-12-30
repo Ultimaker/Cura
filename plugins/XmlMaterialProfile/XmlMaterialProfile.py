@@ -661,6 +661,7 @@ class XmlMaterialProfile(InstanceContainer):
         meta_data["definition"] = "fdmprinter"
 
         common_compatibility = True
+        cura_setting_values = {}
         machines = []
         settings_map = self.__material_settings_setting_map
         unmapped_settings = self.__unmapped_settings
@@ -694,9 +695,10 @@ class XmlMaterialProfile(InstanceContainer):
                         value = True
                     elif lower_value == "no":
                         value = False
-                    common_setting_values[entry.get("key")] = value
+                    cura_setting_values[entry.get("key")] = value
                 elif entry_tag == _UM_MACHINE:
                     machines.append(entry)
+        common_setting_values.update(cura_setting_values)  # Cura-specific settings take precedence, regardless of their order in the file.
 
         self._cached_values = common_setting_values # from InstanceContainer ancestor
 
@@ -715,6 +717,7 @@ class XmlMaterialProfile(InstanceContainer):
         for machine in machines:
             machine_compatibility = common_compatibility
             machine_setting_values = {}
+            machine_cura_setting_values = {}
             machine_reserialize_settings = {}
             identifiers = []
             hotends = []
@@ -746,7 +749,7 @@ class XmlMaterialProfile(InstanceContainer):
                         value = True
                     elif lower_value == "no":
                         value = False
-                    machine_setting_values[entry.get("key")] = value
+                    machine_cura_setting_values[entry.get("key")] = value
                 elif entry_tag == _UM_MACHINE_IDENTIFIER:
                     identifiers.append(entry)
                 elif entry_tag == _UM_HOTEND:
@@ -754,6 +757,7 @@ class XmlMaterialProfile(InstanceContainer):
 
             cached_machine_setting_properties = common_setting_values.copy()
             cached_machine_setting_properties.update(machine_setting_values)
+            cached_machine_setting_properties.update(machine_cura_setting_values)
 
             for identifier in identifiers:
                 product_name = identifier.get("product")
@@ -854,6 +858,7 @@ class XmlMaterialProfile(InstanceContainer):
     @classmethod
     def _getSettingsDictForNode(cls, node) -> Tuple[Dict[str,  Any], Dict[str, Any], Dict[str, Any]]:
         node_mapped_settings_dict: Dict[str, Any] = {}
+        node_cura_settings_dict: Dict[str, Any] = {}
         node_unmapped_settings_dict: Dict[str, Any] = {}
         node_reserialize_settings_dict: Dict[str, Any] = {}
 
@@ -889,7 +894,8 @@ class XmlMaterialProfile(InstanceContainer):
                     value = True
                 elif lower_value == "no":
                     value = False
-                node_mapped_settings_dict[entry.get("key")] = value
+                node_cura_settings_dict[entry.get("key")] = value
+        node_mapped_settings_dict.update(node_cura_settings_dict)
 
         return node_mapped_settings_dict, node_unmapped_settings_dict, node_reserialize_settings_dict
 
