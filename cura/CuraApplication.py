@@ -90,6 +90,7 @@ from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.ConvexHullDecorator import ConvexHullDecorator
 from cura.Scene.CuraSceneController import CuraSceneController
 from cura.Scene.CuraSceneNode import CuraSceneNode
+from cura.Scene.FilePositionDecorator import FilePositionDecorator
 from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
 from cura.Settings.ContainerManager import ContainerManager
 from cura.Settings.CuraContainerRegistry import CuraContainerRegistry
@@ -1506,7 +1507,10 @@ class CuraApplication(QtApplication):
 
     @pyqtSlot()
     def resetAllTranslation(self):
-        """Reset all translation on nodes with mesh data."""
+        """Reset all translation on nodes with mesh data.
+
+        Models that were placed by a 3MF file go back to that place, other models go to the middle of the build plate.
+        """
 
         Logger.log("i", "Resetting all scene translations")
         nodes = []
@@ -1530,7 +1534,12 @@ class CuraApplication(QtApplication):
                     center_y = node.getWorldPosition().y - node.getBoundingBox().bottom
                 else:
                     center_y = 0
-                op.addOperation(SetTransformOperation(node, Vector(0, center_y, 0)))
+                file_position = node.callDecoration("getFilePosition") or Vector(0, 0, 0)
+                if file_position.y < 0:
+                    z_offset_decorator = ZOffsetDecorator.ZOffsetDecorator()
+                    z_offset_decorator.setZOffset(file_position.y)
+                    node.addDecorator(z_offset_decorator)
+                op.addOperation(SetTransformOperation(node, file_position + Vector(0, center_y, 0)))
             op.push()
 
     @pyqtSlot()
@@ -2147,6 +2156,8 @@ class CuraApplication(QtApplication):
 
             operation = AddSceneNodeOperation(node, scene.getRoot())
             operation.push()
+            if file_extension == "3mf" and node not in nodes_to_arrange:
+                FilePositionDecorator.storeFilePosition(node)
 
             node.callDecoration("setActiveExtruder", default_extruder_id)
             scene.sceneChanged.emit(node)

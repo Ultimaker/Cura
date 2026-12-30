@@ -32,6 +32,7 @@ from UM.Preferences import Preferences
 from cura.CuraPackageManager import CuraPackageManager
 
 from cura.Machines.ContainerTree import ContainerTree
+from cura.Scene.FilePositionDecorator import FilePositionDecorator
 from cura.Settings.CuraStackBuilder import CuraStackBuilder
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura.Settings.ExtruderStack import ExtruderStack
@@ -1379,6 +1380,7 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         for node in nodes:
             op = AddSceneNodeOperation(node, scene.getRoot())
             op.push()
+            FilePositionDecorator.storeFilePosition(node)
             scene.sceneChanged.emit(node)
 
     def _settingIsFromMissingPackage(self, key, value):
