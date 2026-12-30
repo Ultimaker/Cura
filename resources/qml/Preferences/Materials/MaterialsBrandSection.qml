@@ -50,7 +50,7 @@ Column
 
         Repeater
         {
-            model: elementsModel
+            model: brand_section.expanded ? elementsModel : null
 
             delegate: Loader
             {

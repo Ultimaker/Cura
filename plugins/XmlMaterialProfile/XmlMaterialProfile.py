@@ -14,6 +14,7 @@ from UM.Logger import Logger
 from UM.Decorators import CachedMemberFunctions
 import UM.Dictionary
 from UM.Settings.InstanceContainer import InstanceContainer
+from UM.Settings.SettingDefinition import SettingDefinition
 from UM.Settings.ContainerRegistry import ContainerRegistry
 from UM.ConfigurationErrorMessage import ConfigurationErrorMessage
 
@@ -98,28 +99,19 @@ class XmlMaterialProfile(InstanceContainer):
                 self.setProperty(k, "value", v)
 
     def setName(self, new_name):
-        """Overridden from InstanceContainer, similar to setMetaDataEntry.
-
-        without this function the setName would only set the name of the specific nozzle / material / machine combination container
-        The function is a bit tricky. It will not set the name of all containers if it has the correct name itself.
-        """
+        """Rename this material and its writable machine and nozzle variants."""
 
         registry = ContainerRegistry.getInstance()
-        if registry.isReadOnly(self.getId()):
-            return
-
-        # Not only is this faster, it also prevents a major loop that causes a stack overflow.
-        if self.getName() == new_name:
+        if registry.isReadOnly(self.getId()) or self.getName() == new_name:
             return
 
         super().setName(new_name)
 
-        basefile = self.getMetaDataEntry("base_file", self.getId())  # if basefile is self.getId, this is a basefile.
-        # Update the basefile as well, this is actually what we're trying to do
-        # Update all containers that share GUID and basefile
-        containers = registry.findInstanceContainers(base_file = basefile)
-        for container in containers:
-            container.setName(new_name)
+        basefile = self.getMetaDataEntry("base_file", self.getId())
+        for container in registry.findInstanceContainers(base_file = basefile):
+            if container is not self and not registry.isReadOnly(container.getId()):
+                # Keep the normal change signals without recursively visiting every variant again.
+                InstanceContainer.setName(container, new_name)
 
     def setDirty(self, dirty):
         """Overridden from InstanceContainer, to set dirty to base file as well."""
@@ -222,9 +214,9 @@ class XmlMaterialProfile(InstanceContainer):
         ## Begin Settings Block
         builder.start("settings", {}) # type: ignore
 
-        if self.getMetaDataEntry("definition") == "fdmprinter":
-            for instance in self.findInstances():
-                self._addSettingElement(builder, instance)
+        base_settings = self._getSettingValues(self) if self.getMetaDataEntry("definition") == "fdmprinter" else {}
+        for key, value in base_settings.items():
+            self._addSettingElement(builder, key, value)
 
         machine_container_map = {}  # type: Dict[str, InstanceContainer]
         machine_variant_map = {}  # type: Dict[str, Dict[str, Any]]
@@ -273,12 +265,10 @@ class XmlMaterialProfile(InstanceContainer):
             })
             builder.end("machine_identifier")
 
-            for instance in container.findInstances():
-                if self.getMetaDataEntry("definition") == "fdmprinter" and self.getInstance(instance.definition.key) and self.getProperty(instance.definition.key, "value") == instance.value:
-                    # If the settings match that of the base profile, just skip since we inherit the base profile.
-                    continue
-
-                self._addSettingElement(builder, instance)
+            machine_settings = self._getSettingValues(container)
+            for key, value in machine_settings.items():
+                if key not in base_settings or base_settings[key] != value:
+                    self._addSettingElement(builder, key, value)
 
             # Find all hotend sub-profiles corresponding to this material and machine and add them to this profile.
             buildplate_dict = {} # type: Dict[str, Any]
@@ -299,12 +289,9 @@ class XmlMaterialProfile(InstanceContainer):
                             builder.data("no")
                         builder.end("setting")
 
-                    for instance in material_container.findInstances():
-                        if container.getInstance(instance.definition.key) and container.getProperty(instance.definition.key, "value") == instance.value:
-                            # If the settings match that of the machine profile, just skip since we inherit the machine profile.
-                            continue
-
-                        self._addSettingElement(builder, instance)
+                    for key, value in self._getSettingValues(material_container).items():
+                        if key not in machine_settings or machine_settings[key] != value:
+                            self._addSettingElement(builder, key, value)
 
                     if material_container.getMetaDataEntry("buildplate_compatible") and not buildplate_dict:
                         buildplate_dict["buildplate_compatible"] = material_container.getMetaDataEntry("buildplate_compatible")
@@ -1062,16 +1049,35 @@ class XmlMaterialProfile(InstanceContainer):
 
         return result_metadata
 
-    def _addSettingElement(self, builder, instance):
-        key = instance.definition.key
+    def _getSettingValues(self, container: InstanceContainer) -> Dict[str, Any]:
+        # Loading untouched variants would load a full printer definition for each machine
+        # during autosave. Use the shared definition to compare cached XML values by type.
+        if container._cached_values and not container._instances and container is not self:
+            settings = {}
+            for key, value in container._cached_values.items():
+                definitions = self.getDefinition().findDefinitions(key = key)
+                if not definitions or (isinstance(value, str) and value.strip().startswith("=")):
+                    break  # Machine-specific settings and expressions need the actual instance.
+                if isinstance(value, str):
+                    try:
+                        value = SettingDefinition.settingValueFromString(definitions[0].type, value)
+                    except (ValueError, SyntaxError):
+                        break
+                settings[key] = value
+            else:
+                return settings
+
+        return {instance.definition.key: instance.value for instance in container.findInstances()}
+
+    def _addSettingElement(self, builder, key, value):
         if key in self.__material_settings_setting_map.values():
             # Setting has a key in the standard namespace
-            key = UM.Dictionary.findKey(self.__material_settings_setting_map, instance.definition.key)
+            key = UM.Dictionary.findKey(self.__material_settings_setting_map, key)
             tag_name = "setting"
 
             if key == "processing temperature graph": #The Processing Temperature Graph has its own little structure that we need to implement separately.
                 builder.start(tag_name, {"key": key})
-                graph_str = str(instance.value)
+                graph_str = str(value)
                 graph = graph_str.replace("[", "").replace("]", "").split(", ") #Crude parsing of this list: Flatten the list by removing all brackets, then split on ", ". Safe to eval attacks though!
                 graph = [graph[i:i + 2] for i in range(0, len(graph) - 1, 2)] #Convert to 2D array.
                 for point in graph:
@@ -1087,10 +1093,10 @@ class XmlMaterialProfile(InstanceContainer):
             # Skip material properties (eg diameter) or metadata (eg GUID)
             return
 
-        if tag_name != "cura:setting" and isinstance(instance.value, bool):
-            data = "yes" if instance.value else "no"
+        if tag_name != "cura:setting" and isinstance(value, bool):
+            data = "yes" if value else "no"
         else:
-            data = str(instance.value)
+            data = str(value)
 
         builder.start(tag_name, { "key": key })
         builder.data(data)

@@ -50,7 +50,7 @@ Column
 
         Repeater
         {
-            model: colorsModel
+            model: material_type_section.expanded ? colorsModel : null
             delegate: MaterialsSlot
             {
                 material: model
