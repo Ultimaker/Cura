@@ -261,5 +261,12 @@ DeleteRegKey HKCR "slicer"
 DeleteRegKey ${REG_ROOT} "${REG_APP_PATH}"
 SetRegView 64
 DeleteRegKey ${REG_ROOT} "${UNINSTALL_PATH}"
+
+; The installer keeps the old 32-bit entry if it can't write the 64-bit one.
+SetRegView 32
+ReadRegStr $0 ${REG_ROOT} "${UNINSTALL_PATH}" "UninstallString"
+${If} $0 == "$INSTDIR\uninstall.exe"
+    DeleteRegKey ${REG_ROOT} "${UNINSTALL_PATH}"
+${EndIf}
 SectionEnd
 
