@@ -4,6 +4,8 @@
 import os
 import os.path
 
+from PyQt6.QtWidgets import QMessageBox
+
 from UM.Application import Application
 from UM.Logger import Logger
 from UM.Message import Message
@@ -96,11 +98,23 @@ class RemovableDriveOutputDevice(OutputDevice):
 
         try:
             Logger.log("d", "Writing to %s", file_name)
-            # Using buffering greatly reduces the write time for many lines of gcode
-            if preferred_format["mode"] == FileWriter.OutputMode.TextMode:
-                self._stream = open(file_name, "wt", buffering = 1, encoding = "utf-8")
-            else: #Binary mode.
-                self._stream = open(file_name, "wb", buffering = 1)
+            text_mode = preferred_format["mode"] == FileWriter.OutputMode.TextMode
+            mode = "t" if text_mode else "b"
+            encoding = "utf-8" if text_mode else None
+            buffering = 1 if text_mode else -1
+            try:
+                # Create exclusively so a file cannot appear between a check and opening it.
+                self._stream = open(file_name, "x" + mode, buffering = buffering, encoding = encoding)
+            except FileExistsError:
+                if not os.path.isfile(file_name):
+                    raise
+                result = QMessageBox.question(None, catalog.i18nc("@title:window", "File Already Exists"),
+                                              catalog.i18nc("@label Don't translate the XML tag <filename>!", "The file <filename>{0}</filename> already exists. Are you sure you want to overwrite it?").format(file_name),
+                                              QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                if result != QMessageBox.StandardButton.Yes:
+                    raise OutputDeviceError.UserCanceledError()
+                self._stream = open(file_name, "w" + mode, buffering = buffering, encoding = encoding)
+
             writer_args = {"mime_type": preferred_format["mime_type"]}
             job = WriteFileJob(writer, self._stream, nodes, preferred_format["mode"], writer_args)
             job.setFileName(file_name)
