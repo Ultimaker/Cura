@@ -7,6 +7,7 @@ from UM.Scene.Camera import Camera
 from cura.UI.ObjectsModel import ObjectsModel
 from cura.Machines.Models.MultiBuildPlateModel import MultiBuildPlateModel
 from cura.Scene.CuraSceneNode import CuraSceneNode
+from cura.Settings.PerObjectContainerStack import PerObjectContainerStack
 
 from UM.Application import Application
 from UM.Scene.Iterator.DepthFirstIterator import DepthFirstIterator
@@ -46,7 +47,7 @@ class CuraSceneController(QObject):
     def updateMaxBuildPlate(self, *args):
         global_stack = Application.getInstance().getGlobalContainerStack()
         if global_stack:
-            scene_has_support_meshes = self._sceneHasSupportMeshes()  # TODO: see if this can be cached
+            scene_has_support_meshes = self._sceneHasSupportMeshes()
 
             if scene_has_support_meshes != global_stack.getProperty("support_meshes_present", "value"):
                 # Adjust the setting without having the setting value in an InstanceContainer
@@ -108,12 +109,20 @@ class CuraSceneController(QObject):
 
     def _sceneHasSupportMeshes(self):
         root = Application.getInstance().getController().getScene().getRoot()
-        # The node reads the effective stack value even while the decorator's change signal is queued.
+        # The decorator's support flag can lag behind the effective stack value.
         if isinstance(root, SceneNode):
+            can_skip_support = {}
             stack = list(root.getChildren())
             while stack:
                 node = stack.pop()
-                if isinstance(node, CuraSceneNode) and node.isSupportMesh():
+                if type(node) is CuraSceneNode:
+                    mesh_stack = node.callDecoration("getStack")
+                    if type(mesh_stack) is PerObjectContainerStack:
+                        if mesh_stack.isSupportMesh(can_skip_support):
+                            return True
+                    elif mesh_stack and mesh_stack.getProperty("support_mesh", "value"):
+                        return True
+                elif isinstance(node, CuraSceneNode) and node.isSupportMesh():
                     return True
                 children = node.getChildren()
                 if children:

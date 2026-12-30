@@ -1,9 +1,16 @@
+from threading import current_thread
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from UM.Scene.SceneNode import SceneNode
 from UM.Scene.SceneNodeDecorator import SceneNodeDecorator
+from UM.Settings.ContainerStack import ContainerStack
+from UM.Settings.DefinitionContainer import DefinitionContainer
+from UM.Settings.InstanceContainer import InstanceContainer
+from UM.Settings.SettingDefinition import SettingDefinition
+from UM.Settings.SettingInstance import SettingInstance
+from UM.Signal import Signal
 from cura.Machines.Models.MultiBuildPlateModel import MultiBuildPlateModel
 from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.CuraSceneController import CuraSceneController
@@ -135,6 +142,99 @@ def test_sceneHasSupportMeshesFallsBackToStackWhenNoIsSupportMeshDecorator(objec
         controller = CuraSceneController(objects_model, multi_build_plate_model)
         assert controller._sceneHasSupportMeshes() is True
         stack.getProperty.assert_called_once_with("support_mesh", "value")
+
+
+def _addSetting(container, key, value):
+    definition = SettingDefinition(key)
+    definition.deserialize({"type": "bool", "label": key, "description": key, "default_value": False})
+    instance = SettingInstance(definition, container)
+    instance.setProperty("value", value)
+    container.addInstance(instance)
+
+
+@pytest.fixture
+def shared_support_scene(objects_model, multi_build_plate_model, mocked_application):
+    root = SceneNode()
+    mocked_application.getController().getScene().getRoot.return_value = root
+    with patch("UM.Application.Application.getInstance", return_value = mocked_application), \
+            patch("cura.Settings.ExtruderManager.ExtruderManager.getInstance"):
+        controller = CuraSceneController(objects_model, multi_build_plate_model)
+        shared = ContainerStack("shared")
+        defaults = InstanceContainer("defaults")
+        _addSetting(defaults, "support_mesh", False)
+        shared.addContainer(defaults)
+        for _ in range(2):
+            node = CuraSceneNode(parent = root, no_setting_override = True)
+            decorator = SettingOverrideDecorator(force_update = False)
+            decorator.getStack().setNextStack(shared)
+            node.addDecorator(decorator)
+
+        # The first child is visited after the other mesh has already read the shared default.
+        yield controller, shared, root.getChildren()[0].callDecoration("getStack")
+
+
+def test_sharedSupportDefaultIsReadOncePerScan(shared_support_scene):
+    controller, shared, _ = shared_support_scene
+    with patch.object(shared, "getRawProperty", wraps = shared.getRawProperty) as lookup:
+        assert controller._sceneHasSupportMeshes() is False
+        assert sum(call.args == ("support_mesh", "value") for call in lookup.call_args_list) == 1
+    shared.getTop().setProperty("support_mesh", "value", True)
+    assert controller._sceneHasSupportMeshes() is True
+
+
+def test_supportOverrideDuringNotification(shared_support_scene, mocked_application):
+    controller, _, first = shared_support_scene
+    scans = []
+
+    # addInstance signals before inserting the new setting. A scan here must not cache a miss.
+    def scanDuringAdd(*args):
+        scans.append(controller._sceneHasSupportMeshes())
+
+    first.getTop().propertyChanged.connect(scanDuringAdd)
+    mocked_application.getMainThread.return_value = current_thread()
+    with patch.object(Signal, "_app", mocked_application):
+        _addSetting(first.getTop(), "support_mesh", True)
+    first.getTop().propertyChanged.disconnect(scanDuringAdd)
+    assert scans == [False]
+    assert controller._sceneHasSupportMeshes() is True
+    first.getTop().removeInstance("support_mesh", postpone_emit = True)
+    assert controller._sceneHasSupportMeshes() is False
+
+
+def test_inheritedSupportExpression(shared_support_scene):
+    controller, shared, first = shared_support_scene
+    _addSetting(shared.getTop(), "support_enable", False)
+    _addSetting(first.getTop(), "support_enable", True)
+    shared.getTop().setProperty("support_mesh", "value", "=support_enable")
+    assert controller._sceneHasSupportMeshes() is True
+
+
+def test_supportRestrictedToExtruder(shared_support_scene, mocked_application):
+    controller, shared, _ = shared_support_scene
+    definition = DefinitionContainer("printer")
+    setting = MagicMock(value = False, limit_to_extruder = "0", settable_per_extruder = True)
+    shared.replaceContainer(0, definition, postpone_emit = True)
+    extruder = MagicMock()
+    extruder.getProperty.return_value = True
+    mocked_application.getGlobalContainerStack().extruderList = [extruder]
+    with patch.object(definition, "findDefinitions", return_value = [setting]):
+        assert controller._sceneHasSupportMeshes() is True
+
+
+def test_inheritedSupportProviderUsesObjectContext(shared_support_scene):
+    controller, shared, first = shared_support_scene
+
+    class ContextContainer(InstanceContainer):
+        def getProperty(self, key, property_name, context = None):
+            if key == "support_mesh" and property_name == "value":
+                return context.rootStack() is first
+            return super().getProperty(key, property_name, context)
+
+    inherited = ContainerStack("inherited")
+    inherited.addContainer(ContextContainer("per_object"))
+    shared.setNextStack(inherited)
+    shared.replaceContainer(0, InstanceContainer("empty"))
+    assert controller._sceneHasSupportMeshes() is True
 
 
 def test_calcMaxBuildPlateRealSceneTree(objects_model, multi_build_plate_model, mocked_application):
