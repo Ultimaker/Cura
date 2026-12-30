@@ -1,7 +1,7 @@
 # Copyright (c) 2018 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
-from typing import Any, List, Optional, TYPE_CHECKING
+from typing import Any, FrozenSet, List, Optional, TYPE_CHECKING
 
 from UM.Settings.PropertyEvaluationContext import PropertyEvaluationContext
 from UM.Settings.SettingFunction import SettingFunction
@@ -10,6 +10,7 @@ from UM.Logger import Logger
 if TYPE_CHECKING:
     from cura.CuraApplication import CuraApplication
     from cura.Settings.CuraContainerStack import CuraContainerStack
+    from cura.Settings.ExtruderStack import ExtruderStack
 
 
 #
@@ -99,6 +100,32 @@ class CuraFormulaFunctions:
             result.append(global_stack.getProperty(property_key, "value", context = context))
 
         return result
+
+    # Gets the values that the extruders would have if they didn't have to share the resolved values. This is only meant
+    # to show the user which values get resolved. Formulas need the values from getValuesInAllExtruders.
+    def getUnresolvedValuesInAllExtruders(self, property_key: str) -> List[Any]:
+        values = [self._getUnresolvedValueInExtruder(extruder, property_key) for extruder in self._getActiveExtruders()]
+        return [value for value in values if value is not None] or self.getValuesInAllExtruders(property_key)
+
+    def _getUnresolvedValueInExtruder(self, extruder: "ExtruderStack", property_key: str,
+                                      visited_keys: FrozenSet[str] = frozenset()) -> Any:
+        value = extruder.getRawProperty(property_key, "value")
+        if not isinstance(value, SettingFunction):
+            return value
+
+        visited_keys |= {property_key}  # Formulas may refer to their own setting in another container.
+        # Settings that the user changed are not resolved, so there the extruders really do use the shared value.
+        global_stack = self._application.getMachineManager().activeMachine
+        unresolved_values = {
+            key: self._getUnresolvedValueInExtruder(extruder, key, visited_keys)
+            for key in value.getUsedSettingKeys() - visited_keys
+            if global_stack.definition.getProperty(key, "resolve") and not global_stack.hasUserValue(key)
+        }
+
+        def resolveOrValue(key: str) -> Any:
+            return unresolved_values[key] if key in unresolved_values else self.getResolveOrValue(key)
+
+        return value(extruder, additional_variables = {**unresolved_values, "resolveOrValue": resolveOrValue})
 
     # Get the first extruder that adheres to a specific (boolean) property, like 'material_is_support_material'.
     def getAnyExtruderPositionWithOrDefault(self, filter_key: str,
