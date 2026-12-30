@@ -137,7 +137,8 @@ def test_settingIsOverwritingInheritance(setting_inheritance_manager, mocked_sta
     assert setting_inheritance_manager._settingIsOverwritingInheritance("setting_5", mocked_stack)
 
 
-def test_updateReusesFlattenedContainersAndMarksCategory(setting_inheritance_manager):
+@pytest.mark.parametrize("child_indexed", [True, False], ids = ["indexed", "unindexed"])
+def test_updateReusesFlattenedContainersAndMarksCategory(setting_inheritance_manager, child_indexed):
     fn = SettingFunction("")
     fn.getUsedSettingKeys = MagicMock(return_value = ["omg"])
 
@@ -164,11 +165,12 @@ def test_updateReusesFlattenedContainersAndMarksCategory(setting_inheritance_man
     child.parent = category
     child.children = []
     category.children = [child]
+    category.getAllKeys.return_value = {"cat_speed", "k2"}
 
     def find_def_side_effect(key = None, type = None):
-        if key == "k2":
+        if key == "k2" and child_indexed:
             return [child]
-        if type == "category":
+        if key == "cat_speed" or type == "category":
             return [category]
         return []
 
@@ -181,6 +183,7 @@ def test_updateReusesFlattenedContainersAndMarksCategory(setting_inheritance_man
     setting_inheritance_manager._update()
 
     assert setting_inheritance_manager.settingsWithInheritanceWarning == ["k1", "k2", "k3", "cat_speed"]
+    assert "k2" in setting_inheritance_manager.getChildrenKeysWithOverride("cat_speed")
     assert active_stack.getContainers.call_count == 1
     assert active_stack.getAllKeys.call_count == 1
 

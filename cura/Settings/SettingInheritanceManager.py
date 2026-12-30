@@ -279,9 +279,11 @@ class SettingInheritanceManager(QObject):
         if self._settings_with_inheritance_warning:
             definition_container = self._global_container_stack.definition
             seen_categories = set()  # type: Set[str]
+            unresolved_keys = set()  # type: Set[str]
             for setting_key in tuple(self._settings_with_inheritance_warning):
                 definitions = definition_container.findDefinitions(key = setting_key)
                 if not definitions:
+                    unresolved_keys.add(setting_key)
                     continue
                 parent = definitions[0].parent
                 while parent is not None:
@@ -289,6 +291,12 @@ class SettingInheritanceManager(QObject):
                         seen_categories.add(parent.key)
                         self._settings_with_inheritance_warning.append(parent.key)
                     parent = parent.parent
+
+            # Nested plugin settings can be present in the category tree but missing from the key index.
+            if unresolved_keys:
+                for category in definition_container.findDefinitions(type = "category"):
+                    if category.key not in seen_categories and self._recursiveCheck(category, unresolved_keys):
+                        self._settings_with_inheritance_warning.append(category.key)
 
         # Notify others that things have changed.
         self.settingsWithIntheritanceChanged.emit()
