@@ -1,11 +1,14 @@
 # Copyright (c) 2020 Ultimaker B.V.
 # Cura is released under the terms of the LGPLv3 or higher.
 
+import plistlib
+import subprocess
 import threading
 import time
 import serial.tools.list_ports
 from os import environ
 from re import search
+from xml.parsers.expat import ExpatError
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
@@ -21,6 +24,23 @@ from . import USBPrinterOutputDevice
 i18n_catalog = i18nCatalog("cura")
 
 USB_PRINT_PREFERENCE_KEY = "usb_printing/enabled"
+
+
+def _getMacBluetoothPorts() -> set[str]:
+    # With -t, ioreg returns one path from the registry root to each serial client.
+    # Bluetooth ports can be named after the paired device and lack a useful pySerial HWID.
+    output = subprocess.check_output(["/usr/sbin/ioreg", "-a", "-r", "-t", "-c", "IOSerialBSDClient"], timeout = 2)
+    ports = set()
+    for entry in plistlib.loads(output):
+        bluetooth = False
+        while isinstance(entry, dict):
+            if entry.get("IOObjectClass", "").startswith("IOBluetooth") or entry.get("IORegistryEntryName") == "IOUserBluetoothSerialDriver":
+                bluetooth = True
+            if bluetooth and "IOCalloutDevice" in entry:
+                ports.add(entry["IOCalloutDevice"])
+            entry = entry.get("IORegistryEntryChildren")
+    return ports
+
 
 @signalemitter
 class USBPrinterOutputDeviceManager(QObject, OutputDevicePlugin):
@@ -154,6 +174,13 @@ class USBPrinterOutputDeviceManager(QObject, OutputDevicePlugin):
 
             base_list += [port[0]]
 
+        if base_list and Platform.isOSX():
+            try:
+                bluetooth_ports = _getMacBluetoothPorts()
+            except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException, ExpatError):
+                # Keep existing connections but defer probing unknown devices until the next scan.
+                return [port for port in base_list if port in self._serial_port_list]
+            return [port for port in base_list if port not in bluetooth_ports]
         return list(base_list)
 
     __instance = None # type: USBPrinterOutputDeviceManager
