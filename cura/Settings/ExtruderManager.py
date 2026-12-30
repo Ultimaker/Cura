@@ -499,7 +499,7 @@ class ExtruderManager(QObject):
         :return: String representing the extruder values
         """
 
-        return self._application.getCuraFormulaFunctions().getValuesInAllExtruders(key)
+        return self._application.getCuraFormulaFunctions().getUnresolvedValuesInAllExtruders(key)
 
     @staticmethod
     def getResolveOrValue(key: str) -> Any:
