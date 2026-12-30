@@ -7,6 +7,7 @@ from UM.Scene.Camera import Camera
 from cura.UI.ObjectsModel import ObjectsModel
 from cura.Machines.Models.MultiBuildPlateModel import MultiBuildPlateModel
 from cura.Scene.CuraSceneNode import CuraSceneNode
+from cura.Settings.PerObjectContainerStack import PerObjectContainerStack
 
 from UM.Application import Application
 from UM.Scene.Iterator.DepthFirstIterator import DepthFirstIterator
@@ -46,7 +47,7 @@ class CuraSceneController(QObject):
     def updateMaxBuildPlate(self, *args):
         global_stack = Application.getInstance().getGlobalContainerStack()
         if global_stack:
-            scene_has_support_meshes = self._sceneHasSupportMeshes()  # TODO: see if this can be cached
+            scene_has_support_meshes = self._sceneHasSupportMeshes()
 
             if scene_has_support_meshes != global_stack.getProperty("support_meshes_present", "value"):
                 # Adjust the setting without having the setting value in an InstanceContainer
@@ -85,21 +86,52 @@ class CuraSceneController(QObject):
 
     def _calcMaxBuildPlate(self):
         max_build_plate = 0
-        for node in DepthFirstIterator(Application.getInstance().getController().getScene().getRoot()):
+        root = Application.getInstance().getController().getScene().getRoot()
+        if isinstance(root, SceneNode):
+            stack = [root]
+            while stack:
+                node = stack.pop()
+                if node.callDecoration("isSliceable"):
+                    build_plate_number = node.callDecoration("getBuildPlateNumber")
+                    if build_plate_number is not None and build_plate_number > max_build_plate:
+                        max_build_plate = build_plate_number
+                children = node.getChildren()
+                if children:
+                    stack.extend(children)
+            return max_build_plate
+
+        for node in DepthFirstIterator(root):
             if node.callDecoration("isSliceable"):
                 build_plate_number = node.callDecoration("getBuildPlateNumber")
-                if build_plate_number is None:
-                    build_plate_number = 0
-                max_build_plate = max(build_plate_number, max_build_plate)
+                if build_plate_number is not None and build_plate_number > max_build_plate:
+                    max_build_plate = build_plate_number
         return max_build_plate
 
     def _sceneHasSupportMeshes(self):
         root = Application.getInstance().getController().getScene().getRoot()
-        for node in root.getAllChildren():
-            if isinstance(node, CuraSceneNode):
-                per_mesh_stack = node.callDecoration("getStack")
-                if per_mesh_stack and per_mesh_stack.getProperty("support_mesh", "value"):
+        # The decorator's support flag can lag behind the effective stack value.
+        if isinstance(root, SceneNode):
+            can_skip_support = {}
+            stack = list(root.getChildren())
+            while stack:
+                node = stack.pop()
+                if type(node) is CuraSceneNode:
+                    mesh_stack = node.callDecoration("getStack")
+                    if type(mesh_stack) is PerObjectContainerStack:
+                        if mesh_stack.isSupportMesh(can_skip_support):
+                            return True
+                    elif mesh_stack and mesh_stack.getProperty("support_mesh", "value"):
+                        return True
+                elif isinstance(node, CuraSceneNode) and node.isSupportMesh():
                     return True
+                children = node.getChildren()
+                if children:
+                    stack.extend(children)
+            return False
+
+        for node in root.getAllChildren():
+            if isinstance(node, CuraSceneNode) and node.isSupportMesh():
+                return True
         return False
 
     @pyqtSlot(int)
