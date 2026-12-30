@@ -59,6 +59,10 @@ class ThreeMFReader(MeshReader):
         self._base_name = ""
         self._unit = None
         self._empty_project = False
+        self._center_nodes_on_build_plate = True  # Project files keep their saved positions, so the workspace reader disables this.
+
+    def setCenterNodesOnBuildPlate(self, center_nodes: bool) -> None:
+        self._center_nodes_on_build_plate = center_nodes
 
     def emptyFileHintSet(self) -> bool:
         return self._empty_project
@@ -332,7 +336,7 @@ class ThreeMFReader(MeshReader):
 
             if len(result) == 0:
                 self._empty_project = True
-            else:
+            elif self._center_nodes_on_build_plate:
                 ThreeMFWorkspaceReader.centerNodesToBuildPlate(result)
 
         except Exception:

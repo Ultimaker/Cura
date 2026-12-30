@@ -1365,7 +1365,11 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
     def _loadAndAddNodesToScene(self, file_name: str, is_ucp: bool):
         """Load nodes from 3MF file and add them to the scene."""
         # Load all the nodes / mesh data of the workspace
-        nodes = self._3mf_mesh_reader.read(file_name)
+        self._3mf_mesh_reader.setCenterNodesOnBuildPlate(False)
+        try:
+            nodes = self._3mf_mesh_reader.read(file_name)
+        finally:
+            self._3mf_mesh_reader.setCenterNodesOnBuildPlate(True)
         if nodes is None:
             nodes = []
 
