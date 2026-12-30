@@ -2,7 +2,7 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 from UM.Logger import Logger
 import re
-from typing import Dict, List, Optional, Union
+from typing import Dict, Iterator, List, Optional, Set, Union
 
 from PyQt6.QtCore import QTimer, Qt
 
@@ -24,6 +24,8 @@ catalog = i18nCatalog("cura")
 # typed named tuple, so we have to do it like this.
 # Once we are at python 3.6, feel free to change this to a named tuple.
 class _NodeInfo:
+    __slots__ = ("index_to_node", "nodes_to_rename", "is_group")
+
     def __init__(self, index_to_node: Optional[Dict[int, SceneNode]] = None, nodes_to_rename: Optional[List[SceneNode]] = None, is_group: bool = False) -> None:
         if index_to_node is None:
             index_to_node = {}
@@ -68,6 +70,7 @@ class ObjectsModel(ListModel):
         self._update_timer.timeout.connect(self._update)
 
         self._build_plate_number = -1
+        self._filter_current_build_plate = None  # type: Optional[bool]
 
         self._group_name_template = catalog.i18nc("@label", "Group #{group_nr}")
         self._group_name_prefix = self._group_name_template.split("#")[0]
@@ -98,11 +101,26 @@ class ObjectsModel(ListModel):
         if parent and parent.callDecoration("isGroup"):
             return False  # Grouped nodes don't need resetting as their parent (the group) is reset)
 
-        node_build_plate_number = node.callDecoration("getBuildPlateNumber")
-        if Application.getInstance().getPreferences().getValue("view/filter_current_build_plate") and node_build_plate_number != self._build_plate_number:
+        filter_current_build_plate = self._filter_current_build_plate
+        if filter_current_build_plate is None:
+            filter_current_build_plate = bool(Application.getInstance().getPreferences().getValue("view/filter_current_build_plate"))
+        if filter_current_build_plate and node.callDecoration("getBuildPlateNumber") != self._build_plate_number:
             return False
 
         return True
+
+    @staticmethod
+    def _iterSceneNodes(root: SceneNode) -> Iterator[SceneNode]:
+        if not isinstance(root, SceneNode):
+            yield from DepthFirstIterator(root)  # type: ignore
+            return
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            yield node
+            children = node.getChildren()
+            if children:
+                stack.extend(reversed(children))
 
     @staticmethod
     def _renameNodes(node_info_dict: Dict[str, _NodeInfo]) -> List[SceneNode]:
@@ -110,8 +128,7 @@ class ObjectsModel(ListModel):
         all_nodes = []  # type: List[SceneNode]
         for name, node_info in node_info_dict.items():
             # First add the ones that do not need to be renamed.
-            for node in node_info.index_to_node.values():
-                all_nodes.append(node)
+            all_nodes.extend(node_info.index_to_node.values())
 
             # Generate new names for the nodes that need to be renamed
             current_index = 0
@@ -132,58 +149,70 @@ class ObjectsModel(ListModel):
     def _update(self, *args) -> None:
         nodes = []  # type: List[Dict[str, Union[str, int, bool, SceneNode]]]
         name_to_node_info_dict = {}  # type: Dict[str, _NodeInfo]
-        for node in DepthFirstIterator(Application.getInstance().getController().getScene().getRoot()):  # type: ignore
-            if not self._shouldNodeBeHandled(node):
-                continue
+        group_nodes = set()  # type: Set[SceneNode]
+        app = Application.getInstance()
+        root = app.getController().getScene().getRoot()
+        self._filter_current_build_plate = bool(app.getPreferences().getValue("view/filter_current_build_plate"))
+        try:
+            for node in self._iterSceneNodes(root):
+                if not self._shouldNodeBeHandled(node):
+                    continue
 
-            is_group = bool(node.callDecoration("isGroup"))
+                is_group = bool(node.callDecoration("isGroup"))
+                if is_group:
+                    group_nodes.add(node)
 
-            name_handled_as_group = False
-            force_rename = False
-            if is_group:
-                # Handle names for grouped nodes
-                original_name = self._group_name_prefix
+                name_handled_as_group = False
+                force_rename = False
+                if is_group:
+                    # Handle names for grouped nodes
+                    original_name = self._group_name_prefix
 
-                current_name = node.getName()
-                if current_name.startswith(self._group_name_prefix):
-                    # This group has a standard group name, but we may need to renumber it
-                    name_index = int(current_name.split("#")[-1])
-                    name_handled_as_group = True
-                elif not current_name:
-                    # Force rename this group because this node has not been named as a group yet, probably because
-                    # it's a newly created group.
-                    name_index = 0
-                    force_rename = True
-                    name_handled_as_group = True
+                    current_name = node.getName()
+                    if current_name.startswith(self._group_name_prefix):
+                        # This group has a standard group name, but we may need to renumber it
+                        name_index = int(current_name.split("#")[-1])
+                        name_handled_as_group = True
+                    elif not current_name:
+                        # Force rename this group because this node has not been named as a group yet, probably because
+                        # it's a newly created group.
+                        name_index = 0
+                        force_rename = True
+                        name_handled_as_group = True
 
-            if not is_group or not name_handled_as_group:
-                # Handle names for individual nodes or groups that already have a non-group name
-                name = node.getName()
+                if not is_group or not name_handled_as_group:
+                    # Handle names for individual nodes or groups that already have a non-group name
+                    name = node.getName()
 
-                name_match = self._naming_regex.fullmatch(name)
-                if name_match is None:
-                    original_name = name
-                    name_index = 0
+                    name_match = self._naming_regex.fullmatch(name) if name.endswith(")") else None
+                    if name_match is None:
+                        original_name = name
+                        name_index = 0
+                    else:
+                        original_name = name_match.group(1)
+                        name_index = int(name_match.group(2))
+
+                node_info = name_to_node_info_dict.get(original_name)
+                if node_info is None:
+                    # Keep track of 2 things:
+                    #  - known indices for nodes which doesn't need to be renamed
+                    #  - a list of nodes that need to be renamed. When renaming then, we should avoid using the known indices.
+                    node_info = _NodeInfo(is_group = is_group)
+                    name_to_node_info_dict[original_name] = node_info
+                if not force_rename and name_index not in node_info.index_to_node:
+                    node_info.index_to_node[name_index] = node
                 else:
-                    original_name = name_match.groups()[0]
-                    name_index = int(name_match.groups()[1])
-
-            if original_name not in name_to_node_info_dict:
-                # Keep track of 2 things:
-                #  - known indices for nodes which doesn't need to be renamed
-                #  - a list of nodes that need to be renamed. When renaming then, we should avoid using the known indices.
-                name_to_node_info_dict[original_name] = _NodeInfo(is_group = is_group)
-            node_info = name_to_node_info_dict[original_name]
-            if not force_rename and name_index not in node_info.index_to_node:
-                node_info.index_to_node[name_index] = node
-            else:
-                node_info.nodes_to_rename.append(node)
+                    node_info.nodes_to_rename.append(node)
+        finally:
+            self._filter_current_build_plate = None
 
         all_nodes = self._renameNodes(name_to_node_info_dict)
 
         user_defined_print_order_enabled = PrintOrderManager.isUserDefinedPrintOrderEnabled()
         if user_defined_print_order_enabled:
             PrintOrderManager.initializePrintOrders(all_nodes)
+
+        selected_nodes = set(Selection.getAllSelectedObjects())
 
         for node in all_nodes:
             if hasattr(node, "isOutsideBuildArea"):
@@ -198,40 +227,35 @@ class ObjectsModel(ListModel):
 
             per_object_stack = node.callDecoration("getStack")
             if per_object_stack:
-                per_object_settings_count = per_object_stack.getTop().getNumInstances()
-
-                if node.callDecoration("isAntiOverhangMesh"):
-                    node_mesh_type = "anti_overhang_mesh"
-                    per_object_settings_count -= 1  # do not count this mesh type setting
-                elif node.callDecoration("isSupportMesh"):
-                    node_mesh_type = "support_mesh"
-                    per_object_settings_count -= 1  # do not count this mesh type setting
-                elif node.callDecoration("isCuttingMesh"):
-                    node_mesh_type = "cutting_mesh"
-                    per_object_settings_count -= 1  # do not count this mesh type setting
-                elif node.callDecoration("isInfillMesh"):
-                    node_mesh_type = "infill_mesh"
-                    per_object_settings_count -= 1  # do not count this mesh type setting
+                top_container = per_object_stack.getTop()
+                per_object_settings_count = top_container.getNumInstances()
 
                 if per_object_settings_count > 0:
-                    if node_mesh_type == "support_mesh":
-                        # support meshes only allow support settings
-                        per_object_settings_count = 0
-                        for key in per_object_stack.getTop().getAllKeys():
-                            if per_object_stack.getTop().getInstance(key).definition.isAncestor("support"):
-                                per_object_settings_count += 1
-                    elif node_mesh_type == "anti_overhang_mesh":
-                        # anti overhang meshes ignore per model settings
-                        per_object_settings_count = 0
+                    if node.callDecoration("isAntiOverhangMesh"):
+                        node_mesh_type = "anti_overhang_mesh"
+                        per_object_settings_count = 0  # anti overhang meshes ignore per model settings
+                    elif node.callDecoration("isSupportMesh"):
+                        node_mesh_type = "support_mesh"
+                        per_object_settings_count -= 1  # do not count this mesh type setting
+                        if per_object_settings_count > 0:
+                            # support meshes only allow support settings
+                            per_object_settings_count = 0
+                            for key in top_container.getAllKeys():
+                                if top_container.getInstance(key).definition.isAncestor("support"):
+                                    per_object_settings_count += 1
+                    elif node.callDecoration("isCuttingMesh"):
+                        node_mesh_type = "cutting_mesh"
+                        per_object_settings_count -= 1  # do not count this mesh type setting
+                    elif node.callDecoration("isInfillMesh"):
+                        node_mesh_type = "infill_mesh"
+                        per_object_settings_count -= 1  # do not count this mesh type setting
 
-            extruder_position = node.callDecoration("getActiveExtruderPosition")
-            if extruder_position is None:
-                extruder_number = -1
-            else:
-                extruder_number = int(extruder_position)
-            if node_mesh_type == "anti_overhang_mesh" or node.callDecoration("isGroup"):
+            if node_mesh_type == "anti_overhang_mesh" or node in group_nodes:
                 # for anti overhang meshes and groups the extruder nr is irrelevant
                 extruder_number = -1
+            else:
+                extruder_position = node.callDecoration("getActiveExtruderPosition")
+                extruder_number = -1 if extruder_position is None else int(extruder_position)
 
             if not user_defined_print_order_enabled:
                 name = node.getName()
@@ -240,7 +264,7 @@ class ObjectsModel(ListModel):
 
             nodes.append({
                 "name": name,
-                "selected": Selection.isSelected(node),
+                "selected": node in selected_nodes,
                 "outside_build_area": is_outside_build_area,
                 "buildplate_number": node_build_plate_number,
                 "extruder_number": extruder_number,
@@ -249,5 +273,8 @@ class ObjectsModel(ListModel):
                 "node": node
             })
 
-        nodes = sorted(nodes, key=lambda n: n["name"] if not user_defined_print_order_enabled else n["node"].printOrder)
+        if user_defined_print_order_enabled:
+            nodes.sort(key = lambda n: n["node"].printOrder)
+        else:
+            nodes.sort(key = lambda n: n["name"])
         self.setItems(nodes)

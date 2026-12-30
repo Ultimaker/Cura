@@ -4,6 +4,7 @@ from unittest.mock import patch, MagicMock
 
 from UM.Scene.GroupDecorator import GroupDecorator
 from UM.Scene.SceneNode import SceneNode
+from UM.Scene.Selection import Selection
 from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
 from cura.UI.ObjectsModel import ObjectsModel, _NodeInfo
@@ -226,3 +227,33 @@ class Test_Update:
                 "per_object_settings_count": 0,
                 "mesh_type": ""
             }]
+
+    def test_updateReadsFilterPreferenceOnceAndTracksSelection(self, objects_model, application_with_mocked_scene):
+        root = SceneNode()
+        nodes = []
+        for idx in range(5):
+            node = SceneNode(name = f"part_{idx}")
+            node.addDecorator(SliceableObjectDecorator())
+            node.addDecorator(BuildPlateDecorator(0))
+            node.setParent(root)
+            nodes.append(node)
+
+        mocked_preferences = MagicMock(name = "preferences")
+        mocked_preferences.getValue = MagicMock(return_value = False)
+        application_with_mocked_scene.getPreferences = MagicMock(return_value = mocked_preferences)
+        application_with_mocked_scene.getController().getScene().getRoot = MagicMock(return_value = root)
+
+        Selection.clear()
+        Selection.add(nodes[1])
+        Selection.add(nodes[3])
+        try:
+            with patch("UM.Application.Application.getInstance", MagicMock(return_value = application_with_mocked_scene)):
+                objects_model._update()
+        finally:
+            Selection.clear()
+
+        mocked_preferences.getValue.assert_called_once_with("view/filter_current_build_plate")
+        assert objects_model._filter_current_build_plate is None
+        selected_names = [item["name"] for item in objects_model.items if item["selected"]]
+        assert selected_names == ["part_1", "part_3"]
+

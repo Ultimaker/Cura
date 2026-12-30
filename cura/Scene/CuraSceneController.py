@@ -85,18 +85,54 @@ class CuraSceneController(QObject):
 
     def _calcMaxBuildPlate(self):
         max_build_plate = 0
-        for node in DepthFirstIterator(Application.getInstance().getController().getScene().getRoot()):
+        root = Application.getInstance().getController().getScene().getRoot()
+        if isinstance(root, SceneNode):
+            stack = [root]
+            while stack:
+                node = stack.pop()
+                if node.callDecoration("isSliceable"):
+                    build_plate_number = node.callDecoration("getBuildPlateNumber")
+                    if build_plate_number is not None and build_plate_number > max_build_plate:
+                        max_build_plate = build_plate_number
+                children = node.getChildren()
+                if children:
+                    stack.extend(children)
+            return max_build_plate
+
+        for node in DepthFirstIterator(root):
             if node.callDecoration("isSliceable"):
                 build_plate_number = node.callDecoration("getBuildPlateNumber")
-                if build_plate_number is None:
-                    build_plate_number = 0
-                max_build_plate = max(build_plate_number, max_build_plate)
+                if build_plate_number is not None and build_plate_number > max_build_plate:
+                    max_build_plate = build_plate_number
         return max_build_plate
 
     def _sceneHasSupportMeshes(self):
         root = Application.getInstance().getController().getScene().getRoot()
+        if isinstance(root, SceneNode):
+            stack = list(root.getChildren())
+            while stack:
+                node = stack.pop()
+                if isinstance(node, CuraSceneNode):
+                    is_support_mesh = node.callDecoration("isSupportMesh")
+                    if is_support_mesh is not None:
+                        if is_support_mesh:
+                            return True
+                    else:
+                        per_mesh_stack = node.callDecoration("getStack")
+                        if per_mesh_stack and per_mesh_stack.getProperty("support_mesh", "value"):
+                            return True
+                children = node.getChildren()
+                if children:
+                    stack.extend(children)
+            return False
+
         for node in root.getAllChildren():
             if isinstance(node, CuraSceneNode):
+                is_support_mesh = node.callDecoration("isSupportMesh")
+                if is_support_mesh is not None:
+                    if is_support_mesh:
+                        return True
+                    continue
                 per_mesh_stack = node.callDecoration("getStack")
                 if per_mesh_stack and per_mesh_stack.getProperty("support_mesh", "value"):
                     return True

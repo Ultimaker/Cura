@@ -3,8 +3,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from UM.Scene.SceneNode import SceneNode
+from UM.Scene.SceneNodeDecorator import SceneNodeDecorator
 from cura.Machines.Models.MultiBuildPlateModel import MultiBuildPlateModel
+from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.CuraSceneController import CuraSceneController
+from cura.Scene.CuraSceneNode import CuraSceneNode
+from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
 from cura.UI.ObjectsModel import ObjectsModel
 
 
@@ -76,3 +80,74 @@ def test_updateMaxBuildPlate(objects_model, multi_build_plate_model):
         controller._calcMaxBuildPlate = MagicMock(return_value=2)
         controller.updateMaxBuildPlate(SceneNode())
         assert controller._active_build_plate == 0  # We don't have any items anywhere, so default to 0
+
+
+def test_sceneHasSupportMeshesUsesCachedDecoratorWithoutStackLookup(objects_model, multi_build_plate_model, mocked_application):
+    class _SupportDecorator(SceneNodeDecorator):
+        def __init__(self, is_support: bool, stack):
+            super().__init__()
+            self._is_support = is_support
+            self._stack = stack
+
+        def isSupportMesh(self):
+            return self._is_support
+
+        def getStack(self):
+            return self._stack
+
+    root = SceneNode()
+    stack_normal = MagicMock()
+    node_normal = CuraSceneNode(no_setting_override = True)
+    node_normal.addDecorator(_SupportDecorator(False, stack_normal))
+    node_normal.setParent(root)
+
+    mocked_application.getController().getScene().getRoot = MagicMock(return_value = root)
+    with patch("UM.Application.Application.getInstance", MagicMock(return_value = mocked_application)):
+        controller = CuraSceneController(objects_model, multi_build_plate_model)
+        assert controller._sceneHasSupportMeshes() is False
+        stack_normal.getProperty.assert_not_called()
+
+        stack_support = MagicMock()
+        node_support = CuraSceneNode(no_setting_override = True)
+        node_support.addDecorator(_SupportDecorator(True, stack_support))
+        node_support.setParent(root)
+        assert controller._sceneHasSupportMeshes() is True
+        stack_support.getProperty.assert_not_called()
+
+
+def test_sceneHasSupportMeshesFallsBackToStackWhenNoIsSupportMeshDecorator(objects_model, multi_build_plate_model, mocked_application):
+    class _StackOnlyDecorator(SceneNodeDecorator):
+        def __init__(self, stack):
+            super().__init__()
+            self._stack = stack
+
+        def getStack(self):
+            return self._stack
+
+    root = SceneNode()
+    stack = MagicMock()
+    stack.getProperty = MagicMock(return_value = True)
+    node = CuraSceneNode(no_setting_override = True)
+    node.addDecorator(_StackOnlyDecorator(stack))
+    node.setParent(root)
+
+    mocked_application.getController().getScene().getRoot = MagicMock(return_value = root)
+    with patch("UM.Application.Application.getInstance", MagicMock(return_value = mocked_application)):
+        controller = CuraSceneController(objects_model, multi_build_plate_model)
+        assert controller._sceneHasSupportMeshes() is True
+        stack.getProperty.assert_called_once_with("support_mesh", "value")
+
+
+def test_calcMaxBuildPlateRealSceneTree(objects_model, multi_build_plate_model, mocked_application):
+    root = SceneNode()
+    for bp in (0, 3, 1):
+        child = SceneNode()
+        child.addDecorator(SliceableObjectDecorator())
+        child.addDecorator(BuildPlateDecorator(bp))
+        child.setParent(root)
+
+    mocked_application.getController().getScene().getRoot = MagicMock(return_value = root)
+    with patch("UM.Application.Application.getInstance", MagicMock(return_value = mocked_application)):
+        controller = CuraSceneController(objects_model, multi_build_plate_model)
+        assert controller._calcMaxBuildPlate() == 3
+
