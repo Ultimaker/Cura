@@ -69,6 +69,17 @@ class CuraPackageManager(PackageManager):
 
         super().initialize()
 
+    def reinstallPackage(self, package_id: str) -> bool:
+        package = self._installed_package_dict.get(package_id)
+        if package_id in self.getToRemovePackageIDs() and package and package["package_info"]["package_type"] == "plugin":
+            # Undoing removal only restores the package record. If the plugin is missing,
+            # let the Marketplace download it again. Plugins can be nested inside a package.
+            plugin_dir = Path(self._installation_dirs_dict["plugins"]) / package_id
+            if not any("plugin.json" in files and "__init__.py" in files for _, _, files in os.walk(plugin_dir)):
+                return False
+
+        return super().reinstallPackage(package_id)
+
     def isMaterialBundled(self, file_name: str, guid: str):
         """ Check if there is a bundled material name with file_name and guid """
         for path in Resources.getSecureSearchPaths():
