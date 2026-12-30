@@ -41,7 +41,6 @@ class GCodeWriter(MeshWriter):
         re.escape("\n"): "\\n",   # Newlines. They break off the comment.
         re.escape("\r"): "\\r"    # Carriage return. Windows users may need this for visualisation in their editors.
     }
-    _default_escape_characters = dict(escape_characters)
     """Dictionary that defines how characters are escaped when embedded in
 
     g-code.
@@ -49,6 +48,8 @@ class GCodeWriter(MeshWriter):
     Note that the keys of this dictionary are regex strings. The values are
     not.
     """
+
+    _default_escape_characters = dict(escape_characters)
 
     _setting_keyword = ";SETTING_"
 

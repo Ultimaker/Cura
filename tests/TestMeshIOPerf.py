@@ -39,6 +39,20 @@ def test_trimesh_and_amf_toMeshData_match_reference():
         assert md.getNormals().shape == (0, 3)
 
 
+def test_trimesh_and_amf_toMeshData_zero_area_faces_get_zero_normals():
+    # A zero-area face has no direction. Its normal must be zero, like in the STL, OBJ and 3MF readers, and never NaN.
+    mesh = trimesh.Trimesh(
+        vertices = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [2.0, 0.0, 0.0]],
+        faces = [[0, 1, 2], [0, 1, 3], [0, 1, 1]],  # Regular, collinear corners, repeated corner.
+        process = False)
+    expected_normals = [[0.0, 0.0, 1.0]] * 3 + [[0.0, 0.0, 0.0]] * 6
+
+    for reader in (TrimeshReader(), AMFReader()):
+        md = reader._toMeshData(mesh, "degenerate.ply")
+        assert md.getFaceCount() == 3  # The faces themselves are kept.
+        numpy.testing.assert_array_equal(md.getNormals(), expected_normals)
+
+
 def test_three_mf_reader_vertex_and_uv_buffer_parsing():
     ThreeMFReaderMod = importlib.import_module("plugins.3MFReader.ThreeMFReader")
     ThreeMFReader = ThreeMFReaderMod.ThreeMFReader
