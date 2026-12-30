@@ -3,7 +3,7 @@
 
 from typing import Dict, Set
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtProperty
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtProperty, pyqtSlot
 
 from UM.Qt.ListModel import ListModel
 from UM.Logger import Logger
@@ -80,6 +80,10 @@ class BaseMaterialsModel(ListModel):
 
     def _onChanged(self) -> None:
         self._update_timer.start()
+
+    @pyqtSlot(result = bool)
+    def isUpdatePending(self) -> bool:
+        return self._update_timer.isActive()
 
     def _updateExtruderStack(self):
         global_stack = self._machine_manager.activeMachine

@@ -105,6 +105,12 @@ Item
 
     function updateAfterModelChanges()
     {
+        // A brand edit can move a material between lists. Wait for the other model before looking it up.
+        if (genericMaterialsModel.isUpdatePending() || materialsModel.isUpdatePending())
+        {
+            return;
+        }
+
         var correctlyExpanded = materialList.expandActiveMaterial(base.newRootMaterialIdToSwitchTo)
         if (correctlyExpanded)
         {
