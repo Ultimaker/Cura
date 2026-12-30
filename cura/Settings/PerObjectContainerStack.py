@@ -23,15 +23,28 @@ _STANDARD_READERS = (InstanceContainer.getProperty, EmptyInstanceContainer.getPr
 
 class PerObjectContainerStack(CuraContainerStack):
     def isSupportMesh(self, can_skip_support: Dict[ContainerStack, bool]) -> bool:
-        """Share an unrestricted, literal False only for the duration of one scene scan."""
-        # addInstance can signal before insertion, leaving a cached hasProperty miss.
+        """Read explicit booleans locally and share disabled defaults for one scene scan."""
         user = self._containers[0]
-        if type(user) is not InstanceContainer or user.getNumInstances():
+        if type(user) is not InstanceContainer:
             return self.getProperty("support_mesh", "value")
 
-        # An empty instance list can still have a lazily loaded override.
+        # Keyword arguments bypass Uranium's positional cache. Read live values
+        # because addInstance can signal before insertion and edits can happen in place.
+        if user.getNumInstances():
+            value = user.getProperty("support_mesh", "value", context = None)
+            if value is not None:
+                # Only an explicit user value takes precedence over an extruder limit.
+                if (type(value) is bool and user.hasProperty("support_mesh", "value")
+                        and user.getProperty("support_mesh", "state") == InstanceState.User
+                        and Application.getInstance().getGlobalContainerStack()):
+                    return value
+                return self.getProperty("support_mesh", "value")
+        elif user.hasProperty("support_mesh", property_name = "value"):
+            # A lazily loaded setting can exist before any instances are created.
+            return self.getProperty("support_mesh", "value")
+
         parent = self.getNextStack()
-        if parent is None or type(parent) not in _STANDARD_STACKS or user.hasProperty("support_mesh", "value"):
+        if parent is None or type(parent) not in _STANDARD_STACKS:
             return self.getProperty("support_mesh", "value")
         for layer in self._containers[1:]:
             if type(layer) is not EmptyInstanceContainer:

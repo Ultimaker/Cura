@@ -173,12 +173,30 @@ def shared_support_scene(objects_model, multi_build_plate_model, mocked_applicat
         yield controller, shared, root.getChildren()[0].callDecoration("getStack")
 
 
-def test_sharedSupportDefaultIsReadOncePerScan(shared_support_scene):
-    controller, shared, _ = shared_support_scene
+@pytest.mark.parametrize("unrelated_override", [False, True])
+def test_sharedSupportDefaultIsReadOncePerScan(shared_support_scene, unrelated_override):
+    controller, shared, first = shared_support_scene
+    if unrelated_override:
+        _addSetting(first.getTop(), "support_enable", True)
     with patch.object(shared, "getRawProperty", wraps = shared.getRawProperty) as lookup:
         assert controller._sceneHasSupportMeshes() is False
         assert sum(call.args == ("support_mesh", "value") for call in lookup.call_args_list) == 1
     shared.getTop().setProperty("support_mesh", "value", True)
+    assert controller._sceneHasSupportMeshes() is True
+
+
+def test_localSupportOverrideTracksInstanceChanges(shared_support_scene):
+    controller, _, first = shared_support_scene
+    user = first.getTop()
+    _addSetting(user, "support_mesh", False)
+    _addSetting(user, "support_enable", False)
+    support = user.getInstance("support_mesh")
+    assert controller._sceneHasSupportMeshes() is False
+    support.setProperty("value", True)
+    assert controller._sceneHasSupportMeshes() is True
+    support.setProperty("value", "=support_enable")
+    assert controller._sceneHasSupportMeshes() is False
+    user.setProperty("support_enable", "value", True)
     assert controller._sceneHasSupportMeshes() is True
 
 
@@ -210,7 +228,7 @@ def test_inheritedSupportExpression(shared_support_scene):
 
 
 def test_supportRestrictedToExtruder(shared_support_scene, mocked_application):
-    controller, shared, _ = shared_support_scene
+    controller, shared, first = shared_support_scene
     definition = DefinitionContainer("printer")
     setting = MagicMock(value = False, limit_to_extruder = "0", settable_per_extruder = True)
     shared.replaceContainer(0, definition, postpone_emit = True)
@@ -219,6 +237,10 @@ def test_supportRestrictedToExtruder(shared_support_scene, mocked_application):
     mocked_application.getGlobalContainerStack().extruderList = [extruder]
     with patch.object(definition, "findDefinitions", return_value = [setting]):
         assert controller._sceneHasSupportMeshes() is True
+        extruder.getProperty.return_value = False
+        _addSetting(first.getTop(), "support_mesh", True)
+        first.getTop().getInstance("support_mesh").resetState()
+        assert controller._sceneHasSupportMeshes() is False
 
 
 def test_inheritedSupportProviderUsesObjectContext(shared_support_scene):
