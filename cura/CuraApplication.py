@@ -1774,6 +1774,10 @@ class CuraApplication(QtApplication):
 
     @pyqtSlot()
     def groupSelected(self) -> None:
+        # Models that were ungrouped a moment ago may not be in the object list yet, since that is updated with a delay.
+        self.getObjectsModel().updateNow()
+        all_nodes = self.getObjectsModel().getNodes()
+
         # Create a group-node
         group_node = CuraSceneNode()
         group_decorator = GroupDecorator()
@@ -1801,11 +1805,12 @@ class CuraApplication(QtApplication):
             Selection.remove(node)
         Selection.add(group_node)
 
-        all_nodes = self.getObjectsModel().getNodes()
         PrintOrderManager.updatePrintOrdersAfterGroupOperation(all_nodes, group_node, selected_nodes)
 
     @pyqtSlot()
     def ungroupSelected(self) -> None:
+        # A group that was made a moment ago may not be in the object list yet, since that is updated with a delay.
+        self.getObjectsModel().updateNow()
         all_nodes = self.getObjectsModel().getNodes()
         selected_objects = Selection.getAllSelectedObjects().copy()
         for node in selected_objects:
