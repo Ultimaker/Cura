@@ -5,9 +5,9 @@ import copy
 import io
 import json # To parse the product-to-id mapping file.
 import os.path # To find the product-to-id mapping.
-import re
 from typing import Any, Dict, List, Optional, Tuple, cast, Set
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 from UM.PluginRegistry import PluginRegistry
 from UM.Resources import Resources
@@ -45,9 +45,6 @@ _UM_MACHINE_IDENTIFIER = _UM_NS + "machine_identifier"
 _UM_HOTEND = _UM_NS + "hotend"
 _UM_BUILDPLATE = _UM_NS + "buildplate"
 _UM_INHERITS = _UM_NS + "inherits"
-
-_FDMMATERIAL_OPEN_TAG_RE = re.compile(r"<(?:[A-Za-z_][\w.-]*:)?fdmmaterial\b([^>]*)>")
-_XML_VERSION_ATTR_RE = re.compile(r"""(?:^|\s)version\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
 def _copyBaseMetadata(base_metadata: Dict[str, Any]) -> Dict[str, Any]:
@@ -532,22 +529,20 @@ class XmlMaterialProfile(InstanceContainer):
 
     @classmethod
     def getVersionFromSerialized(cls, serialized: str) -> int:
-        # Fast path: extract the version attribute from the root <fdmmaterial ...> tag
-        # without parsing the entire XML tree a second time before deserialize()/deserializeMetadata().
-        xml_version: Optional[str] = None
-        tag_match = _FDMMATERIAL_OPEN_TAG_RE.search(serialized, 0, 2048)
-        if tag_match is not None and "<!--" not in serialized[:tag_match.start()]:
-            ver_match = _XML_VERSION_ATTR_RE.search(tag_match.group(1))
-            if ver_match is not None:
-                xml_version = ver_match.group(1) if ver_match.group(1) is not None else ver_match.group(2)
-            else:
-                xml_version = "1.2"
-        else:
-            data = ET.fromstring(serialized)
-            xml_version = data.attrib.get("version", "1.2")
+        # Only the attributes of the root element are needed, so don't build an element tree. Still parse the entire
+        # document though: Callers rely on this function to raise an exception if the file is corrupt.
+        root_attributes: Dict[str, str] = {}
+
+        def onRootElement(_tag: str, attributes: Dict[str, str]) -> None:
+            root_attributes.update(attributes)
+            parser.StartElementHandler = None
+
+        parser = expat.ParserCreate(namespace_separator = "}")
+        parser.StartElementHandler = onRootElement
+        parser.Parse(serialized, True)
 
         version = XmlMaterialProfile.Version
-        setting_version = cls.xmlVersionToSettingVersion(xml_version)
+        setting_version = cls.xmlVersionToSettingVersion(root_attributes.get("version", "1.2"))  # 1.2 and lower didn't have that version number there yet.
         return version * 1000000 + setting_version
 
     @classmethod

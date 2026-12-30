@@ -111,20 +111,34 @@ _SAMPLE_MATERIAL_XML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def test_getVersionFromSerialized_fast_and_comment_fallback():
+@pytest.mark.parametrize("xml, xml_version", [
+    (_SAMPLE_MATERIAL_XML, "1.3"),
+    (_SAMPLE_MATERIAL_XML.replace(' version="1.3"', ""), "1.2"),  # Missing version attribute defaults to 1.2.
+    # Text that looks like the root element, but isn't.
+    ('<!-- <fdmmaterial version="1.2"> --><fdmmaterial version="1.3"/>', "1.3"),
+    ('<?note <fdmmaterial version="1.2">?><fdmmaterial version="1.3"/>', "1.3"),
+    # Less common, but valid ways to write the root element.
+    ('<fdmmaterial note="a > b" version="1.3"/>', "1.3"),
+    ('<fdmmaterial note=" version=\'1.2\'" version="1.3"/>', "1.3"),
+    ('<fdmmaterial version="1&#46;3"/>', "1.3"),
+])
+def test_getVersionFromSerialized(xml, xml_version):
     cls = createXmlMaterialProfile("ver_test").__class__
-    expected_v13 = cls.Version * 1000000 + cls.xmlVersionToSettingVersion("1.3")
-    expected_v12 = cls.Version * 1000000 + cls.xmlVersionToSettingVersion("1.2")
+    assert cls.getVersionFromSerialized(xml) == cls.Version * 1000000 + cls.xmlVersionToSettingVersion(xml_version)
 
-    assert cls.getVersionFromSerialized(_SAMPLE_MATERIAL_XML) == expected_v13
 
-    # XML comment containing a fake <fdmmaterial version="1.2"> before the real tag must fall back safely
-    commented_xml = '<?xml version="1.0"?><!-- <fdmmaterial version="1.2"> -->' + _SAMPLE_MATERIAL_XML.split("?>", 1)[1]
-    assert cls.getVersionFromSerialized(commented_xml) == expected_v13
-
-    # Missing version attribute defaults to 1.2
-    no_version_xml = _SAMPLE_MATERIAL_XML.replace(' version="1.3"', "")
-    assert cls.getVersionFromSerialized(no_version_xml) == expected_v12
+@pytest.mark.parametrize("xml", [
+    _SAMPLE_MATERIAL_XML[:len(_SAMPLE_MATERIAL_XML) // 2],
+    _SAMPLE_MATERIAL_XML.replace("</metadata>", "</metadat>"),
+    "",
+])
+def test_deserializeCorruptMaterial(xml):
+    # Importing a material must fail if the file is corrupt, rather than resulting in an empty material.
+    upgrade_manager = MagicMock()
+    upgrade_manager.updateFilesData = MagicMock(return_value = None)  # Nothing to upgrade.
+    with patch("UM.VersionUpgradeManager.VersionUpgradeManager.getInstance", MagicMock(return_value = upgrade_manager)):
+        with pytest.raises(Exception):
+            createXmlMaterialProfile("corrupt").deserialize(xml)
 
 
 def test_deserialize_and_deserializeMetadata_isolate_derived_metadata():
