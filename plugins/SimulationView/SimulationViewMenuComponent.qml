@@ -107,6 +107,7 @@ Cura.ExpandableComponent
         property bool show_thickness_gradient: show_gradient && UM.Preferences.getValue("layerview/layer_view_type") == 3
         property bool show_line_width_gradient: show_gradient && UM.Preferences.getValue("layerview/layer_view_type") == 4
         property bool show_flow_rate_gradient: show_gradient && UM.Preferences.getValue("layerview/layer_view_type") == 5
+        property bool show_line_length_gradient: show_gradient && UM.Preferences.getValue("layerview/layer_view_type") == 6
         property bool only_show_top_layers: UM.Preferences.getValue("view/only_show_top_layers")
         property int top_layer_count: UM.Preferences.getValue("view/top_layer_count")
 
@@ -147,6 +148,10 @@ Cura.ExpandableComponent
                 text: catalog.i18nc("@label:listbox", "Flow"),
                 type_id: 5
             })
+            layerViewTypes.append({
+                text: catalog.i18nc("@label:listbox", "Line Length"),
+                type_id: 6
+            })
         }
 
         Cura.ComboBox
@@ -172,12 +177,13 @@ Cura.ExpandableComponent
                 // Update the visibility of the legends.
                 viewSettings.show_legend = UM.SimulationView.compatibilityMode || (type_id == 1);
                 viewSettings.show_gradient = !UM.SimulationView.compatibilityMode &&
-                  (type_id == 2 || type_id == 3 || type_id == 4 || type_id == 5) ;
+                  (type_id == 2 || type_id == 3 || type_id == 4 || type_id == 5 || type_id == 6) ;
 
                 viewSettings.show_feedrate_gradient = viewSettings.show_gradient && (type_id == 2);
                 viewSettings.show_thickness_gradient = viewSettings.show_gradient && (type_id == 3);
                 viewSettings.show_line_width_gradient = viewSettings.show_gradient && (type_id == 4);
                 viewSettings.show_flow_rate_gradient = viewSettings.show_gradient && (type_id == 5);
+                viewSettings.show_line_length_gradient = viewSettings.show_gradient && (type_id == 6);
             }
         }
 
@@ -519,6 +525,11 @@ Cura.ExpandableComponent
                         {
                             return parseFloat(UM.SimulationView.minFlowRate).toFixed(2);
                         }
+                        // Line length selected: lines from zero up to the nozzle diameter are highlighted
+                        if(UM.Preferences.getValue("layerview/layer_view_type") == 6)
+                        {
+                            return "0.00";
+                        }
 
                     }
                     return catalog.i18nc("@label","min")
@@ -552,6 +563,11 @@ Cura.ExpandableComponent
                         {
                             return "mm³/s"
                         }
+                        // Line length selected
+                        if (UM.Preferences.getValue("layerview/layer_view_type") == 6)
+                        {
+                            return "mm"
+                        }
                     }
                     return ""
                 }
@@ -584,6 +600,11 @@ Cura.ExpandableComponent
                         if(UM.Preferences.getValue("layerview/layer_view_type") == 5)
                         {
                             return parseFloat(UM.SimulationView.maxFlowRate).toFixed(2);
+                        }
+                        // Line length selected: lines from zero up to the nozzle diameter are highlighted
+                        if(UM.Preferences.getValue("layerview/layer_view_type") == 6)
+                        {
+                            return parseFloat(UM.SimulationView.maxNozzleSize).toFixed(2);
                         }
                     }
                     return catalog.i18nc("@label","max")
@@ -674,6 +695,38 @@ Cura.ExpandableComponent
                 {
                     position: 1.0
                     color: Qt.rgba(1, 1, 0, 1)
+                }
+            }
+        }
+
+        // Gradient colors for line length: micro-segments are red, up to green just below the nozzle diameter
+        Rectangle
+        {
+            id: lineLengthGradient
+            visible: viewSettings.show_line_length_gradient
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: Math.round(UM.Theme.getSize("layerview_row").height * 1.5)
+            border.width: UM.Theme.getSize("default_lining").width
+            border.color: UM.Theme.getColor("lining")
+
+            gradient: Gradient
+            {
+                orientation: Gradient.Horizontal
+                GradientStop
+                {
+                    position: 0.0
+                    color: Qt.rgba(1, 0, 0, 1)
+                }
+                GradientStop
+                {
+                    position: 0.5
+                    color: Qt.rgba(1, 1, 0, 1)
+                }
+                GradientStop
+                {
+                    position: 1.0
+                    color: Qt.rgba(0, 1, 0, 1)
                 }
             }
         }

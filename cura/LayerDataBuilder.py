@@ -61,13 +61,14 @@ class LayerDataBuilder(MeshBuilder):
         colors = numpy.empty((vertex_count, 4), numpy.float32)
         indices = numpy.empty((index_count, 2), numpy.int32)
         feedrates = numpy.empty((vertex_count), numpy.float32)
+        line_lengths = numpy.empty((vertex_count), numpy.float32)
         extruders = numpy.empty((vertex_count), numpy.float32)
         line_types = numpy.empty((vertex_count), numpy.float32)
 
         vertex_offset = 0
         index_offset = 0
         for layer, data in sorted(self._layers.items()):
-            vertex_offset, index_offset = data.build(vertex_offset, index_offset, vertices, colors, line_dimensions, feedrates, extruders, line_types, indices)
+            vertex_offset, index_offset = data.build(vertex_offset, index_offset, vertices, colors,             line_dimensions, feedrates, line_lengths, extruders, line_types, indices)
             self._element_counts[layer] = data.elementCount
 
         self.addVertices(vertices)
@@ -112,6 +113,11 @@ class LayerDataBuilder(MeshBuilder):
             "feedrates": {
                 "value": feedrates,
                 "opengl_name": "a_feedrate",
+                "opengl_type": "float"
+                },
+            "line_lengths": {
+                "value": line_lengths,
+                "opengl_name": "a_line_length",
                 "opengl_type": "float"
                 }
             }

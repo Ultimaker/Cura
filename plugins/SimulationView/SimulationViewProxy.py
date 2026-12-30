@@ -146,6 +146,10 @@ class SimulationViewProxy(QObject):
     def minFlowRate(self):
         return self._simulation_view.getMinFlowRate()
 
+    @pyqtProperty(float, notify = colorSchemeLimitsChanged)
+    def maxNozzleSize(self):
+        return self._simulation_view.getMaxNozzleSize()
+
     # Opacity 0..1
     @pyqtSlot(int, float)
     def setExtruderOpacity(self, extruder_nr, opacity):
