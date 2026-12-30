@@ -22,12 +22,14 @@ UM.Dialog
 
     minimumWidth: UM.Theme.getSize("popup_dialog").width
     minimumHeight: UM.Theme.getSize("popup_dialog").height
-    width: minimumWidth
+    // The extruder column needs extra space.
+    width: multipleExtruders ? UM.Theme.getSize("modal_window_minimum").width : minimumWidth
     height: minimumHeight
     backgroundColor: UM.Theme.getColor("background_1")
     margin: UM.Theme.getSize("thick_margin").width
 
     property var changesModel: Cura.UserChangesModel { id: userChangesModel }
+    property bool multipleExtruders: CuraApplication.getExtrudersModel().count > 1
 
     // Hack to make sure that when the data of our model changes the tablemodel is also updated
     // If we directly set the rows (So without the clear being called) it doesn't seem to
@@ -88,13 +90,14 @@ UM.Dialog
 
             columnHeaders: [
                 catalog.i18nc("@title:column", "Profile settings"),
+                ...(base.multipleExtruders ? [catalog.i18nc("@label", "Extruder")] : []),
                 Cura.MachineManager.activeQualityDisplayNameMainStringParts.join(" - "),
                 catalog.i18nc("@title:column", "Current changes")
             ]
             model: UM.TableModel
             {
                 id: tableModel
-                headers: ["label", "original_value", "user_value"]
+                headers: ["label", ...(base.multipleExtruders ? ["extruder"] : []), "original_value", "user_value"]
                 rows: modelRows
             }
             sectionRole: "category"
