@@ -174,6 +174,10 @@ class CuraApplication(QtApplication):
                          tray_icon_name = "cura-icon-32.png" if not ApplicationMetadata.IsAlternateVersion else "cura-icon-32_wip.png",
                          **kwargs)
 
+        # Linux desktops use this to find the launcher (and with it the icon) of Cura's windows. It has to be the name of
+        # the .desktop file, which comes from the id in packaging/AppImage-builder/AppImageBuilder.yml.jinja.
+        self.setDesktopFileName("com.ultimaker.cura")
+
         self.default_theme = "cura-light"
 
         self.change_log_url = "https://ultimaker.com/ultimaker-cura-latest-features"
