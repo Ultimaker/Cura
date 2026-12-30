@@ -55,15 +55,24 @@ class SettingInheritanceManager(QObject):
         if not definitions:
             Logger.log("w", "Could not find definition for key [%s]", key)
             return []
-        result = []
-        for key in definitions[0].getAllKeys():
-            if key in self._settings_with_inheritance_warning:
-                result.append(key)
-        return result
+        if not self._settings_with_inheritance_warning:
+            return []
+        warning_set = set(self._settings_with_inheritance_warning)
+        return [child_key for child_key in definitions[0].getAllKeys() if child_key in warning_set]
 
     @pyqtSlot(str, str, result = bool)
-    def hasOverrides(self, key: str, extruder_index: str):
-        return key in self.getOverridesForExtruder(key, extruder_index)
+    def hasOverrides(self, key: str, extruder_index: str) -> bool:
+        if self._global_container_stack is None:
+            return False
+        extruder_stack = ExtruderManager.getInstance().getExtruderStack(extruder_index)
+        if not extruder_stack:
+            Logger.log("w", "Unable to find extruder for current machine with index %s", extruder_index)
+            return False
+        definitions = self._global_container_stack.definition.findDefinitions(key = key)
+        if not definitions:
+            Logger.log("w", "Could not find definition for key [%s] (2)", key)
+            return False
+        return self._settingIsOverwritingInheritance(key, extruder_stack)
 
     @pyqtSlot(str, str, result = "QStringList")
     def getOverridesForExtruder(self, key: str, extruder_index: str) -> List[str]:
@@ -81,9 +90,20 @@ class SettingInheritanceManager(QObject):
             Logger.log("w", "Could not find definition for key [%s] (2)", key)
             return result
 
-        for key in definitions[0].getAllKeys():
-            if self._settingIsOverwritingInheritance(key, extruder_stack):
-                result.append(key)
+        if self._active_container_stack is None:
+            return result
+
+        all_keys = None  # type: Optional[Set[str]]
+        containers = None  # type: Optional[List[ContainerInterface]]
+        for child_key in definitions[0].getAllKeys():
+            if extruder_stack.getProperty(child_key, "state") != InstanceState.User:
+                continue
+            if all_keys is None:
+                all_keys = self._active_container_stack.getAllKeys()
+            if containers is None:
+                containers = self._flattenStackContainers(extruder_stack)
+            if self._userSettingIsOverwritingInheritance(child_key, extruder_stack, all_keys, containers):
+                result.append(child_key)
 
         return result
 
@@ -125,10 +145,11 @@ class SettingInheritanceManager(QObject):
             settings_with_inheritance_warning_changed = False
 
             # Check if the setting needs to be in the list.
-            if key not in self._settings_with_inheritance_warning and has_overwritten_inheritance:
+            key_in_warnings = key in self._settings_with_inheritance_warning
+            if not key_in_warnings and has_overwritten_inheritance:
                 self._settings_with_inheritance_warning.append(key)
                 settings_with_inheritance_warning_changed = True
-            elif key in self._settings_with_inheritance_warning and not has_overwritten_inheritance:
+            elif key_in_warnings and not has_overwritten_inheritance:
                 self._settings_with_inheritance_warning.remove(key)
                 settings_with_inheritance_warning_changed = True
 
@@ -140,12 +161,13 @@ class SettingInheritanceManager(QObject):
             else:
                 parent = definitions[0]  # Already at a category
 
-            if parent.key not in self._settings_with_inheritance_warning and has_overwritten_inheritance:
+            parent_in_warnings = parent.key in self._settings_with_inheritance_warning
+            if not parent_in_warnings and has_overwritten_inheritance:
                 # Category was not in the list yet, so needs to be added now.
                 self._settings_with_inheritance_warning.append(parent.key)
                 settings_with_inheritance_warning_changed = True
 
-            elif parent.key in self._settings_with_inheritance_warning and not has_overwritten_inheritance:
+            elif parent_in_warnings and not has_overwritten_inheritance:
                 # Category was in the list and one of it's settings is not overwritten.
                 if not self._recursiveCheck(parent):  # Check if any of it's children have overwritten inheritance.
                     self._settings_with_inheritance_warning.remove(parent.key)
@@ -155,25 +177,38 @@ class SettingInheritanceManager(QObject):
             if settings_with_inheritance_warning_changed:
                 self.settingsWithIntheritanceChanged.emit()
 
-    def _recursiveCheck(self, definition: "SettingDefinition") -> bool:
+    def _recursiveCheck(self, definition: "SettingDefinition", warning_set: Optional[Set[str]] = None) -> bool:
+        if warning_set is None:
+            if not self._settings_with_inheritance_warning:
+                return False
+            warning_set = set(self._settings_with_inheritance_warning)
         for child in definition.children:
-            if child.key in self._settings_with_inheritance_warning:
+            if child.key in warning_set:
                 return True
-            if child.children:
-                if self._recursiveCheck(child):
-                    return True
+            if child.children and self._recursiveCheck(child, warning_set):
+                return True
         return False
+
+    @staticmethod
+    def _flattenStackContainers(stack: Optional[ContainerStack]) -> List[ContainerInterface]:
+        containers = []  # type: List[ContainerInterface]
+        while stack:
+            containers.extend(stack.getContainers())
+            stack = stack.getNextStack()
+        return containers
 
     @pyqtProperty("QVariantList", notify = settingsWithIntheritanceChanged)
     def settingsWithInheritanceWarning(self) -> List[str]:
         return self._settings_with_inheritance_warning
 
-    def _userSettingIsOverwritingInheritance(self, key: str, stack: ContainerStack, all_keys: Set[str] = set()) -> bool:
+    def _userSettingIsOverwritingInheritance(
+        self,
+        key: str,
+        stack: ContainerStack,
+        all_keys: Optional[Set[str]] = None,
+        containers: Optional[List[ContainerInterface]] = None,
+    ) -> bool:
         """Check if a setting known as having a User state has an inheritance function that is overwritten"""
-
-        has_setting_function = False
-
-        containers = []  # type: List[ContainerInterface]
 
         # If a setting is not enabled, don't label it as overwritten (It's never visible anyway).
         if not stack.getProperty(key, "enabled"):
@@ -185,13 +220,9 @@ class SettingInheritanceManager(QObject):
         if user_container and isinstance(user_container.getProperty(key, "value"), SettingFunction):
             return False
 
-        if not all_keys:
-            all_keys = self._active_container_stack.getAllKeys()
+        if containers is None:
+            containers = self._flattenStackContainers(stack)
 
-        ##  Mash all containers for all the stacks together.
-        while stack:
-            containers.extend(stack.getContainers())
-            stack = stack.getNextStack()
         has_non_function_value = False
         for container in containers:
             try:
@@ -200,23 +231,15 @@ class SettingInheritanceManager(QObject):
                 continue
             if value is not None:
                 # If a setting doesn't use any keys, it won't change it's value, so treat it as if it's a fixed value
-                has_setting_function = isinstance(value, SettingFunction)
-                if has_setting_function:
+                if isinstance(value, SettingFunction):
+                    if not all_keys:
+                        all_keys = self._active_container_stack.getAllKeys()
                     for setting_key in value.getUsedSettingKeys():
                         if setting_key in all_keys:
-                            break  # We found an actual setting. So has_setting_function can remain true
-                    else:
-                        # All of the setting_keys turned out to not be setting keys at all!
-                        # This can happen due enum keys also being marked as settings.
-                        has_setting_function = False
-
-                if has_setting_function is False:
-                    has_non_function_value = True
-                    continue
-
-            if has_setting_function:
-                break  # There is a setting function somewhere, stop looking deeper.
-        return has_setting_function and has_non_function_value
+                            # There is a setting function somewhere, stop looking deeper.
+                            return has_non_function_value
+                has_non_function_value = True
+        return False
 
     def _settingIsOverwritingInheritance(self, key: str, stack: ContainerStack = None) -> bool:
         """Check if a setting has an inheritance function that is overwritten"""
@@ -244,15 +267,36 @@ class SettingInheritanceManager(QObject):
             return
 
         # Check all user setting keys that we know of and see if they are overridden.
-        all_keys = self._active_container_stack.getAllKeys()
-        for setting_key in self._active_container_stack.getAllKeysWithUserState():
-            if self._userSettingIsOverwritingInheritance(setting_key, self._active_container_stack, all_keys):
-                self._settings_with_inheritance_warning.append(setting_key)
+        user_keys = self._active_container_stack.getAllKeysWithUserState()
+        if user_keys:
+            all_keys = self._active_container_stack.getAllKeys()
+            containers = self._flattenStackContainers(self._active_container_stack)
+            for setting_key in user_keys:
+                if self._userSettingIsOverwritingInheritance(setting_key, self._active_container_stack, all_keys, containers):
+                    self._settings_with_inheritance_warning.append(setting_key)
 
         # Check all the categories if any of their children have their inheritance overwritten.
-        for category in self._global_container_stack.definition.findDefinitions(type = "category"):
-            if self._recursiveCheck(category):
-                self._settings_with_inheritance_warning.append(category.key)
+        if self._settings_with_inheritance_warning:
+            definition_container = self._global_container_stack.definition
+            seen_categories = set()  # type: Set[str]
+            unresolved_keys = set()  # type: Set[str]
+            for setting_key in tuple(self._settings_with_inheritance_warning):
+                definitions = definition_container.findDefinitions(key = setting_key)
+                if not definitions:
+                    unresolved_keys.add(setting_key)
+                    continue
+                parent = definitions[0].parent
+                while parent is not None:
+                    if parent.type == "category" and parent.key not in seen_categories:
+                        seen_categories.add(parent.key)
+                        self._settings_with_inheritance_warning.append(parent.key)
+                    parent = parent.parent
+
+            # Nested plugin settings can be present in the category tree but missing from the key index.
+            if unresolved_keys:
+                for category in definition_container.findDefinitions(type = "category"):
+                    if category.key not in seen_categories and self._recursiveCheck(category, unresolved_keys):
+                        self._settings_with_inheritance_warning.append(category.key)
 
         # Notify others that things have changed.
         self.settingsWithIntheritanceChanged.emit()
