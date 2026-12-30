@@ -5,7 +5,7 @@ import numpy
 
 import math
 
-from PyQt6.QtGui import QImage, qRed, qGreen, qBlue, qAlpha
+from PyQt6.QtGui import QImage
 from PyQt6.QtCore import Qt
 
 from UM.Mesh.MeshReader import MeshReader
@@ -94,20 +94,30 @@ class ImageReader(MeshReader):
         texel_width = 1.0 / width_minus_one * scale_vector.x
         texel_height = 1.0 / height_minus_one * scale_vector.z
 
-        height_data = numpy.zeros((height, width), dtype = numpy.float32)
+        has_alpha = img.hasAlphaChannel()
+        rgba_img = img.convertToFormat(QImage.Format.Format_RGBA8888)
+        ptr = rgba_img.constBits()
+        bytes_per_line = rgba_img.bytesPerLine()
+        ptr.setsize(height * bytes_per_line)
+        rgba = numpy.frombuffer(ptr, dtype = numpy.uint8).reshape((height, bytes_per_line))[:, :width * 4].reshape((height, width, 4))
 
-        for x in range(0, width):
-            for y in range(0, height):
-                qrgb = img.pixel(x, y)
-                if use_transparency_model:
-                    height_data[y, x] = (0.299 * math.pow(qRed(qrgb) / 255.0, 2.2) + 0.587 * math.pow(qGreen(qrgb) / 255.0, 2.2) + 0.114 * math.pow(qBlue(qrgb) / 255.0, 2.2))
-                else:
-                    height_data[y, x] = (0.212655 * qRed(qrgb) + 0.715158 * qGreen(qrgb) + 0.072187 * qBlue(qrgb)) / 255 # fast computation ignoring gamma and degamma
+        if use_transparency_model:
+            gamma_lut = (numpy.arange(256, dtype = numpy.float32) / numpy.float32(255.0)) ** numpy.float32(2.2)
+            height_data = gamma_lut[rgba[:, :, 0]]
+            height_data *= numpy.float32(0.299)
+            height_data += gamma_lut[rgba[:, :, 1]] * numpy.float32(0.587)
+            height_data += gamma_lut[rgba[:, :, 2]] * numpy.float32(0.114)
+        else:
+            height_data = rgba[:, :, 0].astype(numpy.float32)
+            height_data *= numpy.float32(0.212655 / 255.0)
+            height_data += rgba[:, :, 1] * numpy.float32(0.715158 / 255.0)
+            height_data += rgba[:, :, 2] * numpy.float32(0.072187 / 255.0)
 
         Job.yieldThread()
 
         if lighter_is_higher == use_transparency_model:
-            height_data = 1 - height_data
+            height_data *= numpy.float32(-1.0)
+            height_data += numpy.float32(1.0)
 
         for _ in range(0, blur_iterations):
             copy = numpy.pad(height_data, ((1, 1), (1, 1)), mode = "edge")
@@ -127,58 +137,63 @@ class ImageReader(MeshReader):
             Job.yieldThread()
 
         if use_transparency_model:
-            divisor = 1.0 / math.log(transmittance_1mm / 100.0) # log-base doesn't matter here. Precompute this value for faster computation of each pixel.
-            min_luminance = (transmittance_1mm / 100.0) ** height_from_base
-            for (y, x) in numpy.ndindex(height_data.shape):
-                mapped_luminance = min_luminance + (1.0 - min_luminance) * height_data[y, x]
-                height_data[y, x] = base_height + divisor * math.log(mapped_luminance) # use same base as a couple lines above this
+            divisor = numpy.float32(1.0 / math.log(transmittance_1mm / 100.0)) # log-base doesn't matter here. Precompute this value for faster computation of each pixel.
+            min_luminance = numpy.float32((transmittance_1mm / 100.0) ** height_from_base)
+            height_data *= numpy.float32(1.0) - min_luminance
+            height_data += min_luminance
+            numpy.log(height_data, out = height_data)
+            height_data *= divisor
+            height_data += numpy.float32(base_height)
         else:
             height_data *= scale_vector.y
             height_data += base_height
 
-        if img.hasAlphaChannel():
-            for x in range(0, width):
-                for y in range(0, height):
-                    height_data[y, x] *= qAlpha(img.pixel(x, y)) / 255.0
+        if has_alpha:
+            height_data *= rgba[:, :, 3] * numpy.float32(1.0 / 255.0)
 
         heightmap_face_count = 2 * height_minus_one * width_minus_one
-        total_face_count = heightmap_face_count + (width_minus_one * 2) * (height_minus_one * 2) + 2
+        # Exact face count: heightmap top + 4 walls (2 faces per border segment) + 2 bottom faces
+        total_face_count = heightmap_face_count + 4 * (width_minus_one + height_minus_one) + 2
 
         mesh.reserveFaceCount(total_face_count)
 
-        # initialize to texel space vertex offsets.
-        # 6 is for 6 vertices for each texel quad.
-        heightmap_vertices = numpy.zeros((width_minus_one * height_minus_one, 6, 3), dtype = numpy.float32)
-        heightmap_vertices = heightmap_vertices + numpy.array([[
-            [0, base_height, 0],
-            [0, base_height, texel_height],
-            [texel_width, base_height, texel_height],
-            [texel_width, base_height, texel_height],
-            [texel_width, base_height, 0],
-            [0, base_height, 0]
-        ]], dtype = numpy.float32)
+        # Populate heightmap quad vertices directly into MeshBuilder's pre-allocated buffer
+        # to avoid full-mesh intermediate copies.
+        heightmap_vertex_count = heightmap_face_count * 3
+        quads = mesh._vertices[:heightmap_vertex_count].reshape((height_minus_one, width_minus_one, 6, 3))
 
-        offsetsz, offsetsx = numpy.mgrid[0: height_minus_one, 0: width - 1]
-        offsetsx = numpy.array(offsetsx, numpy.float32).reshape(-1, 1) * texel_width
-        offsetsz = numpy.array(offsetsz, numpy.float32).reshape(-1, 1) * texel_height
+        xs = numpy.arange(width_minus_one, dtype = numpy.float32) * numpy.float32(texel_width)
+        zs = numpy.arange(height_minus_one, dtype = numpy.float32) * numpy.float32(texel_height)
+        x0 = xs[None, :]
+        x1 = x0 + numpy.float32(texel_width)
+        z0 = zs[:, None]
+        z1 = z0 + numpy.float32(texel_height)
 
-        # offsets for each texel quad
-        heightmap_vertex_offsets = numpy.concatenate([offsetsx, numpy.zeros((offsetsx.shape[0], offsetsx.shape[1]), dtype = numpy.float32), offsetsz], 1)
-        heightmap_vertices += heightmap_vertex_offsets.repeat(6, 0).reshape(-1, 6, 3)
+        quads[:, :, 0, 0] = x0
+        quads[:, :, 1, 0] = x0
+        quads[:, :, 2, 0] = x1
+        quads[:, :, 3, 0] = x1
+        quads[:, :, 4, 0] = x1
+        quads[:, :, 5, 0] = x0
 
-        # apply height data to y values
-        heightmap_vertices[:, 0, 1] = heightmap_vertices[:, 5, 1] = height_data[:-1, :-1].reshape(-1)
-        heightmap_vertices[:, 1, 1] = height_data[1:, :-1].reshape(-1)
-        heightmap_vertices[:, 2, 1] = heightmap_vertices[:, 3, 1] = height_data[1:, 1:].reshape(-1)
-        heightmap_vertices[:, 4, 1] = height_data[:-1, 1:].reshape(-1)
+        quads[:, :, 0, 1] = height_data[:-1, :-1]
+        quads[:, :, 1, 1] = height_data[1:, :-1]
+        quads[:, :, 2, 1] = height_data[1:, 1:]
+        quads[:, :, 3, 1] = height_data[1:, 1:]
+        quads[:, :, 4, 1] = height_data[:-1, 1:]
+        quads[:, :, 5, 1] = height_data[:-1, :-1]
 
-        heightmap_indices = numpy.array(numpy.mgrid[0:heightmap_face_count * 3], dtype = numpy.int32).reshape(-1, 3)
+        quads[:, :, 0, 2] = z0
+        quads[:, :, 1, 2] = z1
+        quads[:, :, 2, 2] = z1
+        quads[:, :, 3, 2] = z1
+        quads[:, :, 4, 2] = z0
+        quads[:, :, 5, 2] = z0
 
-        mesh._vertices[0:(heightmap_vertices.size // 3), :] = heightmap_vertices.reshape(-1, 3)
-        mesh._indices[0:(heightmap_indices.size // 3), :] = heightmap_indices
+        mesh._indices[:heightmap_face_count] = numpy.arange(heightmap_vertex_count, dtype = numpy.int32).reshape((-1, 3))
 
-        mesh._vertex_count = heightmap_vertices.size // 3
-        mesh._face_count = heightmap_indices.size // 3
+        mesh._vertex_count = heightmap_vertex_count
+        mesh._face_count = heightmap_face_count
 
         geo_width = width_minus_one * texel_width
         geo_height = height_minus_one * texel_height
