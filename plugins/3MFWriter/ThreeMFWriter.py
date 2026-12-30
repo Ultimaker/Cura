@@ -59,6 +59,9 @@ MODEL_PATH = "3D/3dmodel.model"
 PACKAGE_METADATA_PATH = "Cura/packages.json"
 TEXTURES_PATH = "3D/Textures"
 MODEL_RELATIONS_PATH = "3D/_rels/3dmodel.model.rels"
+_BACKEND_PLUGIN_ENUM_VALUE_REGEX = re.compile(
+    r"PLUGIN::(?P<plugin_id>\w+)@(?P<version>\d+.\d+.\d+)::(?P<value>\w+)"
+)
 
 class ThreeMFWriter(MeshWriter):
     def __init__(self):
@@ -430,9 +433,7 @@ class ThreeMFWriter(MeshWriter):
         :return: List of material metadata dictionaries.
         """
 
-        backend_plugin_enum_value_regex = re.compile(
-            r"PLUGIN::(?P<plugin_id>\w+)@(?P<version>\d+.\d+.\d+)::(?P<value>\w+)")
-        # This regex parses enum values to find if they contain custom
+        # _BACKEND_PLUGIN_ENUM_VALUE_REGEX parses enum values to find if they contain custom
         # backend engine values. These custom enum values are in the format
         #      PLUGIN::<plugin_id>@<version>::<value>
         # where
@@ -444,8 +445,18 @@ class ThreeMFWriter(MeshWriter):
 
         def addPluginIdsInStack(stack: CuraContainerStack) -> None:
             for key in stack.getAllKeys():
-                value = str(stack.getProperty(key, "value"))
-                for plugin_id, _version, _value in backend_plugin_enum_value_regex.findall(value):
+                raw_value = stack.getProperty(key, "value")
+                if isinstance(raw_value, str):
+                    if "PLUGIN::" not in raw_value:
+                        continue
+                    value = raw_value
+                elif raw_value is None or isinstance(raw_value, (bool, int, float)):
+                    continue
+                else:
+                    value = str(raw_value)
+                    if "PLUGIN::" not in value:
+                        continue
+                for plugin_id, _version, _value in _BACKEND_PLUGIN_ENUM_VALUE_REGEX.findall(value):
                     plugin_ids.add(plugin_id)
 
         # Go through all stacks and find all the plugin id contained in the project

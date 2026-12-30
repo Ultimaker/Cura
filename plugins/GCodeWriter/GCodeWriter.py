@@ -49,6 +49,8 @@ class GCodeWriter(MeshWriter):
     not.
     """
 
+    _default_escape_characters = dict(escape_characters)
+
     _setting_keyword = ";SETTING_"
 
     def __init__(self):
@@ -184,15 +186,16 @@ class GCodeWriter(MeshWriter):
         json_string = json.dumps(data)
 
         # Escape characters that have a special meaning in g-code comments.
-        pattern = re.compile("|".join(GCodeWriter.escape_characters.keys()))
-
-        # Perform the replacement with a regular expression.
-        escaped_string = pattern.sub(lambda m: GCodeWriter.escape_characters[re.escape(m.group(0))], json_string)
+        if GCodeWriter.escape_characters == GCodeWriter._default_escape_characters:
+            escaped_string = json_string.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+        else:
+            pattern = re.compile("|".join(GCodeWriter.escape_characters.keys()))
+            escaped_string = pattern.sub(lambda m: GCodeWriter.escape_characters[re.escape(m.group(0))], json_string)
 
         # Introduce line breaks so that each comment is no longer than 80 characters. Prepend each line with the prefix.
-        result = ""
-
         # Lines have 80 characters, so the payload of each line is 80 - prefix.
-        for pos in range(0, len(escaped_string), 80 - prefix_length):
-            result += prefix + escaped_string[pos: pos + 80 - prefix_length] + "\n"
-        return result
+        chunk_size = 80 - prefix_length
+        return "".join(
+            f"{prefix}{escaped_string[pos: pos + chunk_size]}\n"
+            for pos in range(0, len(escaped_string), chunk_size)
+        )
