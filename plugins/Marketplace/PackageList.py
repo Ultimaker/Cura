@@ -319,6 +319,7 @@ class PackageList(ListModel):
         to_be_installed = self._package_manager.installPackage(package_path) is not None
         if not to_be_installed:
             Logger.warning(f"Could not install {package_id}")
+            self._package_manager.packageInstallingFailed.emit(package_id)
             return
         package = self.getPackageModel(package_id)
         if package:
@@ -432,7 +433,9 @@ class PackageList(ListModel):
     def updatePackage(self, package_id: str, url: str) -> None:
         """Update a package from the Marketplace
 
+        The installed version stays in place while the new version is downloaded. Installing the new version replaces it
+        at the next start.
+
         :param package_id: the package identification string
         """
-        self._package_manager.removePackage(package_id, force_add = not self._package_manager.isBundledPackage(package_id))
         self.download(package_id, url, True)

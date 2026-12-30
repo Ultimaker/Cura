@@ -230,7 +230,7 @@ Item
                 id: installManageButton
                 visible: showInstallButton && (packageData.canDowngrade || !packageData.isBundled) && !packageData.isMissingPackageInformation
                 enabled: !packageData.busy
-                busy: packageData.busy
+                busy: packageData.busy && !updateManageButton.visible  // The update button shows the progress of an update.
                 button_style: !(packageData.isInstalled || packageData.isToBeInstalled)
                 Layout.alignment: Qt.AlignTop
 
