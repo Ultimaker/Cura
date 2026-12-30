@@ -83,6 +83,7 @@ class SimulationView(CuraView):
         self._busy = False
         self._simulation_running = False
 
+        self._pending_activation: Optional[Event] = None
         self._ghost_shader: Optional["ShaderProgram"] = None
         self._layer_pass: Optional[SimulationPass] = None
         self._composite_pass: Optional[CompositePass] = None
@@ -786,6 +787,11 @@ class SimulationView(CuraView):
     def endRendering(self) -> None:
         pass
 
+    def _retryActivation(self, event: Event) -> None:
+        # Preview may have been closed and reopened before this retry runs.
+        if self._pending_activation is event:
+            self.event(event)
+
     def event(self, event) -> bool:
         modifiers = QApplication.keyboardModifiers()
         ctrl_is_active = modifiers & Qt.KeyboardModifier.ControlModifier
@@ -800,9 +806,9 @@ class SimulationView(CuraView):
                 return True
 
         if event.type == Event.ViewActivateEvent:
-            # Start listening to changes.
-            Application.getInstance().getPreferences().preferenceChanged.connect(self._onPreferencesChanged)
-            self._controller.getScene().getRoot().childrenChanged.connect(self._onSceneChanged)
+            if self._pending_activation is None:
+                Application.getInstance().getPreferences().preferenceChanged.connect(self._onPreferencesChanged)
+                self._controller.getScene().getRoot().childrenChanged.connect(self._onSceneChanged)
 
             self._calculateLayerHeightsCache()
             self.calculateColorSchemeLimits()
@@ -823,9 +829,11 @@ class SimulationView(CuraView):
             if Platform.isOSX():
                 if QOpenGLContext.currentContext() is None:
                     Logger.log("d", "current context of OpenGL is empty on Mac OS X, will try to create shaders later")
-                    CuraApplication.getInstance().callLater(lambda e=event: self.event(e))
+                    self._pending_activation = event
+                    CuraApplication.getInstance().callLater(self._retryActivation, event)
                     return False
 
+            self._pending_activation = None
             # Make sure the SimulationPass is created
             layer_pass = self.getSimulationPass()
             if layer_pass is None:
@@ -866,6 +874,11 @@ class SimulationView(CuraView):
             self._controller.getScene().getRoot().childrenChanged.disconnect(self._onSceneChanged)
             Application.getInstance().getPreferences().preferenceChanged.disconnect(self._onPreferencesChanged)
             self._slice_first_warning_message.hide()
+            if self._pending_activation is not None:
+                # This activation has not changed the renderer yet.
+                self._pending_activation = None
+                return False
+
             Application.getInstance().globalContainerStackChanged.disconnect(self._onGlobalStackChanged)
             if self._nozzle_node:
                 self._nozzle_node.setParent(None)
