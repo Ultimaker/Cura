@@ -72,6 +72,21 @@ class TestContainerManager(TestCase):
     def test_exportContainerInvalidId(self):
         assert self._container_manager.exportContainer("", "whatever", "whatever")["status"] == "error"
 
+    def test_exportMaterialOnMacOS(self):
+        self._mocked_mime.preferredSuffix = "xml.fdm_material"
+        self._mocked_mime.suffixes = ["xml.fdm_material"]
+        self._container_registry.getContainerTypes.return_value = [("XmlMaterialProfile", None)]
+
+        with patch("cura.CuraApplication.CuraApplication.getInstance", return_value = self._application), \
+                patch("UM.Platform.Platform.isOSX", return_value = True):
+            name_filter = self._container_manager.getContainerNameFilters("")[0]
+            for filename in ("PLA.xml.fdm_material", "PLA.fdm_material"):
+                with self.subTest(filename = filename), tempfile.TemporaryDirectory() as directory:
+                    url = QUrl.fromLocalFile(os.path.join(directory, filename))
+                    result = self._container_manager.exportContainer("test", name_filter, url)
+                    assert result["status"] == "success"
+                    assert os.listdir(directory) == ["PLA.xml.fdm_material"]
+
     def test_exportContainer(self):
         with patch("cura.CuraApplication.CuraApplication.getInstance", MagicMock(return_value=self._application)):
             with tempfile.TemporaryDirectory() as tmpdirname:

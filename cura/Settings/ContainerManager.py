@@ -193,8 +193,9 @@ class ContainerManager(QObject):
             return {"status": "error", "message": "Container not found"}
         container = containers[0]
 
-        if Platform.isOSX() and "." in file_url:
-            file_url = file_url[:file_url.rfind(".")]
+        # The macOS save dialog can supply just the last part of a compound suffix.
+        if Platform.isOSX() and not file_url.endswith("." + mime_type.preferredSuffix):
+            file_url = os.path.splitext(file_url)[0]
 
         for suffix in mime_type.suffixes:
             if file_url.endswith(suffix):
