@@ -7,6 +7,7 @@ import json # To parse the product-to-id mapping file.
 import os.path # To find the product-to-id mapping.
 from typing import Any, Dict, List, Optional, Tuple, cast, Set
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 from UM.PluginRegistry import PluginRegistry
 from UM.Resources import Resources
@@ -24,7 +25,35 @@ from cura.Machines.VariantType import VariantType
 try:
     from .XmlMaterialValidator import XmlMaterialValidator
 except (ImportError, SystemError):
-    import XmlMaterialValidator  # type: ignore  # This fixes the tests not being able to import.
+    from XmlMaterialValidator import XmlMaterialValidator  # type: ignore  # This fixes the tests not being able to import.
+
+_UM_NS = "{http://www.ultimaker.com/material}"
+_CURA_NS = "{http://www.ultimaker.com/cura}"
+_UM_METADATA = _UM_NS + "metadata"
+_UM_NAME = _UM_NS + "name"
+_UM_BRAND = _UM_NS + "brand"
+_UM_MATERIAL = _UM_NS + "material"
+_UM_COLOR = _UM_NS + "color"
+_UM_LABEL = _UM_NS + "label"
+_UM_PROPERTIES = _UM_NS + "properties"
+_UM_SETTINGS = _UM_NS + "settings"
+_UM_SETTING = _UM_NS + "setting"
+_CURA_SETTING = _CURA_NS + "setting"
+_UM_POINT = _UM_NS + "point"
+_UM_MACHINE = _UM_NS + "machine"
+_UM_MACHINE_IDENTIFIER = _UM_NS + "machine_identifier"
+_UM_HOTEND = _UM_NS + "hotend"
+_UM_BUILDPLATE = _UM_NS + "buildplate"
+_UM_INHERITS = _UM_NS + "inherits"
+
+
+def _copyBaseMetadata(base_metadata: Dict[str, Any]) -> Dict[str, Any]:
+    """Shallow-copy material metadata while isolating the mutable properties dict."""
+    copied = base_metadata.copy()
+    properties = copied.get("properties")
+    if properties is not None:
+        copied["properties"] = properties.copy()
+    return copied
 
 
 class XmlMaterialProfile(InstanceContainer):
@@ -411,10 +440,10 @@ class XmlMaterialProfile(InstanceContainer):
                 # Multiple identifiers found. We need to create a new machine element and copy all it's settings there.
                 for identifier in identifiers:
                     new_machine = copy.deepcopy(machine)
-                    # Create list of identifiers that need to be removed from the copied element.
-                    other_identifiers = [self._createKey(other_identifier) for other_identifier in identifiers if other_identifier is not identifier]
+                    # Create set of identifiers that need to be removed from the copied element.
+                    other_identifiers = {self._createKey(other_identifier) for other_identifier in identifiers if other_identifier is not identifier}
                     # As we can only remove by exact object reference, we need to look through the identifiers of copied machine.
-                    new_machine_identifiers = list(new_machine.iterfind("./um:machine_identifier", self.__namespaces))
+                    new_machine_identifiers = [child for child in new_machine if child.tag == _UM_MACHINE_IDENTIFIER]
                     for new_machine_identifier in new_machine_identifiers:
                         key = self._createKey(new_machine_identifier)
                         # Key was in identifiers to remove, so this element needs to be purged
@@ -500,15 +529,20 @@ class XmlMaterialProfile(InstanceContainer):
 
     @classmethod
     def getVersionFromSerialized(cls, serialized: str) -> int:
-        data = ET.fromstring(serialized)
+        # Only the attributes of the root element are needed, so don't build an element tree. Still parse the entire
+        # document though: Callers rely on this function to raise an exception if the file is corrupt.
+        root_attributes: Dict[str, str] = {}
+
+        def onRootElement(_tag: str, attributes: Dict[str, str]) -> None:
+            root_attributes.update(attributes)
+            parser.StartElementHandler = None
+
+        parser = expat.ParserCreate(namespace_separator = "}")
+        parser.StartElementHandler = onRootElement
+        parser.Parse(serialized, True)
 
         version = XmlMaterialProfile.Version
-        # get setting version
-        if "version" in data.attrib:
-            setting_version = cls.xmlVersionToSettingVersion(data.attrib["version"])
-        else:
-            setting_version = cls.xmlVersionToSettingVersion("1.2")
-
+        setting_version = cls.xmlVersionToSettingVersion(root_attributes.get("version", "1.2"))  # 1.2 and lower didn't have that version number there yet.
         return version * 1000000 + setting_version
 
     @classmethod
@@ -522,8 +556,6 @@ class XmlMaterialProfile(InstanceContainer):
 
     def deserialize(self, serialized, file_name = None):
         """Overridden from InstanceContainer"""
-
-        CachedMemberFunctions.clearInstanceCache(self)
 
         containers_to_add = []
         # update the serialized data first
@@ -549,7 +581,7 @@ class XmlMaterialProfile(InstanceContainer):
 
         common_setting_values = {}
 
-        inherits = data.find("./um:inherits", self.__namespaces)
+        inherits = data.find(_UM_INHERITS)
         if inherits is not None:
             inherited = self._resolveInheritance(inherits.text)
             data = self._mergeXML(inherited, data)
@@ -561,34 +593,47 @@ class XmlMaterialProfile(InstanceContainer):
             meta_data["setting_version"] = self.xmlVersionToSettingVersion("1.2") #1.2 and lower didn't have that version number there yet.
 
         meta_data["name"] = "Unknown Material" #In case the name tag is missing.
-        for entry in data.iterfind("./um:metadata/*", self.__namespaces):
-            tag_name = _tag_without_namespace(entry)
+        metadata_elements = []
+        properties_elements = []
+        settings_elements = []
+        for child in data:
+            child_tag = child.tag
+            if child_tag == _UM_METADATA:
+                metadata_elements.append(child)
+            elif child_tag == _UM_PROPERTIES:
+                properties_elements.append(child)
+            elif child_tag == _UM_SETTINGS:
+                settings_elements.append(child)
 
-            if tag_name == "name":
-                brand = entry.find("./um:brand", self.__namespaces)
-                material = entry.find("./um:material", self.__namespaces)
-                color = entry.find("./um:color", self.__namespaces)
-                label = entry.find("./um:label", self.__namespaces)
+        for metadata_elem in metadata_elements:
+            for entry in metadata_elem:
+                tag_name = _tag_without_namespace(entry)
 
-                if label is not None and label.text is not None:
-                    meta_data["name"] = label.text
-                else:
-                    meta_data["name"] = self._profile_name(material.text, color.text)
+                if tag_name == "name":
+                    brand = entry.find(_UM_BRAND)
+                    material = entry.find(_UM_MATERIAL)
+                    color = entry.find(_UM_COLOR)
+                    label = entry.find(_UM_LABEL)
 
-                meta_data["brand"] = brand.text if brand.text is not None else "Unknown Brand"
-                meta_data["material"] = material.text if material.text is not None else "Unknown Type"
-                meta_data["color_name"] = color.text if color.text is not None else "Unknown Color"
-                continue
+                    if label is not None and label.text is not None:
+                        meta_data["name"] = label.text
+                    else:
+                        meta_data["name"] = self._profile_name(material.text, color.text)
 
-            # setting_version is derived from the "version" tag in the schema earlier, so don't set it here
-            if tag_name == "setting_version":
-                continue
+                    meta_data["brand"] = brand.text if brand.text is not None else "Unknown Brand"
+                    meta_data["material"] = material.text if material.text is not None else "Unknown Type"
+                    meta_data["color_name"] = color.text if color.text is not None else "Unknown Color"
+                    continue
 
-            meta_data[tag_name] = entry.text
+                # setting_version is derived from the "version" tag in the schema earlier, so don't set it here
+                if tag_name == "setting_version":
+                    continue
 
-            for tag_name, value in meta_data.items():
-                if tag_name in self.__material_metadata_setting_map:
-                    common_setting_values[self.__material_metadata_setting_map[tag_name]] = value
+                meta_data[tag_name] = entry.text
+
+        for meta_key, setting_key in self.__material_metadata_setting_map.items():
+            if meta_key in meta_data:
+                common_setting_values[setting_key] = meta_data[meta_key]
 
         if "description" not in meta_data:
             meta_data["description"] = ""
@@ -603,49 +648,57 @@ class XmlMaterialProfile(InstanceContainer):
             return
 
         property_values = {}
-        properties = data.iterfind("./um:properties/*", self.__namespaces)
-        for entry in properties:
-            tag_name = _tag_without_namespace(entry)
-            property_values[tag_name] = entry.text
+        for properties_elem in properties_elements:
+            for entry in properties_elem:
+                tag_name = _tag_without_namespace(entry)
+                property_values[tag_name] = entry.text
 
-            if tag_name in self.__material_properties_setting_map:
-                common_setting_values[self.__material_properties_setting_map[tag_name]] = entry.text
+                if tag_name in self.__material_properties_setting_map:
+                    common_setting_values[self.__material_properties_setting_map[tag_name]] = entry.text
 
         meta_data["approximate_diameter"] = str(round(float(property_values.get("diameter", 2.85)))) # In mm
         meta_data["properties"] = property_values
         meta_data["definition"] = "fdmprinter"
 
         common_compatibility = True
-        settings = data.iterfind("./um:settings/um:setting", self.__namespaces)
-        for entry in settings:
-            key = entry.get("key")
-            if key in self.__material_settings_setting_map:
-                if key == "processing temperature graph": #This setting has no setting text but subtags.
-                    graph_nodes = entry.iterfind("./um:point", self.__namespaces)
-                    graph_points = []
-                    for graph_node in graph_nodes:
-                        flow = float(graph_node.get("flow"))
-                        temperature = float(graph_node.get("temperature"))
-                        graph_points.append([flow, temperature])
-                    common_setting_values[self.__material_settings_setting_map[key]] = str(graph_points)
-                else:
-                    common_setting_values[self.__material_settings_setting_map[key]] = entry.text
-            elif key in self.__unmapped_settings:
-                if key == "hardware compatible":
-                    common_compatibility = self._parseCompatibleValue(entry.text)
-            elif key in self.__keep_serialized_settings:
-                meta_data["reserialize_settings"][key] = entry.text
+        cura_setting_values = {}
+        machines = []
+        settings_map = self.__material_settings_setting_map
+        unmapped_settings = self.__unmapped_settings
+        keep_serialized_settings = self.__keep_serialized_settings
+        reserialize_settings = meta_data["reserialize_settings"]
 
-        # Add namespaced Cura-specific settings
-        settings = data.iterfind("./um:settings/cura:setting", self.__namespaces)
-        for entry in settings:
-            value = entry.text
-            if value.lower() == "yes":
-                value = True
-            elif value.lower() == "no":
-                value = False
-            key = entry.get("key")
-            common_setting_values[key] = value
+        for settings_elem in settings_elements:
+            for entry in settings_elem:
+                entry_tag = entry.tag
+                if entry_tag == _UM_SETTING:
+                    key = entry.get("key")
+                    mapped_key = settings_map.get(key)
+                    if mapped_key is not None:
+                        if key == "processing temperature graph": #This setting has no setting text but subtags.
+                            graph_points = [
+                                [float(graph_node.get("flow")), float(graph_node.get("temperature"))]
+                                for graph_node in entry if graph_node.tag == _UM_POINT
+                            ]
+                            common_setting_values[mapped_key] = str(graph_points)
+                        else:
+                            common_setting_values[mapped_key] = entry.text
+                    elif key in unmapped_settings:
+                        if key == "hardware compatible":
+                            common_compatibility = self._parseCompatibleValue(entry.text)
+                    elif key in keep_serialized_settings:
+                        reserialize_settings[key] = entry.text
+                elif entry_tag == _CURA_SETTING:
+                    value = entry.text
+                    lower_value = value.lower()
+                    if lower_value == "yes":
+                        value = True
+                    elif lower_value == "no":
+                        value = False
+                    cura_setting_values[entry.get("key")] = value
+                elif entry_tag == _UM_MACHINE:
+                    machines.append(entry)
+        common_setting_values.update(cura_setting_values)  # Cura-specific settings take precedence, regardless of their order in the file.
 
         self._cached_values = common_setting_values # from InstanceContainer ancestor
 
@@ -655,55 +708,64 @@ class XmlMaterialProfile(InstanceContainer):
 
         # Map machine human-readable names to IDs
         product_id_map = FormatMaps.getProductIdMap()
+        container_registry = ContainerRegistry.getInstance()
+        self_id = self.getId()
+        self_name = self.getName()
+        self_is_read_only = container_registry.isReadOnly(self_id)
+        base_metadata = self.getMetaData()
 
-        machines = data.iterfind("./um:settings/um:machine", self.__namespaces)
         for machine in machines:
             machine_compatibility = common_compatibility
             machine_setting_values = {}
-            settings = machine.iterfind("./um:setting", self.__namespaces)
+            machine_cura_setting_values = {}
             machine_reserialize_settings = {}
-            for entry in settings:
-                key = entry.get("key")
-                if key in self.__material_settings_setting_map:
-                    if key == "processing temperature graph": #This setting has no setting text but subtags.
-                        graph_nodes = entry.iterfind("./um:point", self.__namespaces)
-                        graph_points = []
-                        for graph_node in graph_nodes:
-                            flow = float(graph_node.get("flow"))
-                            temperature = float(graph_node.get("temperature"))
-                            graph_points.append([flow, temperature])
-                        machine_setting_values[self.__material_settings_setting_map[key]] = str(graph_points)
+            identifiers = []
+            hotends = []
+            for entry in machine:
+                entry_tag = entry.tag
+                if entry_tag == _UM_SETTING:
+                    key = entry.get("key")
+                    mapped_key = settings_map.get(key)
+                    if mapped_key is not None:
+                        if key == "processing temperature graph": #This setting has no setting text but subtags.
+                            graph_points = [
+                                [float(graph_node.get("flow")), float(graph_node.get("temperature"))]
+                                for graph_node in entry if graph_node.tag == _UM_POINT
+                            ]
+                            machine_setting_values[mapped_key] = str(graph_points)
+                        else:
+                            machine_setting_values[mapped_key] = entry.text
+                    elif key in unmapped_settings:
+                        if key == "hardware compatible":
+                            machine_compatibility = self._parseCompatibleValue(entry.text)
+                    elif key in keep_serialized_settings:
+                        machine_reserialize_settings[key] = entry.text
                     else:
-                        machine_setting_values[self.__material_settings_setting_map[key]] = entry.text
-                elif key in self.__unmapped_settings:
-                    if key == "hardware compatible":
-                        machine_compatibility = self._parseCompatibleValue(entry.text)
-                elif key in self.__keep_serialized_settings:
-                    machine_reserialize_settings[key] = entry.text
-                else:
-                    Logger.log("d", "Unsupported material setting %s", key)
-
-            # Add namespaced Cura-specific settings
-            settings = machine.iterfind("./cura:setting", self.__namespaces)
-            for entry in settings:
-                value = entry.text
-                if value.lower() == "yes":
-                    value = True
-                elif value.lower() == "no":
-                    value = False
-                key = entry.get("key")
-                machine_setting_values[key] = value
+                        Logger.log("d", "Unsupported material setting %s", key)
+                elif entry_tag == _CURA_SETTING:
+                    value = entry.text
+                    lower_value = value.lower()
+                    if lower_value == "yes":
+                        value = True
+                    elif lower_value == "no":
+                        value = False
+                    machine_cura_setting_values[entry.get("key")] = value
+                elif entry_tag == _UM_MACHINE_IDENTIFIER:
+                    identifiers.append(entry)
+                elif entry_tag == _UM_HOTEND:
+                    hotends.append(entry)
 
             cached_machine_setting_properties = common_setting_values.copy()
             cached_machine_setting_properties.update(machine_setting_values)
+            cached_machine_setting_properties.update(machine_cura_setting_values)
 
-            identifiers = machine.iterfind("./um:machine_identifier", self.__namespaces)
             for identifier in identifiers:
-                machine_id_list = product_id_map.get(identifier.get("product"), [])
+                product_name = identifier.get("product")
+                machine_id_list = product_id_map.get(product_name, [])
                 if not machine_id_list:
-                    machine_id_list = self.getPossibleDefinitionIDsFromName(identifier.get("product"))
+                    machine_id_list = self.getPossibleDefinitionIDsFromName(product_name)
                 for machine_id in machine_id_list:
-                    definitions = ContainerRegistry.getInstance().findDefinitionContainersMetadata(id = machine_id)
+                    definitions = container_registry.findDefinitionContainersMetadata(id = machine_id)
                     if not definitions:
                         continue
 
@@ -713,28 +775,28 @@ class XmlMaterialProfile(InstanceContainer):
 
                     # Always create the instance of the material even if it is not compatible, otherwise it will never
                     # show as incompatible if the material profile doesn't define hotends in the machine - CURA-5444
-                    new_material_id = self.getId() + "_" + machine_id
+                    new_material_id = self_id + "_" + machine_id
 
                     # The child or derived material container may already exist. This can happen when a material in a
                     # project file and the a material in Cura have the same ID.
                     # In the case if a derived material already exists, override that material container because if
                     # the data in the parent material has been changed, the derived ones should be updated too.
-                    if ContainerRegistry.getInstance().isLoaded(new_material_id):
-                        new_material = ContainerRegistry.getInstance().findContainers(id = new_material_id)[0]
+                    if container_registry.isLoaded(new_material_id):
+                        new_material = container_registry.findContainers(id = new_material_id)[0]
                         is_new_material = False
                     else:
                         new_material = XmlMaterialProfile(new_material_id)
                         is_new_material = True
 
-                    new_material.setMetaData(copy.deepcopy(self.getMetaData()))
-                    new_material.getMetaData()["id"] = new_material_id
-                    new_material.getMetaData()["name"] = self.getName()
+                    new_meta = _copyBaseMetadata(base_metadata)
+                    new_meta["id"] = new_material_id
+                    new_meta["name"] = self_name
+                    new_meta["compatible"] = machine_compatibility
+                    new_meta["machine_manufacturer"] = machine_manufacturer
+                    new_meta["definition"] = machine_id
+                    new_meta["reserialize_settings"] = machine_reserialize_settings
+                    new_material.setMetaData(new_meta)
                     new_material.setDefinition(machine_id)
-                    # Don't use setMetadata, as that overrides it for all materials with same base file
-                    new_material.getMetaData()["compatible"] = machine_compatibility
-                    new_material.getMetaData()["machine_manufacturer"] = machine_manufacturer
-                    new_material.getMetaData()["definition"] = machine_id
-                    new_material.getMetaData()["reserialize_settings"] = machine_reserialize_settings
 
                     new_material.setCachedValues(cached_machine_setting_properties)
 
@@ -743,7 +805,6 @@ class XmlMaterialProfile(InstanceContainer):
                     if is_new_material:
                         containers_to_add.append(new_material)
 
-                    hotends = machine.iterfind("./um:hotend", self.__namespaces)
                     for hotend in hotends:
                         # The "id" field for hotends in material profiles is actually name
                         hotend_name = hotend.get("id")
@@ -754,26 +815,26 @@ class XmlMaterialProfile(InstanceContainer):
                         hotend_compatibility = hotend_unmapped_settings.get("hardware compatible", machine_compatibility)
 
                         # Generate container ID for the hotend-specific material container
-                        new_hotend_specific_material_id = self.getId() + "_" + machine_id + "_" + hotend_name.replace(" ", "_")
+                        new_hotend_specific_material_id = new_material_id + "_" + hotend_name.replace(" ", "_")
 
                         # Same as machine compatibility, keep the derived material containers consistent with the parent material
-                        if ContainerRegistry.getInstance().isLoaded(new_hotend_specific_material_id):
-                            new_hotend_material = ContainerRegistry.getInstance().findContainers(id = new_hotend_specific_material_id)[0]
+                        if container_registry.isLoaded(new_hotend_specific_material_id):
+                            new_hotend_material = container_registry.findContainers(id = new_hotend_specific_material_id)[0]
                             is_new_material = False
                         else:
                             new_hotend_material = XmlMaterialProfile(new_hotend_specific_material_id)
                             is_new_material = True
 
-                        new_hotend_material.setMetaData(copy.deepcopy(self.getMetaData()))
-                        new_hotend_material.getMetaData()["id"] = new_hotend_specific_material_id
-                        new_hotend_material.getMetaData()["name"] = self.getName()
-                        new_hotend_material.getMetaData()["variant_name"] = hotend_name
+                        new_hotend_meta = _copyBaseMetadata(base_metadata)
+                        new_hotend_meta["id"] = new_hotend_specific_material_id
+                        new_hotend_meta["name"] = self_name
+                        new_hotend_meta["variant_name"] = hotend_name
+                        new_hotend_meta["compatible"] = hotend_compatibility
+                        new_hotend_meta["machine_manufacturer"] = machine_manufacturer
+                        new_hotend_meta["definition"] = machine_id
+                        new_hotend_meta["reserialize_settings"] = hotend_reserialize_settings
+                        new_hotend_material.setMetaData(new_hotend_meta)
                         new_hotend_material.setDefinition(machine_id)
-                        # Don't use setMetadata, as that overrides it for all materials with same base file
-                        new_hotend_material.getMetaData()["compatible"] = hotend_compatibility
-                        new_hotend_material.getMetaData()["machine_manufacturer"] = machine_manufacturer
-                        new_hotend_material.getMetaData()["definition"] = machine_id
-                        new_hotend_material.getMetaData()["reserialize_settings"] = hotend_reserialize_settings
 
                         cached_hotend_setting_properties = cached_machine_setting_properties.copy()
                         cached_hotend_setting_properties.update(hotend_mapped_settings)
@@ -783,8 +844,8 @@ class XmlMaterialProfile(InstanceContainer):
                         new_hotend_material._dirty = False
 
                         if is_new_material:
-                            if ContainerRegistry.getInstance().isReadOnly(self.getId()):
-                                ContainerRegistry.getInstance().setExplicitReadOnly(new_hotend_material.getId())
+                            if self_is_read_only:
+                                container_registry.setExplicitReadOnly(new_hotend_specific_material_id)
                             containers_to_add.append(new_hotend_material)
 
                     # there is only one ID for a machine. Once we have reached here, it means we have already found
@@ -792,58 +853,49 @@ class XmlMaterialProfile(InstanceContainer):
                     break
 
         for container_to_add in containers_to_add:
-            ContainerRegistry.getInstance().addContainer(container_to_add)
+            container_registry.addContainer(container_to_add)
 
     @classmethod
     def _getSettingsDictForNode(cls, node) -> Tuple[Dict[str,  Any], Dict[str, Any], Dict[str, Any]]:
-        node_mapped_settings_dict: Dict[str, Any] = dict()
-        node_unmapped_settings_dict: Dict[str, Any] = dict()
-        node_reserialize_settings_dict: Dict[str, Any] = dict()
+        node_mapped_settings_dict: Dict[str, Any] = {}
+        node_cura_settings_dict: Dict[str, Any] = {}
+        node_unmapped_settings_dict: Dict[str, Any] = {}
+        node_reserialize_settings_dict: Dict[str, Any] = {}
 
-        # Fetch settings in the "um" namespace
-        um_settings = node.iterfind("./um:setting", cls.__namespaces)
-        for um_setting_entry in um_settings:
-            setting_key = um_setting_entry.get("key")
+        settings_map = cls.__material_settings_setting_map
+        unmapped_settings = cls.__unmapped_settings
+        keep_serialized_settings = cls.__keep_serialized_settings
 
-            # Mapped settings
-            if setting_key in cls.__material_settings_setting_map:
-                if setting_key == "processing temperature graph":  # This setting has no setting text but subtags.
-                    graph_nodes = um_setting_entry.iterfind("./um:point", cls.__namespaces)
-                    graph_points = []
-                    for graph_node in graph_nodes:
-                        flow = float(graph_node.get("flow"))
-                        temperature = float(graph_node.get("temperature"))
-                        graph_points.append([flow, temperature])
-                    node_mapped_settings_dict[cls.__material_settings_setting_map[setting_key]] = str(
-                        graph_points)
+        for entry in node:
+            entry_tag = entry.tag
+            if entry_tag == _UM_SETTING:
+                setting_key = entry.get("key")
+                mapped_key = settings_map.get(setting_key)
+                if mapped_key is not None:
+                    if setting_key == "processing temperature graph":  # This setting has no setting text but subtags.
+                        graph_points = [
+                            [float(graph_node.get("flow")), float(graph_node.get("temperature"))]
+                            for graph_node in entry if graph_node.tag == _UM_POINT
+                        ]
+                        node_mapped_settings_dict[mapped_key] = str(graph_points)
+                    else:
+                        node_mapped_settings_dict[mapped_key] = entry.text
+                elif setting_key in unmapped_settings:
+                    if setting_key in ("hardware compatible", "hardware recommended"):
+                        node_unmapped_settings_dict[setting_key] = cls._parseCompatibleValue(entry.text)
+                elif setting_key in keep_serialized_settings:
+                    node_reserialize_settings_dict[setting_key] = entry.text
                 else:
-                    node_mapped_settings_dict[cls.__material_settings_setting_map[setting_key]] = um_setting_entry.text
-
-            # Unmapped settings
-            elif setting_key in cls.__unmapped_settings:
-                if setting_key in ("hardware compatible", "hardware recommended"):
-                    node_unmapped_settings_dict[setting_key] = cls._parseCompatibleValue(um_setting_entry.text)
-
-            # Settings unused by Cura itself, but which need reserialization since they might be important to others.
-            elif setting_key in cls.__keep_serialized_settings:
-                node_reserialize_settings_dict[setting_key] = um_setting_entry.text
-
-            # Unknown settings
-            else:
-                Logger.log("w", "Unsupported material setting %s", setting_key)
-
-        # Fetch settings in the "cura" namespace
-        cura_settings = node.iterfind("./cura:setting", cls.__namespaces)
-        for cura_setting_entry in cura_settings:
-            value = cura_setting_entry.text
-            if value.lower() == "yes":
-                value = True
-            elif value.lower() == "no":
-                value = False
-            key = cura_setting_entry.get("key")
-
-            # Cura settings are all mapped
-            node_mapped_settings_dict[key] = value
+                    Logger.log("w", "Unsupported material setting %s", setting_key)
+            elif entry_tag == _CURA_SETTING:
+                value = entry.text
+                lower_value = value.lower()
+                if lower_value == "yes":
+                    value = True
+                elif lower_value == "no":
+                    value = False
+                node_cura_settings_dict[entry.get("key")] = value
+        node_mapped_settings_dict.update(node_cura_settings_dict)
 
         return node_mapped_settings_dict, node_unmapped_settings_dict, node_reserialize_settings_dict
 
@@ -875,33 +927,46 @@ class XmlMaterialProfile(InstanceContainer):
         else:
             base_metadata["setting_version"] = cls.xmlVersionToSettingVersion("1.2") #1.2 and lower didn't have that version number there yet.
 
-        for entry in data.iterfind("./um:metadata/*", cls.__namespaces):
-            tag_name = _tag_without_namespace(entry)
+        metadata_elements = []
+        properties_elements = []
+        settings_elements = []
+        for child in data:
+            child_tag = child.tag
+            if child_tag == _UM_METADATA:
+                metadata_elements.append(child)
+            elif child_tag == _UM_PROPERTIES:
+                properties_elements.append(child)
+            elif child_tag == _UM_SETTINGS:
+                settings_elements.append(child)
 
-            if tag_name == "name":
-                brand = entry.find("./um:brand", cls.__namespaces)
-                material = entry.find("./um:material", cls.__namespaces)
-                color = entry.find("./um:color", cls.__namespaces)
-                label = entry.find("./um:label", cls.__namespaces)
+        for metadata_elem in metadata_elements:
+            for entry in metadata_elem:
+                tag_name = _tag_without_namespace(entry)
 
-                if label is not None and label.text is not None:
-                    base_metadata["name"] = label.text
-                else:
-                    if material is not None and color is not None:
-                        base_metadata["name"] = cls._profile_name(material.text, color.text)
+                if tag_name == "name":
+                    brand = entry.find(_UM_BRAND)
+                    material = entry.find(_UM_MATERIAL)
+                    color = entry.find(_UM_COLOR)
+                    label = entry.find(_UM_LABEL)
+
+                    if label is not None and label.text is not None:
+                        base_metadata["name"] = label.text
                     else:
-                        base_metadata["name"] = "Unknown Material"
+                        if material is not None and color is not None:
+                            base_metadata["name"] = cls._profile_name(material.text, color.text)
+                        else:
+                            base_metadata["name"] = "Unknown Material"
 
-                base_metadata["brand"] = brand.text if brand is not None and brand.text is not None else "Unknown Brand"
-                base_metadata["material"] = material.text if material is not None and material.text is not None else "Unknown Type"
-                base_metadata["color_name"] = color.text if color is not None and color.text is not None else "Unknown Color"
-                continue
+                    base_metadata["brand"] = brand.text if brand is not None and brand.text is not None else "Unknown Brand"
+                    base_metadata["material"] = material.text if material is not None and material.text is not None else "Unknown Type"
+                    base_metadata["color_name"] = color.text if color is not None and color.text is not None else "Unknown Color"
+                    continue
 
-            #Setting_version is derived from the "version" tag in the schema earlier, so don't set it here.
-            if tag_name == "setting_version":
-                continue
+                #Setting_version is derived from the "version" tag in the schema earlier, so don't set it here.
+                if tag_name == "setting_version":
+                    continue
 
-            base_metadata[tag_name] = entry.text
+                base_metadata[tag_name] = entry.text
 
         if "description" not in base_metadata:
             base_metadata["description"] = ""
@@ -909,39 +974,60 @@ class XmlMaterialProfile(InstanceContainer):
             base_metadata["adhesion_info"] = ""
 
         property_values = {}
-        properties = data.iterfind("./um:properties/*", cls.__namespaces)
-        for entry in properties:
-            tag_name = _tag_without_namespace(entry)
-            property_values[tag_name] = entry.text
+        for properties_elem in properties_elements:
+            for entry in properties_elem:
+                tag_name = _tag_without_namespace(entry)
+                property_values[tag_name] = entry.text
 
         base_metadata["approximate_diameter"] = str(round(float(cast(float, property_values.get("diameter", 2.85))))) # In mm
         base_metadata["properties"] = property_values
         base_metadata["definition"] = "fdmprinter"
 
-        compatible_entries = data.iterfind("./um:settings/um:setting[@key='hardware compatible']", cls.__namespaces)
-        try:
-            common_compatibility = cls._parseCompatibleValue(next(compatible_entries).text) # type: ignore
-        except StopIteration: #No 'hardware compatible' setting.
-            common_compatibility = True
+        common_compatibility = True
+        found_common_compatibility = False
+        machines = []
+        for settings_elem in settings_elements:
+            for entry in settings_elem:
+                entry_tag = entry.tag
+                if entry_tag == _UM_SETTING:
+                    if not found_common_compatibility and entry.get("key") == "hardware compatible":
+                        common_compatibility = cls._parseCompatibleValue(entry.text)  # type: ignore
+                        found_common_compatibility = True
+                elif entry_tag == _UM_MACHINE:
+                    machines.append(entry)
+
         base_metadata["compatible"] = common_compatibility
         result_metadata.append(base_metadata)
 
         # Map machine human-readable names to IDs
         product_id_map = FormatMaps.getProductIdMap()
+        container_registry = ContainerRegistry.getInstance()
 
-        for machine in data.iterfind("./um:settings/um:machine", cls.__namespaces):
+        for machine in machines:
             machine_compatibility = common_compatibility
-            for entry in machine.iterfind("./um:setting[@key='hardware compatible']", cls.__namespaces):
-                if entry.text is not None:
-                    machine_compatibility = cls._parseCompatibleValue(entry.text)
+            identifiers = []
+            machine_buildplates = []
+            hotends = []
+            for entry in machine:
+                entry_tag = entry.tag
+                if entry_tag == _UM_SETTING:
+                    if entry.get("key") == "hardware compatible" and entry.text is not None:
+                        machine_compatibility = cls._parseCompatibleValue(entry.text)
+                elif entry_tag == _UM_MACHINE_IDENTIFIER:
+                    identifiers.append(entry)
+                elif entry_tag == _UM_BUILDPLATE:
+                    machine_buildplates.append(entry)
+                elif entry_tag == _UM_HOTEND:
+                    hotends.append(entry)
 
-            for identifier in machine.iterfind("./um:machine_identifier", cls.__namespaces):
-                machine_id_list = product_id_map.get(identifier.get("product", ""), [])
+            for identifier in identifiers:
+                product_name = identifier.get("product", "")
+                machine_id_list = product_id_map.get(product_name, [])
                 if not machine_id_list:
                     machine_id_list = cls.getPossibleDefinitionIDsFromName(identifier.get("product"))
 
                 for machine_id in machine_id_list:
-                    definition_metadatas = ContainerRegistry.getInstance().findDefinitionContainersMetadata(id = machine_id)
+                    definition_metadatas = container_registry.findDefinitionContainersMetadata(id = machine_id)
                     if not definition_metadatas:
                         continue
 
@@ -957,9 +1043,7 @@ class XmlMaterialProfile(InstanceContainer):
                     # In project loading and perhaps some other places, we only want to get information (metadata)
                     # from a file without changing the current state of the system. If we overwrite the existing
                     # metadata here, deserializeMetadata() will not be safe for retrieving information.
-                    new_material_metadata = {}
-
-                    new_material_metadata.update(base_metadata)
+                    new_material_metadata = base_metadata.copy()
                     new_material_metadata["id"] = new_material_id
                     new_material_metadata["compatible"] = machine_compatibility
                     new_material_metadata["machine_manufacturer"] = machine_manufacturer
@@ -967,91 +1051,87 @@ class XmlMaterialProfile(InstanceContainer):
 
                     result_metadata.append(new_material_metadata)
 
-                    buildplates = machine.iterfind("./um:buildplate", cls.__namespaces)
-                    buildplate_map = {}  # type: Dict[str, Dict[str, bool]]
-                    buildplate_map["buildplate_compatible"] = {}
-                    buildplate_map["buildplate_recommended"] = {}
-                    for buildplate in buildplates:
+                    buildplate_compatible: Dict[str, bool] = {}
+                    buildplate_recommended: Dict[str, bool] = {}
+                    for buildplate in machine_buildplates:
                         buildplate_id = buildplate.get("id")
                         if buildplate_id is None:
                             continue
 
-                        variant_metadata = ContainerRegistry.getInstance().findInstanceContainersMetadata(id = buildplate_id)
+                        variant_metadata = container_registry.findInstanceContainersMetadata(id = buildplate_id)
                         if not variant_metadata:
                             # It is not really properly defined what "ID" is so also search for variants by name.
-                            variant_metadata = ContainerRegistry.getInstance().findInstanceContainersMetadata(definition = machine_id, name = buildplate_id)
+                            variant_metadata = container_registry.findInstanceContainersMetadata(definition = machine_id, name = buildplate_id)
 
                         if not variant_metadata:
                             continue
 
-                        settings = buildplate.iterfind("./um:setting", cls.__namespaces)
-                        buildplate_compatibility = True
-                        buildplate_recommended = True
-                        for entry in settings:
-                            key = entry.get("key")
-                            if entry.text is not None:
+                        bp_compat = True
+                        bp_rec = True
+                        for entry in buildplate:
+                            if entry.tag == _UM_SETTING and entry.text is not None:
+                                key = entry.get("key")
                                 if key == "hardware compatible":
-                                    buildplate_compatibility = cls._parseCompatibleValue(entry.text)
+                                    bp_compat = cls._parseCompatibleValue(entry.text)
                                 elif key == "hardware recommended":
-                                    buildplate_recommended = cls._parseCompatibleValue(entry.text)
+                                    bp_rec = cls._parseCompatibleValue(entry.text)
 
-                        buildplate_map["buildplate_compatible"][buildplate_id] = buildplate_compatibility
-                        buildplate_map["buildplate_recommended"][buildplate_id] = buildplate_recommended
+                        buildplate_compatible[buildplate_id] = bp_compat
+                        buildplate_recommended[buildplate_id] = bp_rec
 
-                    for hotend in machine.iterfind("./um:hotend", cls.__namespaces):
+                    for hotend in hotends:
                         hotend_name = hotend.get("id")
                         if hotend_name is None:
                             continue
 
                         hotend_compatibility = machine_compatibility
-                        for entry in hotend.iterfind("./um:setting[@key='hardware compatible']", cls.__namespaces):
-                            if entry.text is not None:
-                                hotend_compatibility = cls._parseCompatibleValue(entry.text)
+                        hotend_buildplates = []
+                        for entry in hotend:
+                            entry_tag = entry.tag
+                            if entry_tag == _UM_SETTING:
+                                if entry.get("key") == "hardware compatible" and entry.text is not None:
+                                    hotend_compatibility = cls._parseCompatibleValue(entry.text)
+                            elif entry_tag == _UM_BUILDPLATE:
+                                hotend_buildplates.append(entry)
 
-                        new_hotend_specific_material_id = container_id + "_" + machine_id + "_" + hotend_name.replace(" ", "_")
+                        new_hotend_specific_material_id = new_material_id + "_" + hotend_name.replace(" ", "_")
 
                         # Same as above, do not overwrite existing metadata.
-                        new_hotend_material_metadata = {}
-
-                        new_hotend_material_metadata.update(base_metadata)
+                        new_hotend_material_metadata = base_metadata.copy()
                         new_hotend_material_metadata["variant_name"] = hotend_name
                         new_hotend_material_metadata["compatible"] = hotend_compatibility
                         new_hotend_material_metadata["machine_manufacturer"] = machine_manufacturer
                         new_hotend_material_metadata["id"] = new_hotend_specific_material_id
                         new_hotend_material_metadata["definition"] = machine_id
-                        if buildplate_map["buildplate_compatible"]:
-                            new_hotend_material_metadata["buildplate_compatible"] = buildplate_map["buildplate_compatible"]
-                            new_hotend_material_metadata["buildplate_recommended"] = buildplate_map["buildplate_recommended"]
+                        if buildplate_compatible:
+                            new_hotend_material_metadata["buildplate_compatible"] = buildplate_compatible
+                            new_hotend_material_metadata["buildplate_recommended"] = buildplate_recommended
 
                         result_metadata.append(new_hotend_material_metadata)
 
                         #
                         # Buildplates in Hotends
                         #
-                        buildplates = hotend.iterfind("./um:buildplate", cls.__namespaces)
-                        for buildplate in buildplates:
+                        for buildplate in hotend_buildplates:
                             # The "id" field for buildplate in material profiles is actually name
                             buildplate_name = buildplate.get("id")
                             if buildplate_name is None:
                                 continue
 
                             buildplate_mapped_settings, buildplate_unmapped_settings, buildplate_reserialize_settings = cls._getSettingsDictForNode(buildplate)
-                            buildplate_compatibility = buildplate_unmapped_settings.get("hardware compatible",
-                                                                                        buildplate_map["buildplate_compatible"])
-                            buildplate_recommended = buildplate_unmapped_settings.get("hardware recommended",
-                                                                                      buildplate_map["buildplate_recommended"])
+                            bp_compat_val = buildplate_unmapped_settings.get("hardware compatible", buildplate_compatible)
+                            bp_rec_val = buildplate_unmapped_settings.get("hardware recommended", buildplate_recommended)
 
                             # Generate container ID for the hotend-and-buildplate-specific material container
                             new_hotend_and_buildplate_specific_material_id = new_hotend_specific_material_id + "_" + buildplate_name.replace(
                                 " ", "_")
 
-                            new_hotend_and_buildplate_material_metadata = {}
-                            new_hotend_and_buildplate_material_metadata.update(new_hotend_material_metadata)
+                            new_hotend_and_buildplate_material_metadata = new_hotend_material_metadata.copy()
                             new_hotend_and_buildplate_material_metadata["id"] = new_hotend_and_buildplate_specific_material_id
                             new_hotend_and_buildplate_material_metadata["buildplate_name"] = buildplate_name
-                            new_hotend_and_buildplate_material_metadata["compatible"] = buildplate_compatibility
-                            new_hotend_and_buildplate_material_metadata["buildplate_compatible"] = buildplate_compatibility
-                            new_hotend_and_buildplate_material_metadata["buildplate_recommended"] = buildplate_recommended
+                            new_hotend_and_buildplate_material_metadata["compatible"] = bp_compat_val
+                            new_hotend_and_buildplate_material_metadata["buildplate_compatible"] = bp_compat_val
+                            new_hotend_and_buildplate_material_metadata["buildplate_recommended"] = bp_rec_val
                             new_hotend_and_buildplate_material_metadata["reserialize_settings"] = buildplate_reserialize_settings
 
                             result_metadata.append(new_hotend_and_buildplate_material_metadata)
@@ -1064,9 +1144,10 @@ class XmlMaterialProfile(InstanceContainer):
 
     def _addSettingElement(self, builder, instance):
         key = instance.definition.key
-        if key in self.__material_settings_setting_map.values():
+        mapped_key = self.__material_settings_setting_map_reverse.get(key)
+        if mapped_key is not None:
             # Setting has a key in the standard namespace
-            key = UM.Dictionary.findKey(self.__material_settings_setting_map, instance.definition.key)
+            key = mapped_key
             tag_name = "setting"
 
             if key == "processing temperature graph": #The Processing Temperature Graph has its own little structure that we need to implement separately.
@@ -1080,7 +1161,7 @@ class XmlMaterialProfile(InstanceContainer):
                 builder.end(tag_name)
                 return
 
-        elif key not in self.__material_properties_setting_map.values() and key not in self.__material_metadata_setting_map.values():
+        elif key not in self.__material_non_setting_values:
             # Setting is not in the standard namespace, and not a material property (eg diameter) or metadata (eg GUID)
             tag_name = "cura:setting"
         else:
@@ -1171,10 +1252,11 @@ class XmlMaterialProfile(InstanceContainer):
         "break speed": "material_break_speed",
         "break temperature": "material_break_temperature"
     }  # type: Dict[str, str]
-    __unmapped_settings = [
+    __material_settings_setting_map_reverse = {v: k for k, v in __material_settings_setting_map.items()}
+    __unmapped_settings = frozenset((
         "hardware compatible",
-        "hardware recommended"
-    ]
+        "hardware recommended",
+    ))
     __keep_serialized_settings = {  # Settings irrelevant to Cura, but that could be present in the files so we must store them and keep them serialized.
         "relative extrusion",
         "flow sensor detection margin",
@@ -1206,6 +1288,9 @@ class XmlMaterialProfile(InstanceContainer):
         "material": "material_type",
         "brand": "material_brand",
     }
+    __material_non_setting_values = frozenset(
+        tuple(__material_properties_setting_map.values()) + tuple(__material_metadata_setting_map.values())
+    )
 
     # Map of recognised namespaces with a proper prefix.
     __namespaces = {
