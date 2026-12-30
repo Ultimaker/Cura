@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Callable, List
 from UM.Logger import Logger
 
 if TYPE_CHECKING:
+    from UM.OutputDevice.OutputDevice import OutputDevice
     from cura.CuraApplication import CuraApplication
 
 
@@ -25,6 +26,7 @@ class OnExitCallbackManager:
         self._on_exit_callback_list = list()  # type: List[Callable]
         self._current_callback_idx = 0
         self._is_all_checks_passed = False
+        self._waiting_for_save = False
 
     def addCallback(self, callback: Callable) -> None:
         self._on_exit_callback_list.append(callback)
@@ -43,6 +45,18 @@ class OnExitCallbackManager:
     # which means we should not prevent the application from quitting,
     # and we call the application to actually quit.
     def triggerNextCallback(self) -> None:
+        if self._waiting_for_save:
+            return
+
+        # LocalFileOutputDevice emits writeStarted even if opening the file fails.
+        # Check the actual job state and keep processing Qt events until the stream is closed.
+        device = self._application.getOutputDeviceManager().getOutputDevice("local_file")
+        if getattr(device, "_writing", False):
+            self._waiting_for_save = True
+            device.writeSuccess.connect(self._onSaveSuccess)
+            device.writeError.connect(self._stopWaitingForSave)
+            return
+
         # Get the next callback and schedule it
         this_callback = None
         if self._current_callback_idx < len(self._on_exit_callback_list):
@@ -59,6 +73,15 @@ class OnExitCallbackManager:
 
             # Tell the application to exit
             self._application.callLater(self._application.closeApplication)
+
+    def _stopWaitingForSave(self, device: "OutputDevice") -> None:
+        device.writeSuccess.disconnect(self._onSaveSuccess)
+        device.writeError.disconnect(self._stopWaitingForSave)
+        self._waiting_for_save = False
+
+    def _onSaveSuccess(self, device: "OutputDevice") -> None:
+        self._stopWaitingForSave(device)
+        self.triggerNextCallback()
 
     # Callback function which an on-exit callback calls when it finishes.
     # It provides a "should_proceed" flag indicating whether the check has "passed",
