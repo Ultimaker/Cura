@@ -185,6 +185,21 @@ def test_sharedSupportDefaultIsReadOncePerScan(shared_support_scene, unrelated_o
     assert controller._sceneHasSupportMeshes() is True
 
 
+def test_lazySupportOverrideAfterEmptyScan(shared_support_scene):
+    controller, _, first = shared_support_scene
+    user = first.getTop()
+    assert controller._sceneHasSupportMeshes() is False
+
+    setting = SettingDefinition("support_mesh")
+    setting.deserialize({"type": "bool", "label": "Support", "description": "Support", "default_value": False})
+    definition = DefinitionContainer("printer")
+    user.setCachedValues({"support_mesh": "True"})
+    assert user.getNumInstances() == 0
+    with patch.object(user, "getDefinition", return_value = definition), \
+            patch.object(definition, "findDefinitions", return_value = [setting]):
+        assert controller._sceneHasSupportMeshes() is True
+
+
 def test_localSupportOverrideTracksInstanceChanges(shared_support_scene):
     controller, _, first = shared_support_scene
     user = first.getTop()

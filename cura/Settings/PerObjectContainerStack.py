@@ -39,9 +39,11 @@ class PerObjectContainerStack(CuraContainerStack):
                         and Application.getInstance().getGlobalContainerStack()):
                     return value
                 return self.getProperty("support_mesh", "value")
-        elif user.hasProperty("support_mesh", property_name = "value"):
-            # A lazily loaded setting can exist before any instances are created.
-            return self.getProperty("support_mesh", "value")
+        elif getattr(user, "_cached_values", True):
+            # Skip the keyword lookup on empty containers. Ask Uranium when lazy
+            # values are pending or its cache layout is unknown.
+            if user.hasProperty("support_mesh", property_name = "value"):
+                return self.getProperty("support_mesh", "value")
 
         parent = self.getNextStack()
         if parent is None or type(parent) not in _STANDARD_STACKS:
