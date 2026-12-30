@@ -40,7 +40,8 @@ Cura.Menu
         }
         onObjectAdded: function(index, object) {
             menu.insertItem(2, object);
-            if (Qt.platform.os == "osx") object.text += " ";
+            // Refresh the native menu after insertion without replacing the text binding.
+            if (Qt.platform.os == "osx") object.textChanged();
         }
         onObjectRemoved: function(index, object) { menu.removeItem(object); }
     }
@@ -71,7 +72,7 @@ Cura.Menu
         // A bit hackish, but we have 2 items at the end, put them before that
         onObjectAdded: function(index, object) {
             menu.insertItem(menu.count - 2, object);
-            if (Qt.platform.os == "osx") object.text += " ";
+            if (Qt.platform.os == "osx") object.textChanged();
         }
         onObjectRemoved: function(index, object) {  menu.removeItem(object); }
     }
