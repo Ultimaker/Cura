@@ -1,7 +1,17 @@
+import threading
 from unittest.mock import patch, MagicMock
 
+import pytest
+
+from UM.Operations.OperationStack import OperationStack
+from UM.Scene.SceneNodeDecorator import SceneNodeDecorator
+from UM.Scene.Selection import Selection
+from cura.CuraApplication import CuraApplication
 from cura.PrintOrderManager import PrintOrderManager
+from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
 from cura.Scene.CuraSceneNode import CuraSceneNode
+from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
+from cura.UI.ObjectsModel import ObjectsModel
 
 
 def test_getNodeName():
@@ -173,3 +183,60 @@ def test_updatePrintOrdersAfterUngroupOperation():
     assert node3 in all_nodes
     assert node4 in all_nodes
     assert node5 in all_nodes
+
+
+@pytest.fixture()
+def application_with_models(application):
+    """An application with three selected models in the scene, with print orders 1, 2 and 3."""
+    application.getMainThread.return_value = threading.current_thread()  # Deliver signals directly.
+    application.getOperationStack.return_value = OperationStack(application.getController())
+    application.getMultiBuildPlateModel().activeBuildPlate = 0
+    application.getGlobalContainerStack.return_value = None
+    application.getPreferences().getValue.return_value = False
+    with patch("UM.Application.Application.getInstance", MagicMock(return_value=application)):
+        with patch("UM.Signal.Signal._app", application):
+            with patch("cura.Scene.CuraSceneNode.SettingOverrideDecorator", SceneNodeDecorator):  # No settings per model.
+                root = CuraSceneNode()
+                application.getController().getScene().getRoot.return_value = root
+                application.getObjectsModel.return_value = ObjectsModel()
+                for index in range(3):
+                    node = CuraSceneNode(root, name="node{0}".format(index))
+                    node.addDecorator(SliceableObjectDecorator())
+                    node.addDecorator(BuildPlateDecorator(0))
+                    node.printOrder = index + 1
+                    Selection.add(node)
+                application.getObjectsModel()._update()
+                yield application
+                Selection.clear()
+
+
+def test_ungroupDirectlyAfterGroup(application_with_models):
+    # Between the calls there is no time for the delayed update of the object list.
+    root = application_with_models.getController().getScene().getRoot()
+    nodes = root.getChildren().copy()
+
+    CuraApplication.groupSelected(application_with_models)
+    group_node, = root.getChildren()
+    assert group_node.getChildren() == nodes
+
+    CuraApplication.ungroupSelected(application_with_models)
+    assert root.getChildren() == nodes
+    assert [node.printOrder for node in nodes] == [1, 2, 3]
+
+
+def test_groupDirectlyAfterUngroup(application_with_models):
+    # Between the last two calls there is no time for the delayed update of the object list.
+    root = application_with_models.getController().getScene().getRoot()
+    nodes = root.getChildren().copy()
+    Selection.remove(nodes[2])
+
+    CuraApplication.groupSelected(application_with_models)
+    application_with_models.getObjectsModel()._update()
+    CuraApplication.ungroupSelected(application_with_models)
+    CuraApplication.groupSelected(application_with_models)
+
+    other_node, group_node = root.getChildren()
+    assert other_node == nodes[2]
+    assert group_node.getChildren() == nodes[:2]
+    assert group_node.printOrder == 1
+    assert other_node.printOrder == 2

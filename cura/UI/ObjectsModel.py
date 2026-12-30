@@ -82,6 +82,11 @@ class ObjectsModel(ListModel):
     def getNodes(self) -> List[CuraSceneNode]:
         return list(map(lambda n: n["node"], self.items))
 
+    def updateNow(self) -> None:
+        """Update the list right away, instead of waiting for the delayed update after the last change."""
+        self._update_timer.stop()
+        self._update()
+
     def _updateSceneDelayed(self, source) -> None:
         if not isinstance(source, Camera):
             self._update_timer.start()
