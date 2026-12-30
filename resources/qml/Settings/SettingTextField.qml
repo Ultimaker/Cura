@@ -132,7 +132,13 @@ SettingItem
                 rightMargin: Math.round(UM.Theme.getSize("setting_unit_margin").width)
                 verticalCenter: parent.verticalCenter
             }
-            renderType: Text.NativeRendering
+            // Native rendering can drop the minus sign between device pixels when scrolling on Windows.
+            renderType:
+            {
+                const numeric = definition && (definition.type === "float" || definition.type === "int");
+                return numeric && Qt.platform.os === "windows" && Screen.devicePixelRatio % 1 !== 0
+                    ? Text.QtRendering : Text.NativeRendering;
+            }
 
             Keys.onTabPressed:
             {
