@@ -114,12 +114,13 @@ class ObjectsModel(ListModel):
         if not isinstance(root, SceneNode):
             yield from DepthFirstIterator(root)  # type: ignore
             return
+        yield root
         stack = [root]
         while stack:
-            node = stack.pop()
-            yield node
-            children = node.getChildren()
+            children = stack.pop().getChildren()
             if children:
+                # Match getAllChildren() order for duplicate names and initial print orders.
+                yield from children
                 stack.extend(reversed(children))
 
     @staticmethod
@@ -230,25 +231,26 @@ class ObjectsModel(ListModel):
                 top_container = per_object_stack.getTop()
                 per_object_settings_count = top_container.getNumInstances()
 
-                if per_object_settings_count > 0:
-                    if node.callDecoration("isAntiOverhangMesh"):
-                        node_mesh_type = "anti_overhang_mesh"
-                        per_object_settings_count = 0  # anti overhang meshes ignore per model settings
-                    elif node.callDecoration("isSupportMesh"):
-                        node_mesh_type = "support_mesh"
-                        per_object_settings_count -= 1  # do not count this mesh type setting
-                        if per_object_settings_count > 0:
-                            # support meshes only allow support settings
-                            per_object_settings_count = 0
-                            for key in top_container.getAllKeys():
-                                if top_container.getInstance(key).definition.isAncestor("support"):
-                                    per_object_settings_count += 1
-                    elif node.callDecoration("isCuttingMesh"):
-                        node_mesh_type = "cutting_mesh"
-                        per_object_settings_count -= 1  # do not count this mesh type setting
-                    elif node.callDecoration("isInfillMesh"):
-                        node_mesh_type = "infill_mesh"
-                        per_object_settings_count -= 1  # do not count this mesh type setting
+                # The decorator flags and the top container can change on different event loop ticks.
+                if node.callDecoration("isAntiOverhangMesh"):
+                    node_mesh_type = "anti_overhang_mesh"
+                elif node.callDecoration("isSupportMesh"):
+                    node_mesh_type = "support_mesh"
+                elif node.callDecoration("isCuttingMesh"):
+                    node_mesh_type = "cutting_mesh"
+                elif node.callDecoration("isInfillMesh"):
+                    node_mesh_type = "infill_mesh"
+
+                if node_mesh_type == "anti_overhang_mesh":
+                    per_object_settings_count = 0
+                elif node_mesh_type and per_object_settings_count > 0:
+                    per_object_settings_count -= 1  # Do not count the mesh type setting.
+                    if node_mesh_type == "support_mesh" and per_object_settings_count > 0:
+                        # Support meshes only allow support settings.
+                        per_object_settings_count = sum(
+                            1 for key in top_container.getAllKeys()
+                            if top_container.getInstance(key).definition.isAncestor("support")
+                        )
 
             if node_mesh_type == "anti_overhang_mesh" or node in group_nodes:
                 # for anti overhang meshes and groups the extruder nr is irrelevant

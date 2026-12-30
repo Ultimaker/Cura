@@ -5,8 +5,12 @@ from unittest.mock import patch, MagicMock
 from UM.Scene.GroupDecorator import GroupDecorator
 from UM.Scene.SceneNode import SceneNode
 from UM.Scene.Selection import Selection
+from UM.Settings.InstanceContainer import InstanceContainer
+from UM.Settings.SettingDefinition import SettingDefinition
 from cura.Scene.BuildPlateDecorator import BuildPlateDecorator
+from cura.Scene.CuraSceneNode import CuraSceneNode
 from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
+from cura.Settings.SettingOverrideDecorator import SettingOverrideDecorator
 from cura.UI.ObjectsModel import ObjectsModel, _NodeInfo
 
 
@@ -121,6 +125,57 @@ class Test_renameNodes:
 
 
 class Test_Update:
+    @pytest.mark.parametrize("with_settings", [False, True])
+    @pytest.mark.parametrize("mesh_type, extruder, count", [
+        ("anti_overhang_mesh", -1, 0),
+        ("support_mesh", 1, 1),
+        ("cutting_mesh", 1, 2),
+        ("infill_mesh", 1, 2),
+    ])
+    def test_modifierRoles(self, objects_model, application, slicable_scene_node, mesh_type, extruder, count,
+                           with_settings):
+        top = InstanceContainer("per_object")
+        if with_settings:
+            top.addInstance(MagicMock(definition = SettingDefinition(mesh_type)))
+            support_angle = SettingDefinition("support_angle", parent = SettingDefinition("support"))
+            top.addInstance(MagicMock(definition = support_angle))
+            top.addInstance(MagicMock(definition = SettingDefinition("wall_thickness")))
+
+        decorator = MagicMock(spec = SettingOverrideDecorator)
+        decorator.getStack().getTop.return_value = top
+        decorator.isAntiOverhangMesh.return_value = mesh_type == "anti_overhang_mesh"
+        decorator.isSupportMesh.return_value = mesh_type == "support_mesh"
+        decorator.isCuttingMesh.return_value = mesh_type == "cutting_mesh"
+        decorator.isInfillMesh.return_value = mesh_type == "infill_mesh"
+        decorator.getActiveExtruderPosition.return_value = "1"
+        slicable_scene_node.addDecorator(decorator)
+        application.getPreferences().getValue.return_value = False
+        application.getController().getScene().getRoot.return_value = slicable_scene_node
+        with patch("UM.Application.Application.getInstance", return_value = application):
+            objects_model._update()
+
+        item, = objects_model.items
+        assert item["mesh_type"] == mesh_type
+        assert item["extruder_number"] == extruder
+        assert item["per_object_settings_count"] == (count if with_settings else 0)
+
+    def test_initialPrintOrderWithNestedModifier(self, objects_model, application):
+        root = SceneNode()
+        first = CuraSceneNode(parent = root, name = "First", no_setting_override = True)
+        second = CuraSceneNode(parent = root, name = "Second", no_setting_override = True)
+        blocker = CuraSceneNode(parent = first, name = "Eraser", no_setting_override = True)
+        for node in (first, second, blocker):
+            node.addDecorator(SliceableObjectDecorator())
+            node.addDecorator(BuildPlateDecorator(0))
+
+        application.getController().getScene().getRoot.return_value = root
+        application.getPreferences().getValue.return_value = False
+        with patch("UM.Application.Application.getInstance", return_value = application), \
+                patch("cura.UI.ObjectsModel.PrintOrderManager.isUserDefinedPrintOrderEnabled", return_value = True):
+            objects_model._update()
+
+        assert [first.printOrder, second.printOrder, blocker.printOrder] == [1, 2, 3]
+
     def test_updateWithGroup(self, objects_model, application_with_mocked_scene, group_scene_node):
         objects_model._shouldNodeBeHandled = MagicMock(return_value = True)
         application_with_mocked_scene.getController().getScene().getRoot = MagicMock(return_value = group_scene_node)
@@ -256,4 +311,3 @@ class Test_Update:
         assert objects_model._filter_current_build_plate is None
         selected_names = [item["name"] for item in objects_model.items if item["selected"]]
         assert selected_names == ["part_1", "part_3"]
-
