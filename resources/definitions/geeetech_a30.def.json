@@ -51,6 +51,7 @@
         "machine_width": { "default_value": 320 },
         "material_diameter": { "default_value": 1.75 },
         "retraction_amount": { "default_value": 2 },
-        "retraction_speed": { "default_value": 25 }
+        "retraction_speed": { "default_value": 25 },
+        "speed_z_hop": { "value": "machine_max_feedrate_z" }
     }
 }

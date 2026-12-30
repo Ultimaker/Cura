@@ -25,6 +25,7 @@
         "machine_max_feedrate_x": { "default_value": 800 },
         "machine_max_feedrate_y": { "default_value": 800 },
         "machine_max_feedrate_z": { "default_value": 8 },
-        "machine_nozzle_size": { "default_value": 0.5 }
+        "machine_nozzle_size": { "default_value": 0.5 },
+        "speed_z_hop": { "value": "machine_max_feedrate_z" }
     }
 }
