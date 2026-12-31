@@ -1,4 +1,5 @@
 import copy
+import threading
 from unittest.mock import patch, MagicMock
 
 import pytest
@@ -33,6 +34,21 @@ def convex_hull_decorator():
         with patch("UM.Application.Application.getInstance", MagicMock(return_value = mocked_application)):
             with patch("cura.Settings.ExtruderManager.ExtruderManager.getInstance"):
                 return ConvexHullDecorator()
+
+
+@patch("UM.Signal.Signal._app")
+def test_removeNodeClearsShadowImmediately(signal_app, convex_hull_decorator):
+    signal_app.getMainThread.return_value = threading.current_thread()
+    root = SceneNode()
+    node = SceneNode(root)
+    convex_hull_decorator._root = root
+    with patch("UM.Application.Application.getInstance", return_value = mocked_application):
+        node.addDecorator(convex_hull_decorator)
+        convex_hull_decorator.recomputeConvexHull()
+        assert len(root.getChildren()) == 2
+
+        node.setParent(None)
+        assert not root.getChildren()
 
 
 def test_getSetNode(convex_hull_decorator):

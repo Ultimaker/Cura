@@ -429,7 +429,11 @@ class ConvexHullDecorator(SceneNodeDecorator):
 
     def _onChanged(self, *args) -> None:
         self._raft_thickness = self._build_volume.getRaftThickness()
-        self.recomputeConvexHullDelayed()
+        # The shadow lives under the scene root, so it survives removal of the model until we detach it.
+        if self._convex_hull_node and not self.__isDescendant(self._root, self._node):
+            self.recomputeConvexHull()
+        else:
+            self.recomputeConvexHullDelayed()
 
     def _onGlobalStackChanged(self) -> None:
         if self._global_stack:
