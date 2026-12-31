@@ -164,6 +164,9 @@ class CuraApplication(QtApplication):
     pyqtEnum(ResourceTypes)
 
     def __init__(self, *args, **kwargs):
+        if Platform.isLinux():
+            self._useGtkIfDesktopHasNoFileDialogs()
+
         super().__init__(name = ApplicationMetadata.CuraAppName,
                          app_display_name = ApplicationMetadata.CuraAppDisplayName,
                          version = ApplicationMetadata.CuraVersion if not ApplicationMetadata.IsAlternateVersion else ApplicationMetadata.CuraBuildType,
@@ -286,6 +289,28 @@ class CuraApplication(QtApplication):
         self._supported_url_schemes: List[str] = ["cura", "slicer"]
 
         self._confirm_exit_dialog_callback: Optional[Callable[[bool], None]] = None
+
+    @staticmethod
+    def _useGtkIfDesktopHasNoFileDialogs() -> None:
+        """
+        The AppImage lets the desktop show the file dialogs. If the desktop has none, Qt tries its own QML dialogs, but
+        those need a module that is not in PyQt6: nothing opens, or Cura crashes. Use the GTK dialogs in that case.
+
+        Call this before the QApplication is made, because Qt reads the environment variable at that moment.
+        """
+        if os.environ.get("QT_QPA_PLATFORMTHEME") != "xdgdesktopportal":
+            return
+
+        from PyQt6.QtDBus import QDBusConnection, QDBusMessage  # Not available on Windows.
+
+        # Qt asks for the same property to find out whether it can use the dialogs of the desktop.
+        message = QDBusMessage.createMethodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                                                "org.freedesktop.DBus.Properties", "Get")
+        message.setArguments(["org.freedesktop.portal.FileChooser", "version"])
+        reply = QDBusConnection.sessionBus().call(message)
+        if reply.type() != QDBusMessage.MessageType.ReplyMessage:
+            Logger.info("The desktop has no file dialogs (%s), using those of GTK.", reply.errorName())
+            os.environ["QT_QPA_PLATFORMTHEME"] = "gtk3"
 
     @pyqtProperty(str, constant=True)
     def ultimakerCloudApiRootUrl(self) -> str:
