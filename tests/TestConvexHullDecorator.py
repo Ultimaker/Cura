@@ -36,19 +36,38 @@ def convex_hull_decorator():
                 return ConvexHullDecorator()
 
 
+def countDrawnShadows(root):
+    renderer = MagicMock()
+    with patch("cura.Scene.ConvexHullNode.ConvexHullNode.shader", MagicMock()):
+        for node in root.getChildren():
+            node.render(renderer)
+    return renderer.getNamedBatch.return_value.addItem.call_count
+
+
 @patch("UM.Signal.Signal._app")
-def test_removeNodeClearsShadowImmediately(signal_app, convex_hull_decorator):
+def test_shadowIsDrawnWhileNodeIsInScene(signal_app, convex_hull_decorator):
+    """The timer that updates the shadow never fires here, so this is what the first frame after each change shows."""
     signal_app.getMainThread.return_value = threading.current_thread()
     root = SceneNode()
+    group = SceneNode(root)
     node = SceneNode(root)
     convex_hull_decorator._root = root
     with patch("UM.Application.Application.getInstance", return_value = mocked_application):
         node.addDecorator(convex_hull_decorator)
         convex_hull_decorator.recomputeConvexHull()
-        assert len(root.getChildren()) == 2
+        assert countDrawnShadows(root) == 1
+
+        node.setParent(group)  # Still in the scene.
+        assert countDrawnShadows(root) == 1
+
+        group.setParent(None)  # Removed together with its parent.
+        assert countDrawnShadows(root) == 0
+
+        group.setParent(root)  # Undo.
+        assert countDrawnShadows(root) == 1
 
         node.setParent(None)
-        assert not root.getChildren()
+        assert countDrawnShadows(root) == 0
 
 
 def test_getSetNode(convex_hull_decorator):
