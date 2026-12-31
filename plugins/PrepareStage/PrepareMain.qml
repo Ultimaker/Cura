@@ -10,6 +10,8 @@ Item
 {
     id: prepareMain
 
+    readonly property alias actionPanel: actionPanelWidget
+
     Cura.ActionPanelWidget
     {
         id: actionPanelWidget

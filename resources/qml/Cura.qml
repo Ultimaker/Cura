@@ -382,6 +382,7 @@ UM.MainWindow
                    width: UM.Theme.getSize("print_setup_widget").width
                    height: UM.Theme.getSize("stage_menu").height
                    headerCornerSide: RoundedRectangle.Direction.Right
+                   bottomItem: main.item && main.item.actionPanel ? main.item.actionPanel : null
                    onParentChanged:
                    {
                        if(stageMenu.oldParent !=null)

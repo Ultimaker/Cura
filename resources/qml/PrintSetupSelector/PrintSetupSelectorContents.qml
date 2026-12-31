@@ -46,9 +46,20 @@ Item
     Item
     {
         id: contents
-        // Use the visible property instead of checking the currentModeIndex. That creates a binding that
-        // evaluates the new height every time the visible property changes.
-        height: recommendedPrintSetup.visible ? recommendedPrintSetup.height : customPrintSetup.height
+        property real preferredHeight: UM.Preferences.getValue("view/settings_list_height")
+
+        // A maximized window can change height without changing its saved geometry.
+        readonly property real maximumBottom: base.height - printSetupSelector.bottomInset - buttonRow.height - UM.Theme.getSize("default_margin").height
+        height: Math.min(preferredHeight, Math.max(absoluteMinimumHeight, maximumBottom - printSetupSelector.contentTop))
+
+        onMaximumBottomChanged:
+        {
+            // Reposition low panels after layout, once the window has its restored geometry.
+            if (base.visible)
+            {
+                Qt.callLater(updateDragPosition);
+            }
+        }
 
         anchors
         {
@@ -57,40 +68,23 @@ Item
             right: parent.right
         }
 
-        RecommendedPrintSetup
+        Connections
         {
-            id: recommendedPrintSetup
-            anchors
+            target: UM.Preferences
+            function onPreferenceChanged(preference)
             {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-            }
-            visible: currentModeIndex == PrintSetupSelectorContents.Mode.Recommended
-            height: {
-                const height = base.height - (recommendedPrintSetup.mapToItem(null, 0, 0).y + buttonRow.height + UM.Theme.getSize("default_margin").height);
-                const maxHeight = UM.Preferences.getValue("view/settings_list_height");
-                return Math.min(height, maxHeight);
-            }
-
-            Connections
-            {
-                target: UM.Preferences
-                function onPreferenceChanged(preference)
+                if (preference == "view/settings_list_height")
                 {
-                    if (preference !== "view/settings_list_height" && preference !== "general/window_height" && preference !== "general/window_state")
-                    {
-                        return;
-                    }
-
-                    const height = base.height - (recommendedPrintSetup.mapToItem(null, 0, 0).y + buttonRow.height + UM.Theme.getSize("default_margin").height);
-                    const maxHeight = UM.Preferences.getValue("view/settings_list_height");
-
-                    recommendedPrintSetup.height = Math.min(maxHeight, height);
-
+                    contents.preferredHeight = UM.Preferences.getValue(preference);
                     updateDragPosition();
                 }
             }
+        }
+
+        RecommendedPrintSetup
+        {
+            anchors.fill: parent
+            visible: currentModeIndex == PrintSetupSelectorContents.Mode.Recommended
 
             function onModeChanged()
             {
@@ -100,38 +94,7 @@ Item
 
         CustomPrintSetup
         {
-            id: customPrintSetup
-            anchors
-            {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-            }
-            height: UM.Preferences.getValue("view/settings_list_height") - UM.Theme.getSize("default_margin").height
-            Connections
-            {
-                target: UM.Preferences
-                function onPreferenceChanged(preference)
-                {
-                    if (preference !== "view/settings_list_height" && preference !== "general/window_height" && preference !== "general/window_state")
-                    {
-                        return;
-                    }
-
-                    customPrintSetup.height =
-                        Math.min
-                        (
-                            UM.Preferences.getValue("view/settings_list_height"),
-                            Math.max
-                            (
-                                absoluteMinimumHeight,
-                                base.height - (customPrintSetup.mapToItem(null, 0, 0).y + buttonRow.height + UM.Theme.getSize("default_margin").height)
-                            )
-                        );
-
-                    updateDragPosition();
-                }
-            }
+            anchors.fill: parent
             visible: currentModeIndex == PrintSetupSelectorContents.Mode.Custom
         }
     }
