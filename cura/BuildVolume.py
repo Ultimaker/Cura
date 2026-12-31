@@ -508,14 +508,16 @@ class BuildVolume(SceneNode):
         return mb.build()
 
     def _buildDisallowedAreaMesh(self, min_w: float, max_w: float, min_h: float, max_h: float, min_d: float, max_d: float, disallowed_area_height: float) -> Optional[MeshData]:
-        if not self._disallowed_areas:
+        # An empty plate can have no used extruders. Still show physical obstacles such as bed clips.
+        areas = self._disallowed_areas or self._getMachineDisallowedAreas()
+        if not areas:
             return None
 
         bounding_box = Polygon(numpy.array([[min_w, min_d], [min_w, max_d], [max_w, max_d], [max_w, min_d]], numpy.float32))
 
         mb = MeshBuilder()
         color = self._disallowed_area_color
-        for polygon in self._disallowed_areas:
+        for polygon in areas:
             intersection = polygon.intersectionConvexHulls(bounding_box)
             points = numpy.flipud(intersection.getPoints())
             if len(points) < 3:
@@ -527,6 +529,9 @@ class BuildVolume(SceneNode):
                 new_point = Vector(point[0], disallowed_area_height, point[1])
                 mb.addFace(first, previous_point, new_point, color=color)
                 previous_point = new_point
+
+            if not self._disallowed_areas:
+                continue  # The empty plate preview should not affect scale bounds.
 
             # Find the largest disallowed area to exclude it from the maximum scale bounds.
             # This is a very nasty hack. This pretty much only works for UM machines.
@@ -953,6 +958,14 @@ class BuildVolume(SceneNode):
 
         return result
 
+    def _getMachineDisallowedAreas(self) -> List[Polygon]:
+        if self._global_container_stack is None:
+            return []
+
+        # Skip empty areas because NumPy cannot infer their dimensionality.
+        areas = self._global_container_stack.getProperty("machine_disallowed_areas", "value") or []
+        return [Polygon(numpy.array(area, numpy.float32)) for area in areas if len(area) > 0]
+
     def _computeDisallowedAreasStatic(self, border_size:float, used_extruders: List["ExtruderStack"]) -> Dict[str, List[Polygon]]:
         """Computes the disallowed areas that are statically placed in the machine.
 
@@ -965,17 +978,11 @@ class BuildVolume(SceneNode):
         :return: A dictionary with for each used extruder ID the disallowed areas where that extruder may not print.
         """
 
-        # Convert disallowed areas to polygons and dilate them.
-        machine_disallowed_polygons = []
-        if self._global_container_stack is None:
+        if self._global_container_stack is None or not used_extruders:
             return {}
 
-        for area in self._global_container_stack.getProperty("machine_disallowed_areas", "value"):
-            if len(area) == 0:
-                continue  # Numpy doesn't deal well with 0-length arrays, since it can't determine the dimensionality of them.
-            polygon = Polygon(numpy.array(area, numpy.float32))
-            polygon = polygon.getMinkowskiHull(Polygon.approximatedCircle(border_size))
-            machine_disallowed_polygons.append(polygon)
+        machine_disallowed_polygons = [polygon.getMinkowskiHull(Polygon.approximatedCircle(border_size))
+                                       for polygon in self._getMachineDisallowedAreas()]
 
         # For certain machines we don't need to compute disallowed areas for each nozzle.
         # So we check here and only do the nozzle offsetting if needed.
