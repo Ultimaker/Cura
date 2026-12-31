@@ -820,24 +820,6 @@ UM.MainWindow
 
     Connections
     {
-        target: Cura.Actions.showProfileFolder
-        function onTriggered()
-        {
-            var path = UM.Resources.getPath(UM.Resources.Preferences, "");
-            if(Qt.platform.os == "windows")
-            {
-                path = path.replace(/\\/g,"/");
-            }
-            Qt.openUrlExternally(path);
-            if(Qt.platform.os == "linux")
-            {
-                Qt.openUrlExternally(UM.Resources.getPath(UM.Resources.Resources, ""));
-            }
-        }
-    }
-
-    Connections
-    {
         target: Cura.Actions.openCuraLogFile
         function onTriggered()
         {

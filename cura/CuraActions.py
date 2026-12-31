@@ -18,6 +18,7 @@ from UM.Application import Application
 from UM.Event import CallFunctionEvent
 from UM.FlameProfiler import pyqtSlot
 from UM.Math.Vector import Vector
+from UM.Resources import Resources
 from UM.Scene.Selection import Selection
 from UM.Scene.Iterator.BreadthFirstIterator import BreadthFirstIterator
 from UM.Scene.Iterator.DepthFirstIterator import DepthFirstIterator
@@ -101,6 +102,12 @@ class CuraActions(QObject):
             subprocess.Popen(["open", "-R", file_path])
         else:
             QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(file_path)))
+
+    @pyqtSlot()
+    def showConfigurationFolder(self) -> None:
+        self._openUrl(QUrl.fromLocalFile(Resources.getConfigStoragePath()))
+        if platform.system() == "Linux":
+            self._openUrl(QUrl.fromLocalFile(Resources.getDataStoragePath()))
 
     @pyqtSlot()
     def openDocumentation(self) -> None:
