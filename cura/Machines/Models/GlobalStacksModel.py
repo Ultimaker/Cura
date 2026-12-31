@@ -43,6 +43,7 @@ class GlobalStacksModel(ListModel):
 
         self._filter_connection_type = None  # type: Optional[ConnectionType]
         self._filter_online_only = False
+        self._filter_local_only = False
         self._filter_capabilities: List[str] = []  # Required capabilities that all listed printers must have.
         self._filter_abstract_machines: Optional[bool] = None
 
@@ -55,6 +56,7 @@ class GlobalStacksModel(ListModel):
     filterConnectionTypeChanged = pyqtSignal()
     filterCapabilitiesChanged = pyqtSignal()
     filterOnlineOnlyChanged = pyqtSignal()
+    filterLocalOnlyChanged = pyqtSignal()
     filterAbstractMachinesChanged = pyqtSignal()
 
     def setFilterConnectionType(self, new_filter: Optional[ConnectionType]) -> None:
@@ -85,6 +87,17 @@ class GlobalStacksModel(ListModel):
         Whether to filter the global stacks to show only printers that are online.
         """
         return self._filter_online_only
+
+    def setFilterLocalOnly(self, new_filter: bool) -> None:
+        if self._filter_local_only != new_filter:
+            self._filter_local_only = new_filter
+            self.filterLocalOnlyChanged.emit()
+            self._updateDelayed()
+
+    @pyqtProperty(bool, fset = setFilterLocalOnly, notify = filterLocalOnlyChanged)
+    def filterLocalOnly(self) -> bool:
+        """Only include printers without a configured network or cloud connection."""
+        return self._filter_local_only
 
     def setFilterCapabilities(self, new_filter: List[str]) -> None:
         if self._filter_capabilities != new_filter:
@@ -140,6 +153,9 @@ class GlobalStacksModel(ListModel):
             for connection_type in container_stack.configuredConnectionTypes:
                 has_remote_connection |= connection_type in [ConnectionType.NetworkConnection.value,
                                                              ConnectionType.CloudConnection.value]
+
+            if self._filter_local_only and has_remote_connection:
+                continue
 
             if parseBool(container_stack.getMetaDataEntry("hidden", False)):
                 continue

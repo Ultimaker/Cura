@@ -58,7 +58,11 @@ Cura.Menu
     Instantiator
     {
         id: localPrinterInstantiator
-        model: Cura.GlobalStacksModel {}
+        model: Cura.GlobalStacksModel
+        {
+            // Native macOS menus can show invisible items, so exclude remote printers before creating them.
+            filterLocalOnly: Qt.platform.os == "osx"
+        }
 
         Cura.MenuItem
         {
