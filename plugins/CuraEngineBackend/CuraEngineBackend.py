@@ -3,7 +3,7 @@
 
 import argparse #To run the engine in debug mode if the front-end is in debug mode.
 from cmath import isnan
-from collections import defaultdict
+from collections import defaultdict, deque
 import os
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSlot
 import sys
@@ -19,7 +19,6 @@ from UM.Logger import Logger
 from UM.Message import Message
 from UM.PluginRegistry import PluginRegistry
 from UM.Platform import Platform
-from UM.Qt.Duration import DurationFormat
 from UM.Scene.Iterator.DepthFirstIterator import DepthFirstIterator
 from UM.Settings.Interfaces import DefinitionContainerInterface
 from UM.Settings.SettingInstance import SettingInstance #For typing.
@@ -29,6 +28,7 @@ from cura.CuraApplication import CuraApplication
 from cura.Settings.ExtruderManager import ExtruderManager
 from cura.Snapshot import Snapshot
 from cura.Utils.Threading import call_on_qt_thread
+
 from .ProcessSlicedLayersJob import ProcessSlicedLayersJob
 from .StartSliceJob import StartSliceJob, StartJobResult
 
@@ -45,8 +45,6 @@ catalog = i18nCatalog("cura")
 
 
 class CuraEngineBackend(QObject, Backend):
-    backendError = Signal()
-
     printDurationMessage = Signal()
     """Emitted when we get a message containing print duration and material amount.
 
@@ -161,6 +159,7 @@ class CuraEngineBackend(QObject, Backend):
 
         self._start_slice_job: Optional[StartSliceJob] = None
         self._start_slice_job_build_plate: Optional[int] = None
+        self._pending_messages: deque[Arcus.PythonMessage] = deque()  # Messages for the engine, waiting for the socket to be connected
         self._slicing: bool = False  # Are we currently slicing?
         self._restart: bool = False  # Back-end is currently restarting?
         self._tool_active: bool = False  # If a tool is active, some tasks do not have to do anything
@@ -311,7 +310,7 @@ class CuraEngineBackend(QObject, Backend):
             command = [self._default_engine_location]
         else:
             command = [CuraApplication.getInstance().getPreferences().getValue("backend/location")]
-        command += ["connect", "127.0.0.1:{0}".format(self._port), ""]
+        command += ["connect", "127.0.0.1:{0}".format(self._port)]
 
         parser = argparse.ArgumentParser(prog = "cura", add_help = False)
         parser.add_argument("--debug", action = "store_true", default = False,
@@ -423,12 +422,14 @@ class CuraEngineBackend(QObject, Backend):
 
         self.determineAutoSlicing()  # Switch timer on or off if appropriate
 
-        slice_message = self._socket.createMessage("cura.proto.Slice")
-        self._start_slice_job = StartSliceJob(slice_message)
+        self._pending_messages.clear()
+
+        self._start_slice_job = StartSliceJob(self._socket.createMessage)
         self._start_slice_job_build_plate = build_plate_to_be_sliced
         self._start_slice_job.setBuildPlate(self._start_slice_job_build_plate)
-        self._start_slice_job.start()
+        self._start_slice_job.messageReady.connect(self._sendMessage)
         self._start_slice_job.finished.connect(self._onStartSliceCompleted)
+        self._start_slice_job.start()
 
     def _terminate(self) -> None:
         """Terminate the engine process.
@@ -436,6 +437,7 @@ class CuraEngineBackend(QObject, Backend):
         Start the engine process by calling _createSocket()
         """
         self._slicing = False
+        self._pending_messages.clear()
         self._stored_layer_data = []
         if self._start_slice_job_build_plate in self._stored_optimized_layer_data:
             del self._stored_optimized_layer_data[self._start_slice_job_build_plate]
@@ -462,6 +464,11 @@ class CuraEngineBackend(QObject, Backend):
                 # Terminating a process that is already terminating causes an exception, silently ignore this.
                 Logger.log("d", "Exception occurred while trying to kill the engine %s", str(e))
 
+    def _sendMessage(self, message: Arcus.PythonMessage) -> None:
+        # Keep the messages until the engine is connected, they are sent in order as soon as it is.
+        self._pending_messages.append(message)
+        self.sendPendingMessages()
+
     def _onStartSliceCompleted(self, job: StartSliceJob) -> None:
         """Event handler to call when the job to initiate the slicing process is
         completed.
@@ -481,7 +488,6 @@ class CuraEngineBackend(QObject, Backend):
 
         if job.isCancelled() or job.getError() or job.getResult() == StartJobResult.Error:
             self.setState(BackendState.Error)
-            self.backendError.emit(job)
             return
 
         application = CuraApplication.getInstance()
@@ -493,7 +499,6 @@ class CuraEngineBackend(QObject, Backend):
                                               message_type = Message.MessageType.WARNING)
                 self._error_message.show()
                 self.setState(BackendState.Error)
-                self.backendError.emit(job)
             else:
                 self.setState(BackendState.NotStarted)
             return
@@ -527,7 +532,6 @@ class CuraEngineBackend(QObject, Backend):
                 Logger.warning(f"Unable to slice with the current settings. The following settings have errors: {', '.join(error_labels)}")
                 self._error_message.show()
                 self.setState(BackendState.Error)
-                self.backendError.emit(job)
             else:
                 self.setState(BackendState.NotStarted)
             return
@@ -554,7 +558,6 @@ class CuraEngineBackend(QObject, Backend):
             Logger.warning(f"Unable to slice due to per-object settings. The following settings have errors on one or more models: {', '.join(errors.values())}")
             self._error_message.show()
             self.setState(BackendState.Error)
-            self.backendError.emit(job)
             return
 
         if job.getResult() == StartJobResult.BuildPlateError:
@@ -565,7 +568,6 @@ class CuraEngineBackend(QObject, Backend):
                                               message_type = Message.MessageType.WARNING)
                 self._error_message.show()
                 self.setState(BackendState.Error)
-                self.backendError.emit(job)
                 return
             else:
                 self.setState(BackendState.NotStarted)
@@ -591,7 +593,6 @@ class CuraEngineBackend(QObject, Backend):
             self._error_message.show()
 
             self.setState(BackendState.Error)
-            self.backendError.emit(job)
             return
 
         if job.getResult() == StartJobResult.NothingToSlice:
@@ -603,35 +604,37 @@ class CuraEngineBackend(QObject, Backend):
                                               message_type = Message.MessageType.WARNING)
                 self._error_message.show()
                 self.setState(BackendState.Error)
-                self.backendError.emit(job)
             else:
                 self.setState(BackendState.NotStarted)
             self._invokeSlice()
             return
 
-        # Preparation completed, send it to the backend.
-        immediate_success = self._socket.sendMessage(job.getSliceMessage())
-        if (not CuraApplication.getInstance().getUseExternalBackend()) and (not immediate_success):
-            if self._last_socket_error is not None and self._last_socket_error.getErrorCode() == Arcus.ErrorCode.MessageTooBigError:
-                error_txt = catalog.i18nc("@info:status", "Unable to send the model data to the engine. Please try to use a less detailed model, or reduce the number of instances.")
-            else:
-                error_txt = catalog.i18nc("@info:status", "Unable to send the model data to the engine. Please try again, or contact support.")
+        # Preparation completed, tell the backend that it can start slicing.
+        self._sendMessage(self._socket.createMessage("cura.proto.StartSlice"))
 
-            self._error_message = Message(error_txt,
-                                          title=catalog.i18nc("@info:title", "Unable to slice"),
-                                          message_type=Message.MessageType.WARNING)
-            self._error_message.show()
-            self.setState(BackendState.Error)
-            self.backendError.emit(job)
-            return
-
-        # Notify the user that it's now up to the backend to do its job
         self.setState(BackendState.Processing)
-
-        # Handle time reporting.
         self._time_send_message = time()
         if self._time_start_process:
             Logger.log("d", "Sending slice message took %s seconds", self._time_send_message - self._time_start_process)
+
+    def sendPendingMessages(self) -> None:
+        """Send the messages waiting for the engine, if it is connected. Otherwise they stay there until it is."""
+
+        while len(self._pending_messages) != 0 and self._socket is not None and self._socket.getState() == Arcus.SocketState.Connected:
+            immediate_success = self._socket.sendMessage(self._pending_messages.popleft())
+            if (not CuraApplication.getInstance().getUseExternalBackend()) and (not immediate_success):
+                self._pending_messages.clear()
+                if self._last_socket_error is not None and self._last_socket_error.getErrorCode() == Arcus.ErrorCode.MessageTooBigError:
+                    error_txt = catalog.i18nc("@info:status", "Unable to send the model data to the engine. Please try to use a less detailed model, or reduce the number of instances.")
+                else:
+                    error_txt = catalog.i18nc("@info:status", "Unable to send the model data to the engine. Please try again, or contact support.")
+
+                self._error_message = Message(error_txt,
+                                              title=catalog.i18nc("@info:title", "Unable to slice"),
+                                              message_type=Message.MessageType.WARNING)
+                self._error_message.show()
+                self.setState(BackendState.Error)
+                return
 
     def determineAutoSlicing(self) -> bool:
         """Determine enable or disable auto slicing. Return True for enable timer and False otherwise.
@@ -1046,6 +1049,8 @@ class CuraEngineBackend(QObject, Backend):
     def _onBackendConnected(self) -> None:
         """Called when the back-end connects to the front-end."""
 
+        self.sendPendingMessages()
+
         if self._restart:
             self._restart = False
             self._onChanged()
@@ -1108,6 +1113,13 @@ class CuraEngineBackend(QObject, Backend):
             else:
                 self._layer_view_active = False
 
+    def _onBackendError(self) -> None:
+        """Called anytime something wrong happened while slicing."""
+        if self._slicing:
+            self._slicing_error_message.show()
+            self.setState(BackendState.Error)
+            self.stopSlicing()
+
     def _onBackendQuit(self) -> None:
         """Called when the back-end self-terminates.
 
@@ -1118,11 +1130,9 @@ class CuraEngineBackend(QObject, Backend):
                 return_code = self._process.wait()
                 if return_code != 0:
                     Logger.log("e", f"Backend exited abnormally with return code {return_code}!")
-                    self._slicing_error_message.show()
-                    self.setState(BackendState.Error)
-                    self.stopSlicing()
+                    self._onBackendError()
                 else:
-                    Logger.log("d", "Backend finished slicing. Resetting process and socket.")
+                    Logger.log("d", "Backend finished slicing. Resetting process.")
                     self.stopPlugins()
                 self._process = None # type: ignore
 
