@@ -61,7 +61,8 @@ Cura.Menu
         }
         onObjectAdded: function(index, object) {
             materialMenu.insertItem(index + 1, object);
-            if (Qt.platform.os == "osx") object.text += " ";
+            // Refresh the native menu without breaking the text binding when favorites change.
+            if (Qt.platform.os == "osx") object.textChanged();
         }
         onObjectRemoved: function(index, object) { materialMenu.removeItem(index) }
     }
