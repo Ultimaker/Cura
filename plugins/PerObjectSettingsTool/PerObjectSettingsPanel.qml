@@ -202,14 +202,8 @@ Item
                     id: addedSettingsModel
                     containerId: Cura.MachineManager.activeMachine !== null ? Cura.MachineManager.activeMachine.definition.id: ""
                     expanded: ["*"]
-                    filter:
-                    {
-                        if (printSequencePropertyProvider.properties.value === "one_at_a_time")
-                        {
-                            return { settable_per_meshgroup: true }
-                        }
-                        return { settable_per_mesh: true }
-                    }
+                    // Same filter as in SettingPickDialog, so that every setting that can be picked is shown here.
+                    filter: { "settable_per_mesh": true }
                     exclude:
                     {
                         var excluded_settings = ["support_mesh", "anti_overhang_mesh", "cutting_mesh", "infill_mesh"]
@@ -449,16 +443,6 @@ Item
 
         containerStack: Cura.MachineManager.activeMachine
         key: "machine_extruder_count"
-        watchedProperties: ["value"]
-        storeIndex: 0
-    }
-
-    UM.SettingPropertyProvider
-    {
-        id: printSequencePropertyProvider
-
-        containerStack: Cura.MachineManager.activeMachine
-        key: "print_sequence"
         watchedProperties: ["value"]
         storeIndex: 0
     }
