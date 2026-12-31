@@ -42,6 +42,32 @@ ctypes.windll.kernel32.DeviceIoControl.argtypes = [ #type: ignore
 ctypes.windll.kernel32.DeviceIoControl.restype = wintypes.BOOL #type: ignore
 
 
+# ShellExecuteExW uses the drive's context menu handler for the Explorer Eject verb.
+SEE_MASK_INVOKEIDLIST = 0x0000000C
+SEE_MASK_NOASYNC = 0x00000100
+SEE_MASK_FLAG_NO_UI = 0x00000400
+
+
+class SHELLEXECUTEINFOW(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("fMask", wintypes.ULONG),
+        ("hwnd", wintypes.HWND),
+        ("lpVerb", wintypes.LPCWSTR),
+        ("lpFile", wintypes.LPCWSTR),
+        ("lpParameters", wintypes.LPCWSTR),
+        ("lpDirectory", wintypes.LPCWSTR),
+        ("nShow", ctypes.c_int),
+        ("hInstApp", wintypes.HINSTANCE),
+        ("lpIDList", wintypes.LPVOID),
+        ("lpClass", wintypes.LPCWSTR),
+        ("hkeyClass", wintypes.HKEY),
+        ("dwHotKey", wintypes.DWORD),
+        ("hIcon", wintypes.HANDLE),
+        ("hProcess", wintypes.HANDLE)
+    ]
+
+
 class WindowsRemovableDrivePlugin(RemovableDrivePlugin.RemovableDrivePlugin):
     """Removable drive support for windows"""
 
@@ -96,36 +122,47 @@ class WindowsRemovableDrivePlugin(RemovableDrivePlugin.RemovableDrivePlugin):
         return drives
 
     def performEjectDevice(self, device):
-        # Magic WinAPI stuff
-        # First, open a handle to the Device
-        handle = ctypes.windll.kernel32.CreateFileA("\\\\.\\{0}".format(device.getId()[:-1]).encode("ascii"), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, 0, None )
+        drive = device.getId()
+        try:
+            self._ejectMedia(drive)
+            return True
+        except OSError as error:
+            # Some readers reject direct volume access or do not support IOCTL_STORAGE_EJECT_MEDIA.
+            # Do not retry sharing violations or other I/O failures.
+            if error.winerror not in (1, 5, 50):  # ERROR_INVALID_FUNCTION, ERROR_ACCESS_DENIED, ERROR_NOT_SUPPORTED
+                raise
 
+        return self._ejectViaShell(drive.replace("/", "\\"))
+
+    def _ejectMedia(self, drive: str) -> None:
+        kernel = ctypes.windll.kernel32
+        handle = kernel.CreateFileA("\\\\.\\{0}".format(drive[:-1]).encode("ascii"), GENERIC_READ | GENERIC_WRITE,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, 0, None)
         if handle == -1:
-            # ctypes.WinError sets up an GetLastError API call for windows as an Python OSError exception.
-            # So we use this to raise the error to our caller.
             raise ctypes.WinError()
 
-        # The DeviceIoControl requires a bytes_returned pointer to be a valid pointer.
-        # So create a ctypes DWORD to reference. (Without this pointer the DeviceIoControl function will crash with an access violation after doing its job.
-        bytes_returned = wintypes.DWORD(0)
+        try:
+            bytes_returned = wintypes.DWORD()
+            if not kernel.DeviceIoControl(handle, IOCTL_STORAGE_EJECT_MEDIA, None, 0, None, 0, ctypes.byref(bytes_returned), None):
+                raise ctypes.WinError()
+        finally:
+            kernel.CloseHandle(handle)
 
-        error = None
+    def _ejectViaShell(self, drive: str) -> bool:
+        kernel = ctypes.windll.kernel32
+        if kernel.GetDriveTypeW(drive) != DRIVE_REMOVABLE:
+            return False
 
-        # Then, try and tell it to eject
-        return_code = ctypes.windll.kernel32.DeviceIoControl(handle, IOCTL_STORAGE_EJECT_MEDIA, None, 0, None, 0, ctypes.pointer(bytes_returned), None)
-        # DeviceIoControl with IOCTL_STORAGE_EJECT_MEDIA return 0 on error.
-        if return_code == 0:
-            # ctypes.WinError sets up an GetLastError API call for windows as an Python OSError exception.
-            # So we use this to raise the error to our caller.
-            error = ctypes.WinError()
-            # Do not raise an error here yet, so we can properly close the handle.
+        request = SHELLEXECUTEINFOW()
+        request.cbSize = ctypes.sizeof(request)
+        request.fMask = SEE_MASK_INVOKEIDLIST | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI
+        request.lpVerb = "eject"
+        request.lpFile = drive
+        if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(request)):
+            raise ctypes.WinError()
 
-        # Finally, close the handle
-        ctypes.windll.kernel32.CloseHandle(handle)
-
-        # If an error happened in the DeviceIoControl, raise it now.
-        if error:
-            raise error
-
-        # Return success
-        return True
+        # The Shell may accept the command without ejecting a busy drive. Only confirm removal
+        # when the drive disappeared or the card reader reports no media.
+        if kernel.GetVolumeInformationW(drive, None, 0, None, None, None, None, 0):
+            return False
+        return ctypes.GetLastError() in (3, 15, 21, 1112)  # Path not found, invalid drive, not ready, no media.
