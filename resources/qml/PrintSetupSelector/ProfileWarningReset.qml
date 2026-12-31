@@ -130,14 +130,24 @@ Item
         hoverColor: UM.Theme.getColor("primary_hover")
 
         enabled: (fullWarning && Cura.MachineManager.hasCustomQuality) || Cura.MachineManager.hasUserSettings
-        onClicked: Cura.MachineManager.resetToUseDefaultQuality()
+        onClicked:
+        {
+            if (Cura.MachineManager.hasUserSettings)
+            {
+                Cura.ContainerManager.clearUserContainers()
+            }
+            else
+            {
+                Cura.MachineManager.resetToUseDefaultQuality()
+            }
+        }
 
         UM.ToolTip
         {
             visible: parent.hovered
             y: parent.y + parent.height + UM.Theme.getSize("default_margin").height
             targetPoint: Qt.point(parent.x, Math.round(parent.y + parent.height / 2))
-            tooltipText: catalog.i18nc("@info", "Reset to defaults.")
+            tooltipText: Cura.MachineManager.hasUserSettings ? catalog.i18nc("@action:button", "Discard current changes") : catalog.i18nc("@info", "Reset to defaults.")
         }
     }
 
