@@ -36,7 +36,16 @@ def _isNahimicRunning() -> bool:
         services.CloseServiceHandle(manager)
 
 
-def _confirmReset(app: QtApplication) -> bool:
+def confirmWindowReset(app: QtApplication) -> bool:
+    """Offer to reset the window if the user holds Shift.
+
+    Ask this before loading the QML. Loading it starts a timer that shows the main window, even while a dialog is open.
+    """
+    if app.splash:
+        app.splash.hideRecoveryHint()  # Holding Shift has no effect after this.
+    if not app.queryKeyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:
+        return False
+
     dialog = QMessageBox(app.splash)
     dialog.setWindowTitle(catalog.i18nc("@title:window", "Window Recovery"))
     dialog.setText(catalog.i18nc("@info", "Open Cura on the primary monitor?"))
@@ -47,7 +56,7 @@ def _confirmReset(app: QtApplication) -> bool:
     return dialog.exec() == QMessageBox.StandardButton.Yes
 
 
-def prepareWindowForStartup(app: QtApplication) -> None:
+def prepareWindowForStartup(app: QtApplication, reset: bool) -> None:
     """Adjust the restored window before Qt shows it and initializes the scene graph."""
     window = app.getMainWindow()
     primary = app.primaryScreen()
@@ -55,7 +64,7 @@ def prepareWindowForStartup(app: QtApplication) -> None:
         return
 
     available = primary.availableGeometry()
-    if app.queryKeyboardModifiers() & Qt.KeyboardModifier.ShiftModifier and _confirmReset(app):
+    if reset:
         # Leave space for the title bar and frame on smaller screens.
         bounds = QRect(0, 0, min(MainWindow.DEFAULT_WINDOW_WIDTH, available.width() * 9 // 10),
                        min(MainWindow.DEFAULT_WINDOW_HEIGHT, available.height() * 9 // 10))

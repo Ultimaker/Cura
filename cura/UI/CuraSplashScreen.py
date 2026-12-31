@@ -48,6 +48,9 @@ class CuraSplashScreen(QSplashScreen):
         self._last_update_time = time.time()
         self._change_timer.start()
 
+    def hideRecoveryHint(self):
+        self._recovery_hint = ""
+
     def updateLoadingImage(self):
         if self._to_stop:
             return
