@@ -49,8 +49,8 @@ Item
         property real preferredHeight: UM.Preferences.getValue("view/settings_list_height")
 
         // A maximized window can change height without changing its saved geometry.
-        readonly property real maximumBottom: base.height - buttonRow.height - UM.Theme.getSize("default_margin").height
-        height: Math.min(preferredHeight, Math.max(absoluteMinimumHeight, maximumBottom - mapToItem(null, 0, 0).y))
+        readonly property real maximumBottom: base.height - printSetupSelector.bottomInset - buttonRow.height - UM.Theme.getSize("default_margin").height
+        height: Math.min(preferredHeight, Math.max(absoluteMinimumHeight, maximumBottom - printSetupSelector.contentTop))
 
         onMaximumBottomChanged:
         {

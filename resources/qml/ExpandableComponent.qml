@@ -79,6 +79,22 @@ Item
     // Distance between the header and the content.
     property int popupOffset: 2 * UM.Theme.getSize("default_lining").height
 
+    // Leave room for a bottom control only while the popup is above it.
+    property Item bottomItem: null
+    onBottomItemChanged: Qt.callLater(updateDragPosition)
+
+    readonly property real bottomInset:
+    {
+        if (!bottomItem || !bottomItem.visible || !bottomItem.parent)
+        {
+            return 0;
+        }
+        const left = bottomItem.parent.mapToItem(null, bottomItem.x, 0).x - contentContainer.origin.x;
+        return contentContainer.x + contentContainer.width > left && contentContainer.x < left + bottomItem.width
+            ? bottomItem.height + bottomItem.anchors.bottomMargin : 0;
+    }
+    readonly property real contentTop: contentContainer.origin.y + contentContainer.y + contentHeader.height + content.padding
+
     // Prefix used for the dragged position preferences. Preferences not used if empty. Don't translate!
     property string dragPreferencesNamePrefix: ""
 
@@ -89,7 +105,11 @@ Item
 
     function updateDragPosition()
     {
-        contentContainer.trySetPosition(contentContainer.x, contentContainer.y);
+        // An inactive stage can leave the selector attached to a temporary parent.
+        if (base.visible)
+        {
+            contentContainer.trySetPosition(contentContainer.x, contentContainer.y);
+        }
     }
 
     onEnabledChanged:
@@ -206,13 +226,17 @@ Item
         border.color: UM.Theme.getColor("lining")
         radius: UM.Theme.getSize("default_radius").width
 
+        // The selector is reparented when changing stages. Map its origin after layout.
+        property point origin: Qt.point(0, 0)
+
         function trySetPosition(posNewX, posNewY)
         {
+            origin = base.mapToItem(null, 0, 0);
             var margin = UM.Theme.getSize("narrow_margin");
             var minPt = base.mapFromItem(null, margin.width, margin.height);
             var maxPt = base.mapFromItem(null,
                 CuraApplication.appWidth() - (contentContainer.width + margin.width),
-                CuraApplication.appHeight() - (contentContainer.height + margin.height));
+                CuraApplication.appHeight() - base.bottomInset - (contentContainer.height + margin.height));
             var initialY = background.height + base.popupOffset + margin.height;
 
             contentContainer.x = Math.max(minPt.x, Math.min(maxPt.x, posNewX));
