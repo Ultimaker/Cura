@@ -127,6 +127,22 @@ class TestComputeDisallowedAreasStatic:
         build_volume._global_container_stack = mocked_stack
         assert build_volume._computeDisallowedAreasStatic(0, []) == {}
 
+    def test_machineAreasVisibleWithoutUsedExtruders(self, build_volume: BuildVolume):
+        stack = MagicMock()
+        stack.getProperty.side_effect = self.getPropertySideEffect
+        build_volume._global_container_stack = stack
+
+        with patch("cura.BuildVolume.ExtruderManager.getInstance") as manager:
+            manager.return_value.getUsedExtruderStacks.return_value = []
+            build_volume._updateDisallowedAreas()
+
+        mesh = build_volume._buildDisallowedAreaMesh(-200, 200, 0, 250, -125, 125, 0.1)
+        assert mesh is not None
+        expected = self.setting_property_dict["machine_disallowed_areas"]["value"][0]
+        assert set(map(tuple, mesh.getVertices()[:, [0, 2]])) == set(map(tuple, expected))
+        assert build_volume.getDisallowedAreas() == []
+        assert build_volume._disallowed_area_size == 0
+
     def test_computeDisalowedAreasStaticSingleExtruder(self, build_volume: BuildVolume):
         mocked_stack = MagicMock()
         mocked_stack.getProperty = MagicMock(side_effect=self.getPropertySideEffect)
