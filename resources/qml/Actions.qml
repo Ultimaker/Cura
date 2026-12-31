@@ -544,6 +544,7 @@ Item
     {
         id: showProfileFolderAction
         text: catalog.i18nc("@action:inmenu menubar:help","Show Configuration Folder")
+        onTriggered: CuraActions.showConfigurationFolder()
     }
 
     Action
