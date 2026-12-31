@@ -2378,7 +2378,7 @@ msgstr ""
 
 msgctxt "@action:inmenu menubar:view"
 msgid "Left Side View"
-msgstr "Pohled z pravé strany"
+msgstr "Pohled z levé strany"
 
 msgctxt "@info:tooltip"
 msgid "Left View"
