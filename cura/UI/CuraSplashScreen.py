@@ -6,6 +6,8 @@ from PyQt6.QtCore import Qt, QCoreApplication, QTimer
 from PyQt6.QtGui import QPixmap, QColor, QFont, QPen, QPainter
 from PyQt6.QtWidgets import QSplashScreen
 
+from UM.i18n import i18nCatalog
+from UM.Platform import Platform
 from UM.Resources import Resources
 from UM.Application import Application
 from cura import ApplicationMetadata
@@ -29,6 +31,7 @@ class CuraSplashScreen(QSplashScreen):
         self.setPixmap(splash_image)
 
         self._current_message = ""
+        self._recovery_hint = i18nCatalog("cura").i18nc("@info", "Hold Shift for window recovery") if Platform.isWindows() else ""
 
         self._loading_image_rotation_angle = 0
 
@@ -98,6 +101,9 @@ class CuraSplashScreen(QSplashScreen):
             painter.drawText(70, 308, 170, 48,
                              Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap,
                              self._current_message)
+
+            if self._recovery_hint:
+                painter.drawText(40, 353, 315, 24, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._recovery_hint)
 
         painter.restore()
         super().drawContents(painter)
