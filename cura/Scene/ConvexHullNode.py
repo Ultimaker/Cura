@@ -82,7 +82,19 @@ class ConvexHullNode(SceneNode):
     def getWatchedNode(self):
         return self._node
 
+    def _isWatchedNodeInScene(self) -> bool:
+        """Returns True if the watched node is somewhere below the parent of this node, which is the scene root."""
+
+        node = self._node  # type: Optional[SceneNode]
+        while node is not None and node is not self.getParent():
+            node = node.getParent()
+        return node is not None
+
     def render(self, renderer):
+        # The shadow isn't a child of its model, so it stays in the scene for a moment after the model is removed.
+        if not self._isWatchedNodeInScene():
+            return True
+
         if not ConvexHullNode.shader:
             ConvexHullNode.shader = OpenGL.getInstance().createShaderProgram(Resources.getPath(Resources.Shaders, "transparent_object.shader"))
             ConvexHullNode.shader.setUniformValue("u_diffuseColor", self._color)
