@@ -1,7 +1,7 @@
 # Cura is released under the terms of the LGPLv3 or higher.
 
 from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtWidgets import QCheckBox, QMessageBox
+from PyQt6.QtWidgets import QMessageBox
 
 from UM.i18n import i18nCatalog
 from UM.Qt.Bindings.MainWindow import MainWindow
@@ -36,65 +36,56 @@ def _isNahimicRunning() -> bool:
         services.CloseServiceHandle(manager)
 
 
-def offerWindowRecovery(app: QtApplication) -> None:
-    """Offer recovery before QML creates the main window at its saved position."""
-    primary = app.primaryScreen()
-    if primary is None:
-        return
-
-    manual = bool(app.queryKeyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
-    if not manual and len(app.screens()) < 2:
-        return
-
-    preferences = app.getPreferences()
-    preferences.addPreference("cura/offer_nahimic_recovery", True)
-    if not manual and not preferences.getValue("cura/offer_nahimic_recovery"):
-        return
-
-    # Register the same defaults as MainWindow so that a partially saved layout also works.
-    preferences.addPreference("general/window_left", MainWindow.DEFAULT_WINDOW_LEFT)
-    preferences.addPreference("general/window_top", MainWindow.DEFAULT_WINDOW_TOP)
-    preferences.addPreference("general/window_width", MainWindow.DEFAULT_WINDOW_WIDTH)
-    preferences.addPreference("general/window_height", MainWindow.DEFAULT_WINDOW_HEIGHT)
-    preferences.addPreference("general/window_state", Qt.WindowState.WindowNoState.value)
-    preferences.addPreference("general/restore_window_geometry", True)
-
-    if manual:
-        reason = catalog.i18nc("@info", "This resets the window size and position. Your printers and profiles will stay the same.")
-    else:
-        if not preferences.getValue("general/restore_window_geometry"):
-            return
-        saved = QRect(int(preferences.getValue("general/window_left")), int(preferences.getValue("general/window_top")),
-                      int(preferences.getValue("general/window_width")), int(preferences.getValue("general/window_height")))
-        screen = app.screenAt(saved.center())
-        if screen is None or screen == primary or not _isNahimicRunning():
-            return
-        reason = catalog.i18nc("@info", "Nahimic is running. Cura may freeze when reopening on a secondary monitor.")
-
+def _confirmReset(app: QtApplication) -> bool:
     dialog = QMessageBox(app.splash)
     dialog.setWindowTitle(catalog.i18nc("@title:window", "Window Recovery"))
     dialog.setText(catalog.i18nc("@info", "Open Cura on the primary monitor?"))
-    dialog.setInformativeText(reason)
+    dialog.setInformativeText(catalog.i18nc("@info", "This resets the window size and position. Your printers and profiles will stay the same."))
     dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
     dialog.button(QMessageBox.StandardButton.Yes).setText(catalog.i18nc("@action:button", "Reset Window"))
     dialog.button(QMessageBox.StandardButton.No).setText(catalog.i18nc("@action:button", "Keep Position"))
-    if not manual:
-        manual_only = QCheckBox(catalog.i18nc("@option:check", "Only ask when I hold Shift at startup"), dialog)
-        dialog.setCheckBox(manual_only)
+    return dialog.exec() == QMessageBox.StandardButton.Yes
 
-    answer = dialog.exec()
-    if not manual and manual_only.isChecked():
-        preferences.setValue("cura/offer_nahimic_recovery", False)
-    if answer != QMessageBox.StandardButton.Yes:
+
+def prepareWindowForStartup(app: QtApplication) -> None:
+    """Adjust the restored window before Qt shows it and initializes the scene graph."""
+    window = app.getMainWindow()
+    primary = app.primaryScreen()
+    if window is None or primary is None:
         return
 
-    # Leave space for the title bar and frame on smaller screens.
     available = primary.availableGeometry()
-    window = QRect(0, 0, min(MainWindow.DEFAULT_WINDOW_WIDTH, available.width() * 9 // 10),
-                   min(MainWindow.DEFAULT_WINDOW_HEIGHT, available.height() * 9 // 10))
-    window.moveCenter(available.center())
-    preferences.setValue("general/window_left", window.x())
-    preferences.setValue("general/window_top", window.y())
-    preferences.setValue("general/window_width", window.width())
-    preferences.setValue("general/window_height", window.height())
-    preferences.setValue("general/window_state", Qt.WindowState.WindowNoState.value)
+    if app.queryKeyboardModifiers() & Qt.KeyboardModifier.ShiftModifier and _confirmReset(app):
+        # Leave space for the title bar and frame on smaller screens.
+        bounds = QRect(0, 0, min(MainWindow.DEFAULT_WINDOW_WIDTH, available.width() * 9 // 10),
+                       min(MainWindow.DEFAULT_WINDOW_HEIGHT, available.height() * 9 // 10))
+        bounds.moveCenter(available.center())
+        window.setWindowState(Qt.WindowState.WindowNoState)
+        window.setGeometry(bounds)
+        return
+
+    saved = window.geometry()
+    target = app.screenAt(saved.center())
+    if target is None or target == primary or not _isNahimicRunning():
+        return
+
+    # With Nahimic, creating the OpenGL surface on a secondary monitor can hang
+    # before the first frame. Moving an already rendering window there works.
+    maximized = window.windowState() == Qt.WindowState.WindowMaximized
+    initial = QRect(saved)
+    initial.setSize(saved.size().boundedTo(available.size()))
+    initial.moveCenter(available.center())
+    window.setGeometry(initial)
+
+    def restorePosition() -> None:
+        if app.screenAt(saved.center()) != target:
+            return
+        if maximized:
+            window.showNormal()
+        window.setGeometry(saved)
+        if maximized:
+            window.showMaximized()
+
+    # Move on the GUI thread after presentation, outside the render callback.
+    connection = Qt.ConnectionType(Qt.ConnectionType.QueuedConnection.value | Qt.ConnectionType.SingleShotConnection.value)
+    window.frameSwapped.connect(restorePosition, type = connection)
