@@ -1,12 +1,14 @@
 # Copyright (c) 2023 UltiMaker
 # Cura is released under the terms of the LGPLv3 or higher.
 import enum
+import io
 import os
 import re
 import sys
 import tempfile
 import time
 import platform
+from configparser import ConfigParser, Error as ConfigParserError
 from pathlib import Path
 from typing import cast, TYPE_CHECKING, Optional, Callable, List, Any, Dict
 
@@ -39,6 +41,7 @@ from UM.Preferences import Preferences
 from UM.Qt.Bindings.FileProviderModel import FileProviderModel
 from UM.Qt.QtApplication import QtApplication  # The class we're inheriting from.
 from UM.Resources import Resources
+from UM.SaveFile import SaveFile
 from UM.Scene.Camera import Camera
 from UM.Scene.GroupDecorator import GroupDecorator
 from UM.Scene.Iterator.DepthFirstIterator import DepthFirstIterator
@@ -137,6 +140,43 @@ if TYPE_CHECKING:
     from UM.Settings.EmptyInstanceContainer import EmptyInstanceContainer
 
 numpy.seterr(all = "ignore")
+
+
+def _getPreferencesSnapshot(preferences: Preferences) -> ConfigParser:
+    # Use Uranium's serialization so defaults, including deliberate resets, are omitted consistently.
+    stream = io.StringIO()
+    preferences.writeToFile(stream)
+    snapshot = ConfigParser(interpolation = None)
+    snapshot.read_string(stream.getvalue())
+    return snapshot
+
+
+def _mergePreferences(filename: str, previous: ConfigParser, current: ConfigParser) -> ConfigParser:
+    saved = ConfigParser(interpolation = None)
+    try:
+        with open(filename, encoding = "utf-8") as stream:
+            saved.read_file(stream)
+    except FileNotFoundError:
+        return current
+
+    if saved.get("general", "version", fallback = None) != str(Preferences.Version):
+        return current
+
+    # Leave other instances' edits alone, even when our local value is still the default.
+    for group in current.sections():
+        old_values = previous[group] if group in previous else {}
+        if group not in saved:
+            saved[group] = {}
+        for key in old_values.keys() | current[group].keys():
+            value = current[group].get(key)
+            if value == old_values.get(key):
+                continue
+            if value is None:
+                saved.remove_option(group, key)
+            else:
+                saved[group][key] = value
+    return saved
+
 
 class CuraApplication(QtApplication):
     # SettingVersion represents the set of settings available in the machine/extruder definitions.
@@ -269,6 +309,7 @@ class CuraApplication(QtApplication):
         # Backups
         self._auto_save = None  # type: Optional[AutoSave]
         self._enable_save = True
+        self._last_preferences: Optional[ConfigParser] = None
 
         self._container_registry_class = CuraContainerRegistry
         # Redefined here in order to please the typing.
@@ -566,6 +607,7 @@ class CuraApplication(QtApplication):
         # Plugins need to be set here, since in the super the check is done if they are actually loaded.
 
         super().startSplashWindowPhase()
+        self._last_preferences = _getPreferencesSnapshot(self._preferences)
 
         # On macOS the .app bundle's CFBundleIconFile owns the dock icon; overriding it at runtime
         # causes the dock to show the PNG instead of the properly-sized .icns.
@@ -829,6 +871,26 @@ class CuraApplication(QtApplication):
             return
         ContainerRegistry.getInstance().saveDirtyContainers()
         self.savePreferences()
+
+    @override(Application)
+    def savePreferences(self) -> None:
+        # Backups disable normal saving and explicitly write a complete, redacted snapshot.
+        if not self._enable_save or self._last_preferences is None or not self._preferences_filename:
+            super().savePreferences()
+            return
+
+        try:
+            current = _getPreferencesSnapshot(self._preferences)
+            # Keep the read and write under the same lock as other configuration changes.
+            with self._container_registry.lockFile():
+                saved = _mergePreferences(self._preferences_filename, self._last_preferences, current)
+                with SaveFile(self._preferences_filename, "wt") as stream:
+                    saved.write(stream)
+
+            # Remember only our own state. A later autosave must not undo changes we just preserved.
+            self._last_preferences = current
+        except (OSError, ConfigParserError, UnicodeError):
+            Logger.logException("e", "Failed to save preferences")
 
     def saveStack(self, stack):
         if not self._enable_save:
