@@ -1038,7 +1038,12 @@ class CuraApplication(QtApplication):
         self.setMainQml(Resources.getPath(self.ResourceTypes.QmlFiles, "Cura.qml"))
         self._qml_import_paths.append(Resources.getPath(self.ResourceTypes.QmlFiles))
         self._setLoadingHint(self._i18n_catalog.i18nc("@info:progress", "Initializing engine..."))
+        if Platform.isWindows():
+            from cura.UI.WindowRecovery import confirmWindowReset, prepareWindowForStartup
+            reset_window = confirmWindowReset(self)  # Has to happen before the QML is loaded.
         self.initializeEngine()
+        if Platform.isWindows():
+            prepareWindowForStartup(self, reset_window)
         self.getTheme().setCheckIfTrusted(ApplicationMetadata.IsEnterpriseVersion)
 
         # Initialize UI state
