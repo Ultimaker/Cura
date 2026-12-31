@@ -20,6 +20,8 @@ class PerObjectContainerStack(CuraContainerStack):
     def getProperty(self, key: str, property_name: str, context: Optional[PropertyEvaluationContext] = None) -> Any:
         if context is None:
             context = PropertyEvaluationContext()
+        # Formulas that ask for the value in an extruder should also use the values set on this object.
+        context.context.setdefault("override_operators", {"extruderValue": self._getValueInExtruder})
         context.pushContainer(self)
 
         global_stack = Application.getInstance().getGlobalContainerStack()
@@ -59,6 +61,16 @@ class PerObjectContainerStack(CuraContainerStack):
         result = super().getProperty(key, property_name, context)
         context.popContainer()
         return result
+
+    def _getValueInExtruder(self, extruder_position: int, property_key: str) -> Any:
+        """Replaces ``extruderValue`` in formulas that are evaluated for this object.
+
+        A value that the user set on this object applies to all extruders, just like in ``getProperty``.
+        """
+
+        if self.getContainer(0).getProperty(property_key, "state") == InstanceState.User:
+            return self.getProperty(property_key, "value")
+        return Application.getInstance().getCuraFormulaFunctions().getValueInExtruder(extruder_position, property_key)
 
     @override(CuraContainerStack)
     def setNextStack(self, stack: CuraContainerStack) -> None:
