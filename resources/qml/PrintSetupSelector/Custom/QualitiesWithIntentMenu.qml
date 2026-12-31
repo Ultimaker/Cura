@@ -2,6 +2,7 @@
 // Cura is released under the terms of the LGPLv3 or higher.
 
 import QtQuick 2.10
+import QtQuick.Window 2.2
 import QtQuick.Controls 2.3
 
 import UM 1.5 as UM
@@ -46,7 +47,19 @@ Popup
             id: qualityListScrollView
             property real maximumHeight: screenScaleFactor * 400
             contentHeight: dataColumn.height
-            height: Math.min(contentHeight, maximumHeight)
+            height:
+            {
+                const preferredHeight = Math.min(contentHeight, maximumHeight)
+                if (!popup.visible)
+                {
+                    return preferredHeight
+                }
+
+                // Only the list scrolls. Reserve space below it for Manage Profiles.
+                const listTop = popup.parent.mapToItem(null, 0, popup.y).y + popup.topPadding
+                const footerHeight = separator.height + manageProfilesButton.height + spacer.height
+                return Math.min(preferredHeight, Math.max(0, Window.height - listTop - footerHeight))
+            }
             width: parent.width
 
             clip: true
@@ -217,6 +230,7 @@ Popup
 
         Rectangle
         {
+            id: separator
             height: UM.Theme.getSize("default_lining").height
             anchors.left: parent.left
             anchors.right: parent.right
@@ -264,9 +278,9 @@ Popup
                 Cura.Actions.manageProfiles.trigger()
             }
         }
-        // spacer
         Item
         {
+            id: spacer
             width: 2
             height: UM.Theme.getSize("default_radius").width
         }
