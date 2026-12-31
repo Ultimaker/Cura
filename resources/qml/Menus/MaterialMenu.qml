@@ -88,7 +88,7 @@ Cura.Menu
             }
             onObjectAdded: function(index, object) {
                 genericMenu.insertItem(index, object);
-                if (Qt.platform.os == "osx") object.text += " ";
+                if (Qt.platform.os == "osx") object.textChanged();
             }
             onObjectRemoved: function(index, object) { genericMenu.removeItem(object); }
         }
