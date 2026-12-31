@@ -18,6 +18,7 @@ Cura.Menu
 
     // Selection-related actions.
     Cura.MenuItem { action: Cura.Actions.centerSelection; }
+    Cura.MenuItem { action: Cura.Actions.centerSelectionInPrintableArea; }
     Cura.MenuItem { action: Cura.Actions.deleteSelection; }
     Cura.MenuItem { action: Cura.Actions.copy; }
     Cura.MenuItem { action: Cura.Actions.paste; }

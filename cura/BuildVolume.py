@@ -4,7 +4,7 @@
 import numpy
 import math
 
-from typing import List, Optional, TYPE_CHECKING, Any, Set, cast, Iterable, Dict
+from typing import List, Optional, TYPE_CHECKING, Any, Set, cast, Iterable, Dict, Tuple
 
 from UM.Logger import Logger
 from UM.Mesh.MeshData import MeshData
@@ -252,6 +252,56 @@ class BuildVolume(SceneNode):
 
     def setDisallowedAreas(self, areas: List[Polygon]):
         self._disallowed_areas = areas
+
+    def getPrintableAreaBounds(self) -> Tuple[float, float, float, float]:
+        """Get the bounding rectangle of the area of the build plate where models can be placed.
+
+        This is the build plate, shrunk by any disallowed areas that cut off a whole side of it. For example, printers
+        that can only reach a part of the build plate with the currently used extruders have a lopsided printable area.
+
+        :return: A tuple (min_x, max_x, min_z, max_z) in scene coordinates.
+        """
+
+        min_x = -self._width / 2
+        max_x = self._width / 2
+        min_z = -self._depth / 2
+        max_z = self._depth / 2
+        tolerance = 0.5  # Disallowed areas that are almost flush with the plate's edge are considered to span it.
+
+        # Shrinking one side may cause another area to span the new, smaller rectangle, so repeat until stable.
+        changed = True
+        while changed:
+            changed = False
+            for area in self._disallowed_areas:
+                points = area.getPoints()
+                if points is None or len(points) < 3:
+                    continue
+                area_min_x, area_min_z = points.min(axis = 0)
+                area_max_x, area_max_z = points.max(axis = 0)
+
+                spans_x = area_min_x <= min_x + tolerance and area_max_x >= max_x - tolerance
+                spans_z = area_min_z <= min_z + tolerance and area_max_z >= max_z - tolerance
+                if spans_x == spans_z:  # Either an obstacle in the middle of the plate, or one blocking everything.
+                    continue
+
+                if spans_z:
+                    if area_max_x < max_x and area_min_x <= min_x + tolerance and area_max_x > min_x:
+                        min_x = float(area_max_x)  # Cuts off the left side.
+                        changed = True
+                    elif area_min_x > min_x and area_max_x >= max_x - tolerance and area_min_x < max_x:
+                        max_x = float(area_min_x)  # Cuts off the right side.
+                        changed = True
+                else:
+                    if area_max_z < max_z and area_min_z <= min_z + tolerance and area_max_z > min_z:
+                        min_z = float(area_max_z)  # Cuts off the near side.
+                        changed = True
+                    elif area_min_z > min_z and area_max_z >= max_z - tolerance and area_min_z < max_z:
+                        max_z = float(area_min_z)  # Cuts off the far side.
+                        changed = True
+
+        if min_x >= max_x or min_z >= max_z:  # The disallowed areas leave nothing; fall back to the entire plate.
+            return -self._width / 2, self._width / 2, -self._depth / 2, self._depth / 2
+        return min_x, max_x, min_z, max_z
 
     def render(self, renderer):
         if not self.getMeshData() or not self.isVisible():
