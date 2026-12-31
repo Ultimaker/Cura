@@ -8,22 +8,19 @@ import subprocess
 import os
 
 import plistlib
+from xml.parsers.expat import ExpatError
 
 
 class OSXRemovableDrivePlugin(RemovableDrivePlugin.RemovableDrivePlugin):
     """Support for removable devices on Mac OSX"""
 
     def checkRemovableDrives(self):
-        drives = {}
-        p = subprocess.Popen(["system_profiler", "SPUSBDataType", "-xml"], stdout = subprocess.PIPE, stderr = subprocess.PIPE)
-        plist = plistlib.loads(p.communicate()[0])
+        usb = self._readPlist(["system_profiler", "SPUSBDataType", "-xml"]) or []
+        cards = self._readPlist(["system_profiler", "SPCardReaderDataType", "-xml"]) or []
 
-        result = self._recursiveSearch(plist, "removable_media")
-
-        p = subprocess.Popen(["system_profiler", "SPCardReaderDataType", "-xml"], stdout=subprocess.PIPE, stderr = subprocess.PIPE)
-        plist = plistlib.loads(p.communicate()[0])
-
-        result.extend(self._recursiveSearch(plist, "removable_media"))
+        # On macOS Tahoe and later the legacy USB report succeeds without returning any items.
+        drives = {} if any(report.get("_items") for report in usb) else self._getUSBVolumes()
+        result = self._recursiveSearch(usb + cards, "removable_media")
 
         for drive in result:
             # Ignore everything not explicitly marked as removable
@@ -58,6 +55,33 @@ class OSXRemovableDrivePlugin(RemovableDrivePlugin.RemovableDrivePlugin):
             return False
         else:
             return True
+
+    def _getUSBVolumes(self):
+        drives = {}
+        disks = self._readPlist(["diskutil", "list", "-plist", "external", "physical"]) or {}
+        for disk in disks.get("AllDisksAndPartitions", []):
+            # A USB stick can have a filesystem directly on the disk or on a partition.
+            for volume in [disk, *disk.get("Partitions", [])]:
+                if not volume.get("MountPoint"):
+                    continue
+
+                info = self._readPlist(["diskutil", "info", "-plist", volume["DeviceIdentifier"]])
+                if not info or info.get("BusProtocol") != "USB" or not info.get("RemovableMedia"):
+                    continue
+
+                mount_point = info.get("MountPoint")
+                if mount_point and info.get("WritableVolume"):
+                    drives[mount_point] = info.get("VolumeName") or os.path.basename(mount_point)
+
+        return drives
+
+    @staticmethod
+    def _readPlist(command):
+        try:
+            return plistlib.loads(subprocess.check_output(command, stderr = subprocess.DEVNULL, timeout = 5))
+        except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException, ExpatError):
+            # A drive can disappear between listing the disks and querying the volume.
+            return None
 
     # Recursively search for key in a plist parsed by plistlib
     def _recursiveSearch(self, plist, key):
