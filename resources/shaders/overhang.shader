@@ -55,8 +55,12 @@ fragment =
         highp float NdotL = clamp(abs(dot(normal, lightDir)), 0.0, 1.0);
         finalColor += (NdotL * u_diffuseColor);
 
-        // Let dark materials shade from black up to their existing fully lit color.
-        float brightness = max(u_diffuseColor.r, max(u_diffuseColor.g, u_diffuseColor.b));
+        // Use the sRGB gray with the same relative luminance as the material.
+        vec3 rgb = u_diffuseColor.rgb;
+        vec3 linear_rgb = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, rgb));
+        float luminance = dot(linear_rgb, vec3(0.2126, 0.7152, 0.0722));
+        float brightness = luminance <= 0.0031308 ? 12.92 * luminance : 1.055 * pow(luminance, 1.0 / 2.4) - 0.055;
+        // Keep fully lit faces unchanged and darken the faces turned away from the light.
         finalColor.rgb -= (1.0 - NdotL) * max(u_ambientColor.rgb - brightness, 0.0);
 
         // Specular Component
@@ -137,8 +141,12 @@ fragment41core =
         highp float NdotL = clamp(abs(dot(normal, lightDir)), 0.0, 1.0);
         finalColor += (NdotL * u_diffuseColor);
 
-        // Let dark materials shade from black up to their existing fully lit color.
-        float brightness = max(u_diffuseColor.r, max(u_diffuseColor.g, u_diffuseColor.b));
+        // Use the sRGB gray with the same relative luminance as the material.
+        vec3 rgb = u_diffuseColor.rgb;
+        vec3 linear_rgb = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, rgb));
+        float luminance = dot(linear_rgb, vec3(0.2126, 0.7152, 0.0722));
+        float brightness = luminance <= 0.0031308 ? 12.92 * luminance : 1.055 * pow(luminance, 1.0 / 2.4) - 0.055;
+        // Keep fully lit faces unchanged and darken the faces turned away from the light.
         finalColor.rgb -= (1.0 - NdotL) * max(u_ambientColor.rgb - brightness, 0.0);
 
         // Specular Component
