@@ -20,6 +20,7 @@ Item
 
     property var machineActionsModel: CuraApplication.getFirstStartMachineActionsModel()
     readonly property Item actionContent: machineActionsModel.currentItem.content || emptyItem
+    onActionContentChanged: base.resetScrollPosition()
 
     Component.onCompleted:
     {

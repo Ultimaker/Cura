@@ -19,6 +19,7 @@ Item
     property var goToUltimakerPrinter
 
     // Keep both headers and the printer details accessible even when the list has to scroll.
+    // The drop-downs only include their header in their implicit height, so add the details here.
     implicitHeight: printerLists.y + printerLists.implicitHeight + printerLists.anchors.bottomMargin + backButton.height
                     + (addLocalPrinterDropDown.contentItem ? addLocalPrinterDropDown.contentItem.implicitHeight : 0)
 

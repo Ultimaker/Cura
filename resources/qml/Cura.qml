@@ -24,7 +24,7 @@ UM.MainWindow
     }
 
     // Use the work area of the window's monitor, excluding panels and taskbars.
-    property QtObject windowScreen: CuraApplication.primaryScreen
+    property QtObject windowScreen: null
     onScreenChanged: (screen) => windowScreen = screen
     readonly property rect workArea: windowScreen ? windowScreen.availableGeometry : Qt.rect(x, y, width, height)
 
@@ -107,6 +107,9 @@ UM.MainWindow
 
     Component.onCompleted:
     {
+        // The window is created on the primary monitor. Don't bind to it, because another monitor can become the primary
+        // one while the window stays where it is. onScreenChanged handles moves to another monitor.
+        windowScreen = CuraApplication.primaryScreen
         CuraApplication.setMinimumWindowSize(UM.Theme.getSize("window_minimum_size"))
         CuraApplication.purgeWindows()
     }
