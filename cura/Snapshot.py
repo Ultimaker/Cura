@@ -38,11 +38,15 @@ class Snapshot:
 
     @staticmethod
     def getImageBoundaries(image: QImage):
-        nonzero_pixels = Snapshot.getNonZeroPixels(image)
-        min_y, min_x, min_a_ = numpy.amin(nonzero_pixels, axis=1)  # type: ignore
-        max_y, max_x, max_a_ = numpy.amax(nonzero_pixels, axis=1)  # type: ignore
-
-        return min_x, max_x, min_y, max_y
+        # Each framebuffer pixel is four bytes. Test all channels together without
+        # allocating coordinates for every non-zero channel in the full image.
+        data = image.constBits().asarray(image.sizeInBytes())
+        pixels = numpy.frombuffer(data, dtype=numpy.uint32).reshape(image.height(), image.width())
+        rows = numpy.flatnonzero(pixels.any(axis=1))
+        if not rows.size:
+            raise ValueError("Empty snapshot")
+        columns = numpy.flatnonzero(pixels.any(axis=0))
+        return columns[0], columns[-1], rows[0], rows[-1]
 
     @staticmethod
     def isometricSnapshot(width: int = DEFAULT_WIDTH_HEIGHT, height: int = DEFAULT_WIDTH_HEIGHT, *, node: Optional[SceneNode] = None) -> Optional[QImage]:
@@ -157,7 +161,6 @@ class Snapshot:
         preview_pass = PreviewPass(render_width, render_height)
 
         root = scene.getRoot()
-        camera = Camera("snapshot", root)
 
         # determine zoom and look at
         bbox = Snapshot.nodeBounds(root)
@@ -166,6 +169,8 @@ class Snapshot:
             Logger.log("w", "Unable to create snapshot as we seem to have an empty buildplate")
             return None
 
+        # PreviewPass uses the camera directly. Attaching it to the scene would retain it after every slice.
+        camera = Camera("snapshot")
         look_at = bbox.center
         # guessed size so the objects are hopefully big
         size = max(bbox.width, bbox.height, bbox.depth * 0.5)
