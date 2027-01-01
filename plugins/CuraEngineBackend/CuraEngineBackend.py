@@ -187,9 +187,7 @@ class CuraEngineBackend(QObject, Backend):
 
         self._use_timer: bool = False
 
-        # When you update a setting and other settings get changed through inheritance, many propertyChanged
-        # signals are fired. This timer will group them up, and only slice for the last setting changed signal.
-        # TODO: Properly group propertyChanged signals by whether they are triggered by the same user interaction.
+        self._slice_invalidated_for_settings = False
         self._change_timer: QTimer = QTimer()
         self._change_timer.setSingleShot(True)
         self._change_timer.setInterval(500)
@@ -785,13 +783,13 @@ class CuraEngineBackend(QObject, Backend):
             if build_plate_number not in self._build_plates_to_be_sliced:
                 self._build_plates_to_be_sliced.append(build_plate_number)
 
-    def needsSlicing(self) -> None:
-        """Convenient function: mark everything to slice, emit state and clear layer data"""
+    def needsSlicing(self) -> bool:
+        """Mark all plates for slicing and return whether the scene had a sliceable object."""
 
         # CURA-6604: If there's no slicable object, do not (try to) trigger slice, which will clear all the current
         # gcode. This can break Gcode file loading if it tries to remove it afterwards.
         if not self.hasSlicableObject():
-            return
+            return False
         self.determineAutoSlicing()
         self.stopSlicing()
         self.markSliceAll()
@@ -799,6 +797,7 @@ class CuraEngineBackend(QObject, Backend):
         if not self._use_timer:
             # With manually having to slice, we want to clear the old invalid layer data.
             self._clearLayerData()
+        return True
 
     def _onSettingChanged(self, instance: SettingInstance, property: str) -> None:
         """A setting has changed, so check if we must reslice.
@@ -807,12 +806,23 @@ class CuraEngineBackend(QObject, Backend):
         :param property: The property of the setting instance that has changed.
         """
         if property == "value":  # Only re-slice if the value has changed.
-            self.needsSlicing()
-            self._onChanged()
+            self.onSettingValueChanged()
 
         elif property == "validationState":
             if self._use_timer:
                 self._change_timer.stop()
+
+    def onSettingValueChanged(self) -> None:
+        # Global, extruder and per-object stacks queue separate notifications for inherited values.
+        # Cancel immediately, but only invalidate once per batch unless a new slice has started.
+        if not self._slice_invalidated_for_settings or self._slicing:
+            self._slice_invalidated_for_settings = self.needsSlicing()
+            if self._slice_invalidated_for_settings:
+                CuraApplication.getInstance().callLater(self._resetSettingsInvalidation)
+        self._invokeSlice()
+
+    def _resetSettingsInvalidation(self) -> None:
+        self._slice_invalidated_for_settings = False
 
     def _onStackErrorCheckFinished(self) -> None:
         self.determineAutoSlicing()
@@ -820,7 +830,6 @@ class CuraEngineBackend(QObject, Backend):
             return
 
         if not self._slicing and self._build_plates_to_be_sliced:
-            self.needsSlicing()
             self._onChanged()
 
     def _onLayerMessage(self, message: Arcus.PythonMessage) -> None:
@@ -939,17 +948,7 @@ class CuraEngineBackend(QObject, Backend):
         """
 
         self.needsSlicing()
-        if self._use_timer:
-            # if the error check is scheduled, wait for the error check finish signal to trigger auto-slice,
-            # otherwise business as usual
-            if self._machine_error_checker is None:
-                self._change_timer.stop()
-                return
-
-            if self._machine_error_checker.needToWaitForResult:
-                self._change_timer.stop()
-            else:
-                self._change_timer.start()
+        self._invokeSlice()
 
     def _onPrintTimeMaterialEstimates(self, message: Arcus.PythonMessage) -> None:
         """Called when a print time message is received from the engine.

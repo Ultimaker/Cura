@@ -44,6 +44,7 @@ class SettingOverrideDecorator(SceneNodeDecorator):
         self._stack.userChanges = user_container
         self._extruder_stack = ExtruderManager.getInstance().getExtruderStack(0).getId()
 
+        self._mesh_type_initialized = False
         self._is_non_printing_mesh = False
         self._is_non_thumbnail_visible_mesh = False
         self._is_support_mesh = False
@@ -151,11 +152,12 @@ class SettingOverrideDecorator(SceneNodeDecorator):
         return any(bool(self._stack.getProperty(setting, "value")) for setting in self._non_thumbnail_visible_settings)
 
     def _onSettingChanged(self, setting_key, property_name): # Reminder: 'property' is a built-in function
-        # We're only interested in a few settings and only if it's value changed.
         if property_name == "value":
-            # Trigger slice/need slicing if the value has changed.
-            self._is_non_printing_mesh = self._evaluateIsNonPrintingMesh()
-            self._is_non_thumbnail_visible_mesh = self._evaluateIsNonThumbnailVisibleMesh()
+            # A copied stack may already contain overrides before its first notification.
+            if not self._mesh_type_initialized or setting_key in self._non_thumbnail_visible_settings:
+                self._is_non_printing_mesh = self._evaluateIsNonPrintingMesh()
+                self._is_non_thumbnail_visible_mesh = self._evaluateIsNonThumbnailVisibleMesh()
+                self._mesh_type_initialized = True
 
             if setting_key == "anti_overhang_mesh":
                 self._is_anti_overhang_mesh = self._evaluateAntiOverhangMesh()
@@ -166,8 +168,8 @@ class SettingOverrideDecorator(SceneNodeDecorator):
             elif setting_key == "infill_mesh":
                 self._is_infill_mesh = self._evaluateInfillMesh()
 
-            Application.getInstance().getBackend().needsSlicing()
-            Application.getInstance().getBackend().tickle()
+            # Even an ordinary override or removal of the last override requires a new slice.
+            Application.getInstance().getBackend().onSettingValueChanged()
 
     def _updateNextStack(self):
         """Makes sure that the stack upon which the container stack is placed is

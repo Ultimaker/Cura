@@ -35,7 +35,7 @@ def test_onSettingValueChanged(setting_override_decorator):
         setting_override_decorator._onSettingChanged("blarg", "value")
 
     # Once we set a setting value, it should trigger again.
-    assert application.getBackend().needsSlicing.call_count == 2
+    application.getBackend().onSettingValueChanged.assert_called_once_with()
 
 
 def test_onSettingEnableChanged(setting_override_decorator):
@@ -46,6 +46,30 @@ def test_onSettingEnableChanged(setting_override_decorator):
 
     # Once we set a property that is not a value, no re-slice should happen.
     assert application.getBackend().needsSlicing.call_count == 1
+    application.getBackend().onSettingValueChanged.assert_not_called()
+
+
+@pytest.mark.parametrize("key, non_printing", [
+    ("support_mesh", False),
+    ("cutting_mesh", True),
+    ("infill_mesh", True),
+    ("anti_overhang_mesh", True)
+])
+def test_removeLastOverride(setting_override_decorator, key, non_printing):
+    decorator = setting_override_decorator
+    values = {key: True}
+    with patch("UM.Application.Application.getInstance", return_value = application), \
+            patch.object(decorator.getStack(), "getProperty", side_effect = lambda name, prop: values.get(name)):
+        # A copied stack can already have a modifier when the first inherited value arrives.
+        decorator._onSettingChanged("infill_sparse_density", "value")
+        assert decorator.isNonPrintingMesh() == non_printing
+        assert decorator.isNonThumbnailVisibleMesh()
+
+        values.clear()
+        decorator._onSettingChanged(key, "value")
+        assert not decorator.isNonPrintingMesh()
+        assert not decorator.isNonThumbnailVisibleMesh()
+        assert application.getBackend().onSettingValueChanged.call_count == 2
 
 
 def test_setActiveExtruder(setting_override_decorator):
