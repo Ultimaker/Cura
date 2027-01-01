@@ -20,8 +20,8 @@ UM.TooltipArea
 
     property int controlHeight: UM.Theme.getSize("setting_control").height
 
-    height: controlHeight
-    width: childrenRect.width
+    height: Math.max(controlHeight, fieldLabel.implicitHeight)
+    width: checkBox.x + checkBox.width
     text: tooltip
 
     property alias containerStackId: propertyProvider.containerStackId

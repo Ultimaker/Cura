@@ -42,10 +42,18 @@ Item
         id: wizardPanel
         UM.I18nCatalog { id: catalog; name: "cura" }
 
-        anchors.centerIn: parent
+        // The main window can extend beyond the desktop, even when maximized.
+        readonly property rect workArea: Window.window.workArea
+        readonly property real leftEdge: Math.max(0, workArea.x - Window.window.x)
+        readonly property real topEdge: Math.max(0, workArea.y - Window.window.y)
+        readonly property real rightEdge: Math.min(parent.width, workArea.x + workArea.width - Window.window.x)
+        readonly property real bottomEdge: Math.min(parent.height, workArea.y + workArea.height - Window.window.y)
 
-        width: UM.Theme.getSize("welcome_wizard_window").width
-        height: UM.Theme.getSize("welcome_wizard_window").height
+        x: Math.round((leftEdge + rightEdge - width) / 2)
+        y: Math.round((topEdge + bottomEdge - height) / 2)
+        readonly property size preferredSize: UM.Theme.getSize("welcome_wizard_window")
+        width: Math.min(Math.max(preferredSize.width, implicitWidth), Math.max(0, rightEdge - leftEdge))
+        height: Math.min(Math.max(preferredSize.height, implicitHeight), Math.max(0, bottomEdge - topEdge))
     }
 
     // Close this dialog when there's no more page to show

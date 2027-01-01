@@ -14,6 +14,8 @@ Item
 {
     UM.I18nCatalog { id: catalog; name: "cura" }
 
+    implicitHeight: disclaimerLineLabel.y + disclaimerLineLabel.height + UM.Theme.getSize("default_margin").height + agreeButton.height
+
     UM.Label
     {
         id: titleLabel

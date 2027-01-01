@@ -15,7 +15,12 @@ Item
 {
     UM.I18nCatalog { id: catalog; name: "cura" }
 
+    implicitWidth: actionContent.implicitWidth
+    implicitHeight: actionArea.y + actionContent.implicitHeight + actionArea.anchors.bottomMargin + nextButton.height
+
     property var machineActionsModel: CuraApplication.getFirstStartMachineActionsModel()
+    readonly property Item actionContent: machineActionsModel.currentItem.content || emptyItem
+    onActionContentChanged: base.resetScrollPosition()
 
     Component.onCompleted:
     {
@@ -49,6 +54,7 @@ Item
 
     Item
     {
+        id: actionArea
         anchors
         {
             top: titleLabel.bottom
@@ -59,7 +65,7 @@ Item
             right: parent.right
         }
 
-        data: machineActionsModel.currentItem.content == undefined ? emptyItem : machineActionsModel.currentItem.content
+        data: actionContent
     }
 
     // An empty item in case there's no currentItem.content to show

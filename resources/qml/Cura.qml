@@ -23,6 +23,11 @@ UM.MainWindow
         anchors.fill: parent
     }
 
+    // Use the work area of the window's monitor, excluding panels and taskbars.
+    property QtObject windowScreen: null
+    onScreenChanged: (screen) => windowScreen = screen
+    readonly property rect workArea: windowScreen ? windowScreen.availableGeometry : Qt.rect(x, y, width, height)
+
     // Cura application window title
     title:
     {
@@ -102,6 +107,9 @@ UM.MainWindow
 
     Component.onCompleted:
     {
+        // The window is created on the primary monitor. Don't bind to it, because another monitor can become the primary
+        // one while the window stays where it is. onScreenChanged handles moves to another monitor.
+        windowScreen = CuraApplication.primaryScreen
         CuraApplication.setMinimumWindowSize(UM.Theme.getSize("window_minimum_size"))
         CuraApplication.purgeWindows()
     }
@@ -885,11 +893,27 @@ UM.MainWindow
         Cura.WizardDialog
         {
             title: catalog.i18nc("@title:window", "Add Printer")
+            // Leave room for the native window frame. The wizard already has its own padding.
+            readonly property int preferredHeight: UM.Theme.getSize("modal_window_minimum").height
+            readonly property int frameMargin: UM.Theme.getSize("wide_margin").height
+            minimumWidth: Math.min(UM.Theme.getSize("modal_window_minimum").width, base.workArea.width)
+            minimumHeight: Math.min(preferredHeight, base.workArea.height - 2 * frameMargin)
+            margin: minimumHeight < preferredHeight ? 0 : UM.Theme.getSize("default_margin").width
             maximumWidth: Screen.width * 2
             maximumHeight: Screen.height * 2
             model: AddPrinterPagesModel{}
             progressBarVisible: false
             selfDestroy: true
+
+            Component.onCompleted:
+            {
+                // Centering on an oversized main window can still place buttons off screen.
+                if (height < preferredHeight || base.height > base.workArea.height)
+                {
+                    x = base.workArea.x + (base.workArea.width - width) / 2
+                    y = base.workArea.y + (base.workArea.height - height) / 2
+                }
+            }
 
             onVisibleChanged:
             {

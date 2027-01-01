@@ -15,6 +15,8 @@ Item
 {
     UM.I18nCatalog { id: catalog; name: "cura" }
 
+    implicitHeight: cloudColumn.implicitHeight + UM.Theme.getSize("default_margin").height + signInButton.height
+
     signal cloudPrintersDetected(bool newCloudPrintersDetected)
 
     Component.onCompleted: CuraApplication.getDiscoveredCloudPrintersModel().cloudPrintersDetectedChanged.connect(cloudPrintersDetected)
@@ -50,9 +52,9 @@ Item
         // the cloud contents area.
         Column
         {
+            id: cloudColumn
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
-            height: childrenRect.height
 
             spacing: UM.Theme.getSize("thick_margin").height
 
@@ -98,11 +100,13 @@ Item
             {
                 id: motivationRow
                 width: parent.width
+                spacing: UM.Theme.getSize("default_margin").width
+                readonly property int columnWidth: Math.floor((width - 2 * spacing) / 3)
 
                 Column
                 {
                     id: marketplaceColumn
-                    width: Math.round(parent.width / 3)
+                    width: motivationRow.columnWidth
                     spacing: UM.Theme.getSize("default_margin").height
 
                     Image
@@ -128,7 +132,7 @@ Item
                 Column
                 {
                     id: syncColumn
-                    width: Math.round(parent.width / 3)
+                    width: motivationRow.columnWidth
                     spacing: UM.Theme.getSize("default_margin").height
 
                     Image
@@ -154,7 +158,7 @@ Item
                 Column
                 {
                     id: communityColumn
-                    width: Math.round(parent.width / 3)
+                    width: motivationRow.columnWidth
                     spacing: UM.Theme.getSize("default_margin").height
 
                     Image

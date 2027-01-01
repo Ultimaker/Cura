@@ -34,9 +34,12 @@ ColumnLayout
     StackLayout
     {
         id: layout
+        // Let the active page determine how much vertical space the wizard needs.
+        Layout.preferredHeight: children[currentIndex].implicitHeight
         Layout.fillWidth: true
         Layout.fillHeight: true
         currentIndex: 0
+        onCurrentIndexChanged: base.resetScrollPosition()
         AddUltimakerOrThirdPartyPrinter
         {
             goToUltimakerPrinter: root.goToUltimakerPrinter

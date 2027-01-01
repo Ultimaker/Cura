@@ -13,9 +13,12 @@ import Cura 1.1 as Cura
 //
 Item
 {
+    implicitHeight: welcomeColumn.implicitHeight
+
     // Arrange the items vertically and put everything in the center
     Column
     {
+        id: welcomeColumn
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         spacing: UM.Theme.getSize("thick_margin").height
