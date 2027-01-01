@@ -16,6 +16,8 @@ Item
 {
     id: base
 
+    implicitWidth: contentLoader.implicitWidth + 2 * UM.Theme.getSize("wide_margin").width
+    implicitHeight: contentLoader.implicitHeight + 2 * UM.Theme.getSize("wide_margin").height + progressBar.height
     clip: true
 
     property var currentItem: (model == null) ? null : model.getItem(model.currentPageIndex)
@@ -36,8 +38,13 @@ Item
     // Call the corresponding functions in the model
     onShowNextPage: model.goToNextPage()
     onShowPreviousPage: model.goToPreviousPage()
-    onGoToPage: model.goToPage(page_id)
+    onGoToPage: (page_id) => model.goToPage(page_id)
     onEndWizard: model.atEnd()
+
+    function resetScrollPosition()
+    {
+        viewport.contentY = 0
+    }
 
     Rectangle  // Panel background
     {
@@ -86,7 +93,7 @@ Item
                 height: viewport.contentHeight
                 source: base.pageUrl
                 active: base.visible
-                onLoaded: viewport.contentY = 0
+                onLoaded: base.resetScrollPosition()
             }
         }
     }

@@ -20,7 +20,7 @@ Item
     anchors.right: parent.right
     anchors.top: parent.top
 
-    property int labelWidth: 210 * screenScaleFactor
+    property int labelWidth: Math.min(210 * screenScaleFactor, Math.max(0, columnWidth - controlWidth - 2 * UM.Theme.getSize("default_margin").width))
     property int controlWidth: (UM.Theme.getSize("setting_control").width * 3 / 4) | 0
     property var labelFont: UM.Theme.getFont("default")
 
@@ -212,7 +212,7 @@ Item
         anchors.right: parent.right
         anchors.margins: UM.Theme.getSize("default_margin").width
 
-        Column
+        Item
         {
             anchors.top: parent.top
             anchors.left: parent.left
@@ -220,8 +220,6 @@ Item
             anchors.bottomMargin: UM.Theme.getSize("default_margin").height
             
             width: parent.width / 2
-
-            spacing: base.columnSpacing
 
             Cura.GcodeTextArea   // "Extruder Prestart G-code"
             {

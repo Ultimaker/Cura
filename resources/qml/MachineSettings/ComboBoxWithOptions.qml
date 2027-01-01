@@ -20,8 +20,8 @@ UM.TooltipArea
 
     UM.I18nCatalog { id: catalog; name: "cura"; }
 
-    height: childrenRect.height
-    width: childrenRect.width
+    height: Math.max(controlHeight, fieldLabel.implicitHeight)
+    width: comboBox.x + comboBox.width
     text: tooltipText
 
     property int controlWidth: UM.Theme.getSize("setting_control").width
@@ -99,6 +99,7 @@ UM.TooltipArea
     {
         id: comboBox
         anchors.left: fieldLabel.right
+        anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: UM.Theme.getSize("default_margin").width
         width: comboBoxWithOptions.controlWidth
         height: comboBoxWithOptions.controlHeight

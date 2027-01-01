@@ -14,6 +14,7 @@ Cura.MachineAction
     UM.I18nCatalog { id: catalog; name: "cura"; }
 
     anchors.fill: parent
+    implicitHeight: bedLevelMachineAction.y + bedlevelingWrapper.y + bedlevelingWrapper.height
 
     Item
     {

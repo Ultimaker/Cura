@@ -19,6 +19,8 @@ Item
 {
     UM.I18nCatalog { id: catalog; name: "cura" }
 
+    implicitHeight: titleLabel.height + waitingContent.height + 2 * UM.Theme.getSize("default_margin").height + finishButton.height
+
     property bool searchingForCloudPrinters: true
     property var discoveredCloudPrintersModel: CuraApplication.getDiscoveredCloudPrintersModel()
 
@@ -55,7 +57,9 @@ Item
             id: waitingContent
             width: parent.width
             height: childrenRect.height
+            // Center the status in the space below the title.
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: titleLabel.height / 2
             anchors.horizontalCenter: parent.horizontalCenter
             BusyIndicator
             {

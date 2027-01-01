@@ -51,8 +51,9 @@ Item
 
         x: Math.round((leftEdge + rightEdge - width) / 2)
         y: Math.round((topEdge + bottomEdge - height) / 2)
-        width: UM.Theme.getSize("welcome_wizard_window").width
-        height: Math.min(UM.Theme.getSize("welcome_wizard_window").height, Math.max(0, bottomEdge - topEdge))
+        readonly property size preferredSize: UM.Theme.getSize("welcome_wizard_window")
+        width: Math.min(Math.max(preferredSize.width, implicitWidth), Math.max(0, rightEdge - leftEdge))
+        height: Math.min(Math.max(preferredSize.height, implicitHeight), Math.max(0, bottomEdge - topEdge))
     }
 
     // Close this dialog when there's no more page to show

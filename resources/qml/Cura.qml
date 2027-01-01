@@ -893,6 +893,7 @@ UM.MainWindow
             // Leave room for the native window frame. The wizard already has its own padding.
             readonly property int preferredHeight: UM.Theme.getSize("modal_window_minimum").height
             readonly property int frameMargin: UM.Theme.getSize("wide_margin").height
+            minimumWidth: Math.min(UM.Theme.getSize("modal_window_minimum").width, base.workArea.width)
             minimumHeight: Math.min(preferredHeight, base.workArea.height - 2 * frameMargin)
             margin: minimumHeight < preferredHeight ? 0 : UM.Theme.getSize("default_margin").width
             maximumWidth: Screen.width * 2

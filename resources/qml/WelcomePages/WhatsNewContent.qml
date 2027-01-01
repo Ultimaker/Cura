@@ -84,6 +84,10 @@ Item
                             rightMargin: UM.Theme.getSize("thick_margin").width
                         }
                         width: Math.round(parent.width - (UM.Theme.getSize("thick_margin").height * 2))
+                        // Reserve several lines for the description. On very short screens split the space evenly.
+                        readonly property real availableHeight: Math.max(0, parent.height - anchors.topMargin
+                            - subpageText.anchors.topMargin - subpageText.anchors.bottomMargin)
+                        height: Math.min(implicitHeight, Math.max(availableHeight / 2, availableHeight - 7 * subpageText.textArea.font.pixelSize))
                         fillMode: Image.PreserveAspectFit
                         onStatusChanged: playing = (status == AnimatedImage.Ready)
 

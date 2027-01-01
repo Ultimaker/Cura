@@ -18,6 +18,10 @@ Cura.MachineAction
 
     anchors.fill: parent
 
+    // First-run setup embeds this form inside a smaller wizard.
+    implicitWidth: UM.Theme.getSize("modal_window_minimum").width - 2 * UM.Theme.getSize("default_margin").width
+    implicitHeight: UM.Theme.getSize("modal_window_minimum").height
+
     property var extrudersModel: Cura.ExtrudersModel {}
 
     // If we create a TabButton for "Printer" and use Repeater for extruders, for some reason, once the component

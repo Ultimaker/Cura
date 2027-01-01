@@ -17,6 +17,7 @@ Item
     UM.I18nCatalog { id: catalog; name: "cura" }
 
     id: addPrinterByIpScreen
+    implicitHeight: formArea.y + responseArea.y + responseArea.implicitHeight + formArea.anchors.bottomMargin + connectButton.height
 
     // If there's a manual address resolve request in progress.
     property bool hasRequestInProgress: CuraApplication.getDiscoveredPrintersModel().hasManualDeviceRequestInProgress
@@ -74,6 +75,7 @@ Item
 
     Item
     {
+        id: formArea
         anchors.top: titleLabel.bottom
         anchors.bottom: connectButton.top
         anchors.topMargin: UM.Theme.getSize("default_margin").height
@@ -100,7 +102,7 @@ Item
             Item
             {
                 id: userInputFields
-                height: childrenRect.height
+                height: invalidInputLabel.visible ? invalidInputLabel.y + invalidInputLabel.height : addPrinterButton.height
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: explainLabel.bottom
@@ -176,7 +178,10 @@ Item
 
             Item
             {
+                id: responseArea
                 width: parent.width
+                implicitHeight: printerInfoLabels.visible ? printerInfoLabels.y + printerInfoGrid.y + printerInfoGrid.height
+                    : (waitResponseLabel.visible ? waitResponseLabel.y + waitResponseLabel.height : 0)
                 anchors.top: userInputFields.bottom
                 anchors.margins: UM.Theme.getSize("default_margin").width
 
@@ -217,6 +222,7 @@ Item
                     UM.Label
                     {
                         id: printerNameLabel
+                        width: parent.width
                         anchors.top: parent.top
                         font: UM.Theme.getFont("large")
                         text: !addPrinterByIpScreen.isPrinterDiscovered ? "???" : addPrinterByIpScreen.discoveredPrinter.name
@@ -237,7 +243,7 @@ Item
                     GridLayout
                     {
                         id: printerInfoGrid
-                        anchors.top: printerCannotBeAddedLabel ? printerCannotBeAddedLabel.bottom : printerNameLabel.bottom
+                        anchors.top: printerCannotBeAddedLabel.visible ? printerCannotBeAddedLabel.bottom : printerNameLabel.bottom
                         anchors.margins: UM.Theme.getSize("default_margin").width
                         columns: 2
                         columnSpacing: UM.Theme.getSize("default_margin").width

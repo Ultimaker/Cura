@@ -39,6 +39,7 @@ ColumnLayout
         Layout.fillWidth: true
         Layout.fillHeight: true
         currentIndex: 0
+        onCurrentIndexChanged: base.resetScrollPosition()
         AddUltimakerOrThirdPartyPrinter
         {
             goToUltimakerPrinter: root.goToUltimakerPrinter
