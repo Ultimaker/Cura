@@ -151,6 +151,12 @@ vertex41core =
         switch (u_layer_view_type) {
             case 0:  // "Material color"
                 v_color = a_material_color;
+                // Keep travel colors intact and give dark filaments enough reflectance to show the extrusion shape.
+                if (a_line_type != 8 && a_line_type != 9 && a_line_type != 12 && a_line_type != 13)
+                {
+                    float brightness = max(v_color.r, max(v_color.g, v_color.b));
+                    v_color.rgb += 0.5 * max(0.3 - brightness, 0.0);
+                }
                 break;
             case 1:  // "Line type"
                 v_color = a_color;

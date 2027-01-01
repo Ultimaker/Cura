@@ -55,6 +55,10 @@ fragment =
         highp float NdotL = clamp(abs(dot(normal, lightDir)), 0.0, 1.0);
         finalColor += (NdotL * u_diffuseColor);
 
+        // Let dark materials shade from black up to their existing fully lit color.
+        float brightness = max(u_diffuseColor.r, max(u_diffuseColor.g, u_diffuseColor.b));
+        finalColor.rgb -= (1.0 - NdotL) * max(u_ambientColor.rgb - brightness, 0.0);
+
         // Specular Component
         // TODO: We should not do specularity for fragments facing away from the light.
         highp vec3 reflectedLight = reflect(-lightDir, normal);
@@ -132,6 +136,10 @@ fragment41core =
         // Diffuse Component
         highp float NdotL = clamp(abs(dot(normal, lightDir)), 0.0, 1.0);
         finalColor += (NdotL * u_diffuseColor);
+
+        // Let dark materials shade from black up to their existing fully lit color.
+        float brightness = max(u_diffuseColor.r, max(u_diffuseColor.g, u_diffuseColor.b));
+        finalColor.rgb -= (1.0 - NdotL) * max(u_ambientColor.rgb - brightness, 0.0);
 
         // Specular Component
         // TODO: We should not do specularity for fragments facing away from the light.
