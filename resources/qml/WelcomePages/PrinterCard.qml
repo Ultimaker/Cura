@@ -3,7 +3,6 @@
 
 import QtQuick 2.10
 import QtQuick.Controls 2.3
-import QtQuick.Layouts 1.3
 
 import UM 1.5 as UM
 import Cura 1.1 as Cura
@@ -56,26 +55,22 @@ Control
         radius: 3
     }
 
-    contentItem: ColumnLayout
+    contentItem: Column
     {
-        id: column
         spacing: UM.Theme.getSize("wide_margin").height
-        height: childrenRect.height
-        width: childrenRect.width
 
         Image
         {
             id: image
-            source: imageSource
-            width: 180 * screenScaleFactor
-            sourceSize.width: width
-            sourceSize.height: height
+            // Use the SVG's requested size as the layout input. Feeding the rounded
+            // image dimensions back into sourceSize can loop at fractional scales.
+            sourceSize.width: 180 * screenScaleFactor
         }
 
         UM.Label
         {
             id: link_text
-            Layout.fillWidth: true
+            width: image.width
             font: UM.Theme.getFont("medium")
             color: UM.Theme.getColor("text_link")
             horizontalAlignment: Text.AlignHCenter
