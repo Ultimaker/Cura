@@ -14,6 +14,8 @@ import Cura 1.1 as Cura
 //
 Item
 {
+    implicitHeight: contentsArea.y + contentsColumn.implicitHeight + UM.Theme.getSize("default_margin").height + getStartedButton.height
+
     UM.Label
     {
         id: titleLabel
@@ -41,6 +43,7 @@ Item
 
         Column
         {
+            id: contentsColumn
             anchors.centerIn: parent
             width: parent.width
 

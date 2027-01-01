@@ -15,6 +15,7 @@ import Cura 1.1 as Cura
 Item
 {
     id: base
+    implicitHeight: printerDetails.implicitHeight
     property bool hasSearchFilter: false
     // The currently selected machine item in the local machine list.
     property var currentItem: machineList.currentIndex >= 0 ? machineList.model.getItem(machineList.currentIndex) : null
@@ -284,6 +285,7 @@ Item
         // User-editable printer name row
         Column
         {
+            id: printerDetails
             width: Math.floor(parent.width * 0.52)
 
             spacing: UM.Theme.getSize("default_margin").width

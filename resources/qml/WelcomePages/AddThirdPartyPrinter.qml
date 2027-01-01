@@ -18,8 +18,13 @@ Item
 
     property var goToUltimakerPrinter
 
+    // Keep both headers and the printer details accessible even when the list has to scroll.
+    implicitHeight: printerLists.y + printerLists.implicitHeight + printerLists.anchors.bottomMargin + backButton.height
+                    + (addLocalPrinterDropDown.contentItem ? addLocalPrinterDropDown.contentItem.implicitHeight : 0)
+
     ColumnLayout
     {
+        id: printerLists
         anchors.top: parent.top
         anchors.topMargin: UM.Theme.getSize("wide_margin").height
         anchors.bottom: backButton.top

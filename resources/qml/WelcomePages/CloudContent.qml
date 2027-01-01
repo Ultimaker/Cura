@@ -15,6 +15,8 @@ Item
 {
     UM.I18nCatalog { id: catalog; name: "cura" }
 
+    implicitHeight: cloudColumn.implicitHeight + UM.Theme.getSize("default_margin").height + signInButton.height
+
     signal cloudPrintersDetected(bool newCloudPrintersDetected)
 
     Component.onCompleted: CuraApplication.getDiscoveredCloudPrintersModel().cloudPrintersDetectedChanged.connect(cloudPrintersDetected)
@@ -50,9 +52,9 @@ Item
         // the cloud contents area.
         Column
         {
+            id: cloudColumn
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
-            height: childrenRect.height
 
             spacing: UM.Theme.getSize("thick_margin").height
 

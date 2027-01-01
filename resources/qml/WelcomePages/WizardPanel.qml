@@ -4,7 +4,7 @@
 import QtQuick 2.10
 import QtQuick.Controls 2.3
 
-import UM 1.3 as UM
+import UM 1.5 as UM
 import Cura 1.1 as Cura
 
 
@@ -58,19 +58,36 @@ Item
             value: base.progressValue
         }
 
-        Loader
+        Flickable
         {
-            id: contentLoader
+            id: viewport
             anchors
             {
-                margins: UM.Theme.getSize("wide_margin").width
                 top: progressBar.bottom
+                topMargin: UM.Theme.getSize("wide_margin").height
                 bottom: parent.bottom
+                bottomMargin: UM.Theme.getSize("wide_margin").height
                 left: parent.left
                 right: parent.right
             }
-            source: base.pageUrl
-            active: base.visible
+            clip: true
+            contentWidth: width
+            contentHeight: Math.max(height, contentLoader.implicitHeight)
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
+            ScrollBar.vertical: UM.ScrollBar {}
+
+            Loader
+            {
+                id: contentLoader
+                // Keep the scrollbar in the margin so it never changes the page's wrapping.
+                x: UM.Theme.getSize("wide_margin").width
+                width: viewport.width - 2 * x
+                height: viewport.contentHeight
+                source: base.pageUrl
+                active: base.visible
+                onLoaded: viewport.contentY = 0
+            }
         }
     }
 }
