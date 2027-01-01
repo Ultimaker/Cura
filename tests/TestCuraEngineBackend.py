@@ -11,7 +11,7 @@ from plugins.CuraEngineBackend.CuraEngineBackend import CuraEngineBackend
 
 
 @pytest.mark.parametrize("auto_slice", [True, False])
-def test_relatedSettingChanges(application, auto_slice):
+def test_relatedSettingChanges(application: MagicMock, auto_slice: bool) -> None:
     # Keep the Qt dispatcher alive for the auto-slice timer.
     _qt_app = QCoreApplication.instance() or QCoreApplication([])
     application.getPreferences().getValue.return_value = auto_slice
@@ -51,7 +51,7 @@ def test_relatedSettingChanges(application, auto_slice):
             progress.reset_mock()
             backend._machine_error_checker.needToWaitForResult = False
             backend._onStackErrorCheckFinished()
-            progress.assert_called_once_with(0.0)
+            progress.assert_not_called()
             assert backend._change_timer.isActive() == auto_slice
 
             # An independent per-object edit still needs to invalidate the slice.
@@ -61,6 +61,27 @@ def test_relatedSettingChanges(application, auto_slice):
             progress.assert_called_once_with(0.0)
             assert backend._change_timer.isActive() == auto_slice
             backend._change_timer.stop()
+
+
+def test_validationPreservesChangedPlate(application: MagicMock) -> None:
+    _qt_app = QCoreApplication.instance() or QCoreApplication([])
+    application.getPreferences().getValue.return_value = True
+    application.getMultiBuildPlateModel().maxBuildPlate = 1
+    root = application.getController().getScene().getRoot()
+    root.callDecoration.side_effect = {"isSliceable": True, "getBuildPlateNumber": 1}.get
+
+    with patch.object(Application, "getInstance", return_value = application):
+        backend = CuraEngineBackend()
+        backend._machine_error_checker = MagicMock(needToWaitForResult = True)
+        backend._onSceneChanged(root)
+        assert backend._build_plates_to_be_sliced == [1]
+        assert not backend._change_timer.isActive()
+
+        backend._machine_error_checker.needToWaitForResult = False
+        backend._onStackErrorCheckFinished()
+        assert backend._build_plates_to_be_sliced == [1]
+        assert backend._change_timer.isActive()
+        backend._change_timer.stop()
 
 
 def test_validationDoesNotInterruptActiveSlice(application):

@@ -830,7 +830,7 @@ class CuraEngineBackend(QObject, Backend):
             return
 
         if not self._slicing and self._build_plates_to_be_sliced:
-            self._onChanged()
+            self._invokeSlice()
 
     def _onLayerMessage(self, message: Arcus.PythonMessage) -> None:
         """Called when a sliced layer data message is received from the engine.

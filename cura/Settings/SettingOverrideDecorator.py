@@ -151,22 +151,23 @@ class SettingOverrideDecorator(SceneNodeDecorator):
     def _evaluateIsNonThumbnailVisibleMesh(self):
         return any(bool(self._stack.getProperty(setting, "value")) for setting in self._non_thumbnail_visible_settings)
 
-    def _onSettingChanged(self, setting_key, property_name): # Reminder: 'property' is a built-in function
+    def _onSettingChanged(self, setting_key: str, property_name: str) -> None:
         if property_name == "value":
             # A copied stack may already contain overrides before its first notification.
-            if not self._mesh_type_initialized or setting_key in self._non_thumbnail_visible_settings:
-                self._is_non_printing_mesh = self._evaluateIsNonPrintingMesh()
+            initialize = not self._mesh_type_initialized
+            if initialize or setting_key in self._non_thumbnail_visible_settings:
+                if initialize or setting_key in self._non_printing_mesh_settings:
+                    self._is_non_printing_mesh = self._evaluateIsNonPrintingMesh()
                 self._is_non_thumbnail_visible_mesh = self._evaluateIsNonThumbnailVisibleMesh()
+                if initialize or setting_key == "anti_overhang_mesh":
+                    self._is_anti_overhang_mesh = self._evaluateAntiOverhangMesh()
+                if initialize or setting_key == "support_mesh":
+                    self._is_support_mesh = self._evaluateIsSupportMesh()
+                if initialize or setting_key == "cutting_mesh":
+                    self._is_cutting_mesh = self._evaluateIsCuttingMesh()
+                if initialize or setting_key == "infill_mesh":
+                    self._is_infill_mesh = self._evaluateInfillMesh()
                 self._mesh_type_initialized = True
-
-            if setting_key == "anti_overhang_mesh":
-                self._is_anti_overhang_mesh = self._evaluateAntiOverhangMesh()
-            elif setting_key == "support_mesh":
-                self._is_support_mesh = self._evaluateIsSupportMesh()
-            elif setting_key == "cutting_mesh":
-                self._is_cutting_mesh = self._evaluateIsCuttingMesh()
-            elif setting_key == "infill_mesh":
-                self._is_infill_mesh = self._evaluateInfillMesh()
 
             # Even an ordinary override or removal of the last override requires a new slice.
             Application.getInstance().getBackend().onSettingValueChanged()

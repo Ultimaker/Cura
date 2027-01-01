@@ -1,3 +1,4 @@
+from typing import Callable
 from unittest.mock import patch, MagicMock
 
 import pytest
@@ -49,24 +50,31 @@ def test_onSettingEnableChanged(setting_override_decorator):
     application.getBackend().onSettingValueChanged.assert_not_called()
 
 
-@pytest.mark.parametrize("key, non_printing", [
-    ("support_mesh", False),
-    ("cutting_mesh", True),
-    ("infill_mesh", True),
-    ("anti_overhang_mesh", True)
+@pytest.mark.parametrize("key, non_printing, is_modifier", [
+    ("support_mesh", False, SettingOverrideDecorator.isSupportMesh),
+    ("cutting_mesh", True, SettingOverrideDecorator.isCuttingMesh),
+    ("infill_mesh", True, SettingOverrideDecorator.isInfillMesh),
+    ("anti_overhang_mesh", True, SettingOverrideDecorator.isAntiOverhangMesh)
 ])
-def test_removeLastOverride(setting_override_decorator, key, non_printing):
+def test_removeLastOverride(
+    setting_override_decorator: SettingOverrideDecorator, key: str, non_printing: bool,
+    is_modifier: Callable[[SettingOverrideDecorator], bool]
+) -> None:
     decorator = setting_override_decorator
     values = {key: True}
+    stack = decorator.getStack()
     with patch("UM.Application.Application.getInstance", return_value = application), \
-            patch.object(decorator.getStack(), "getProperty", side_effect = lambda name, prop: values.get(name)):
+            patch.object(stack, "getProperty", side_effect = lambda name, prop: values.get(name)) as get_property, \
+            patch.object(stack.userChanges, "getProperty", get_property):
         # A copied stack can already have a modifier when the first inherited value arrives.
         decorator._onSettingChanged("infill_sparse_density", "value")
+        assert is_modifier(decorator)
         assert decorator.isNonPrintingMesh() == non_printing
         assert decorator.isNonThumbnailVisibleMesh()
 
         values.clear()
         decorator._onSettingChanged(key, "value")
+        assert not is_modifier(decorator)
         assert not decorator.isNonPrintingMesh()
         assert not decorator.isNonThumbnailVisibleMesh()
         assert application.getBackend().onSettingValueChanged.call_count == 2
