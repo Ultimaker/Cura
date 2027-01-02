@@ -260,7 +260,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         # Read definition containers
         #
         machine_definition_id = None
-        updatable_machines = None if self._is_ucp else []
         machine_definition_container_count = 0
         extruder_definition_container_count = 0
         definition_container_files = [name for name in cura_file_names if name.endswith(self._definition_container_suffix)]
@@ -277,10 +276,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
             definition_container_type = definition_container.get("type")
             if definition_container_type == "machine":
                 machine_definition_id = container_id
-                machine_definition_containers = self._container_registry.findDefinitionContainers(id = machine_definition_id)
-                if machine_definition_containers and updatable_machines is not None:
-                    updatable_machines = [machine for machine in self._container_registry.findContainerStacks(type = "machine") if machine.definition == machine_definition_containers[0]]
-                machine_type = definition_container["name"]
                 variant_type_name = definition_container.get("variants_name", variant_type_name)
 
                 machine_definition_container_count += 1
@@ -416,6 +411,14 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         id_list = self._getContainerIdListFromSerialized(serialized)
         if id_list[7] != machine_definition_id:
             machine_definition_id = id_list[7]
+
+        # Only now it's known which printers are of the same type as the project's printer.
+        updatable_machines = None if self._is_ucp else []
+        machine_definition_containers = self._container_registry.findDefinitionContainers(id = machine_definition_id)
+        if machine_definition_containers:
+            machine_type = machine_definition_containers[0].getName()
+            if updatable_machines is not None:
+                updatable_machines = [machine for machine in self._container_registry.findContainerStacks(type = "machine") if machine.definition == machine_definition_containers[0]]
 
         stacks = self._container_registry.findContainerStacks(name = machine_name, type = "machine")
         existing_global_stack = None
@@ -664,7 +667,7 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         dialog.setNumSettingsOverriddenByQualityChanges(num_settings_overridden_by_quality_changes)
         dialog.setNumUserSettings(num_user_settings)
         dialog.setActiveMode(active_mode)
-        dialog.setUpdatableMachines(updatable_machines)
+        dialog.setUpdatableMachines(updatable_machines, machine_extruder_count)
         dialog.setMaterialLabels(material_labels)
         dialog.setMachineType(machine_type)
         dialog.setExtruders(extruders)
@@ -717,9 +720,10 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         self._missing_packages = dialog.missingPackages
         self._resolve_strategies = dialog.getResult()
         #
-        # There can be 3 resolve strategies coming from the dialog:
+        # Resolve strategies coming from the dialog:
         #  - new:       create a new container
         #  - override:  override the existing container
+        #  - keep:      retain the selected printer's machine and extruder definition changes
         #  - None:      There is no conflict, which means containers with the same IDs may or may not be there already.
         #               If there is an existing container, there is no conflict between them, and default to "override"
         #               If there is no existing container, default to "new"
@@ -1141,7 +1145,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
     def _clearStack(stack):
         application = CuraApplication.getInstance()
 
-        stack.definitionChanges.clear()
         stack.variant = application.empty_variant_container
         stack.material = application.empty_material_container
         stack.quality = application.empty_quality_container
@@ -1149,6 +1152,10 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         stack.userChanges.clear()
 
     def _applyDefinitionChanges(self, global_stack: GlobalStack, extruder_stack_dict: Dict[str, ExtruderStack]):
+        if self._resolve_strategies.get("definition_changes") == "keep":
+            return
+
+        global_stack.definitionChanges.clear()
         values_to_set_for_extruders = {}
         if self._machine_info.definition_changes_info is not None:
             parser = self._machine_info.definition_changes_info.parser
@@ -1160,6 +1167,7 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
                         global_stack.definitionChanges.setProperty(key, "value", value)
 
         for position, extruder_stack in extruder_stack_dict.items():
+            extruder_stack.definitionChanges.clear()
             if position not in self._machine_info.extruder_info_dict:
                 continue
 
@@ -1396,6 +1404,10 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         container_tree = ContainerTree.getInstance()
 
         machine_manager.setActiveMachine(global_stack.getId())
+        if self._resolve_strategies.get("definition_changes") == "keep":
+            # The project determines which extruders are enabled, but the kept definition changes contain their number.
+            # Activating the machine doesn't update that number if the machine was active already.
+            machine_manager.updateNumberExtrudersEnabled()
 
         # Set metadata fields that are missing from the global stack
         if not is_ucp:

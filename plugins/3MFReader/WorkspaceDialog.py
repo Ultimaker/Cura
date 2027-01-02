@@ -15,6 +15,7 @@ from UM.Logger import Logger
 from UM.Message import Message
 from UM.PluginRegistry import PluginRegistry
 from UM.Settings.ContainerRegistry import ContainerRegistry
+from UM.Settings.SettingFunction import SettingFunction
 
 import os
 import threading
@@ -42,6 +43,7 @@ class WorkspaceDialog(QObject):
             "material": self._default_strategy,
         }
         self._override_machine = None
+        self._matching_machine_ids: set[str] = set()
         self._dialog_closed_event = dialog_closed_event
 
         self._has_quality_changes_conflict = False
@@ -95,6 +97,7 @@ class WorkspaceDialog(QObject):
     intentNameChanged = pyqtSignal()
     machineNameChanged = pyqtSignal()
     updatableMachinesChanged = pyqtSignal()
+    canKeepMachineSettingsChanged = pyqtSignal()
     isAbstractMachineChanged = pyqtSignal()
     isNetworkedChanged = pyqtSignal()
     materialLabelsChanged = pyqtSignal()
@@ -206,9 +209,28 @@ class WorkspaceDialog(QObject):
             self._current_machine_pos_index = 0
         return cast(MachineListModel, self._updatable_machines_model)
 
-    def setUpdatableMachines(self, updatable_machines: List[GlobalStack]) -> None:
+    def setUpdatableMachines(self, updatable_machines: Optional[List[GlobalStack]],
+                             machine_extruder_count: Optional[int]) -> None:
         self._updatable_machines_model.set_machines_filter(updatable_machines)
+
+        # The project may override the printer definition's default number of extruders.
+        # Don't count the extruders in the project instead: projects from before Cura 4.7 also contain unused ones.
+        if updatable_machines and machine_extruder_count is None:
+            machine_extruder_count = updatable_machines[0].definition.getProperty("machine_extruder_count", "value")
+            if isinstance(machine_extruder_count, SettingFunction):  # Definitions may specify it as a formula.
+                machine_extruder_count = machine_extruder_count(updatable_machines[0])
+        self._matching_machine_ids = {
+            machine.getId() for machine in updatable_machines or []
+            if machine.getProperty("machine_extruder_count", "value") == machine_extruder_count
+        }
         self.updatableMachinesChanged.emit()
+
+    @pyqtProperty(bool, notify = canKeepMachineSettingsChanged)
+    def canKeepMachineSettings(self) -> bool:
+        # The printer from the project may be hidden. It's not listed then, but still overridden if other printers are.
+        # If no printers are listed at all, a new printer is created so there are no machine settings to keep.
+        return self._result.get("machine") == "override" and self._updatable_machines_model.count > 0 \
+            and self._override_machine in self._matching_machine_ids
 
     @pyqtProperty(bool, notify = isAbstractMachineChanged)
     def isAbstractMachine(self) -> bool:
@@ -321,6 +343,8 @@ class WorkspaceDialog(QObject):
     def setResolveStrategy(self, key: str, strategy: Optional[str]) -> None:
         if key in self._result:
             self._result[key] = strategy
+            if key == "machine":
+                self.canKeepMachineSettingsChanged.emit()
 
     def getMachineToOverride(self) -> str:
         return self._override_machine
@@ -328,6 +352,7 @@ class WorkspaceDialog(QObject):
     @pyqtSlot(str)
     def setMachineToOverride(self, machine_name: str) -> None:
         self._override_machine = machine_name
+        self.canKeepMachineSettingsChanged.emit()
         self.updateCompatibleMachine()
 
     def updateCompatibleMachine(self):
