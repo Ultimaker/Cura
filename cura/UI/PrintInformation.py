@@ -83,7 +83,7 @@ class PrintInformation(QObject):
         self._application.globalContainerStackChanged.connect(self.setToZeroPrintInformation)
         self._application.fileLoaded.connect(self.setBaseName)
         self._application.workspaceLoaded.connect(self.setProjectName)
-        self._application.globalContainerStackChanged.connect(self._clearSliceComparison)
+        self._application.globalContainerStackChanged.connect(self.clearSliceComparison)
         self._application.activityChanged.connect(self._onActivityChanged)
         self._application.getPreferences().preferenceChanged.connect(self._onPreferenceChanged)
         self._application.getOutputDeviceManager().writeStarted.connect(self._onOutputStart)
@@ -151,9 +151,6 @@ class PrintInformation(QObject):
     def setPreSliced(self, pre_sliced: bool) -> None:
         if self._pre_sliced != pre_sliced:
             self._pre_sliced = pre_sliced
-            if pre_sliced:
-                # G-code replaces all models at once, without the build plate being reported as empty in between.
-                self._clearSliceComparison()
             self._updateJobName()
             self.preSlicedChanged.emit()
 
@@ -280,21 +277,21 @@ class PrintInformation(QObject):
             }
         self.sliceComparisonChanged.emit()
 
-    def _clearSliceComparison(self) -> None:
+    def clearSliceComparison(self) -> None:
         self._latest_slice_totals.clear()
         self._previous_slice_totals.clear()
         self.sliceComparisonChanged.emit()
 
     def _onActivityChanged(self) -> None:
         if not self._application.platformActivity:
-            self._clearSliceComparison()
+            self.clearSliceComparison()
 
     def _isAutoSliceEnabled(self) -> bool:
         return bool(self._application.getPreferences().getValue("general/auto_slice"))
 
     def _onPreferenceChanged(self, preference: str) -> None:
         if preference == "general/auto_slice":
-            self._clearSliceComparison()
+            self.clearSliceComparison()
 
     #   Get all print times (by feature) of the active buildplate.
     def printTimes(self) -> Dict[str, Duration]:
@@ -464,7 +461,6 @@ class PrintInformation(QObject):
 
     @pyqtSlot(str)
     def setProjectName(self, name: str) -> None:
-        self._clearSliceComparison()
         self.setBaseName(name, is_project_file = True)
 
     baseNameChanged = pyqtSignal()

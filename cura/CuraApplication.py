@@ -2257,6 +2257,9 @@ class CuraApplication(QtApplication):
         # Also remove nodes with LayerData
         self._removeNodesWithLayerData(only_selectable = only_selectable)
 
+        # The delayed platform activity update misses the empty build plate if another file is loaded right away.
+        self.getPrintInformation().clearSliceComparison()
+
     def _removeNodesWithLayerData(self, only_selectable: bool = True) -> None:
         Logger.log("i", "Clearing scene")
         nodes = []

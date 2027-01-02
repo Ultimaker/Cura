@@ -4,6 +4,7 @@
 import functools
 
 from UM.Qt.Duration import Duration
+from cura.CuraApplication import CuraApplication
 from cura.UI import PrintInformation
 from cura.Settings.MachineManager import MachineManager
 
@@ -218,16 +219,15 @@ def test_sliceComparisonReset():
     print_information._onActivityChanged()
     assert isForgotten()
 
-    print_information.setProjectName("Other.3mf")
+    # Files that replace all models are loaded right after clearing the build plate, before platformActivity is updated.
+    application.platformActivity = True
+    cura_application = MagicMock(spec = CuraApplication)
+    cura_application.getPrintInformation.return_value = print_information
+    CuraApplication.deleteAll(cura_application)
     assert isForgotten()
 
-    # Opening G-code replaces all models at once, so the build plate is never reported as empty.
-    print_information.setPreSliced(True)
-    print_information.setPreSliced(False)
-    assert isForgotten()
-
-    application.globalContainerStackChanged.connect.assert_any_call(print_information._clearSliceComparison)
-    print_information._clearSliceComparison()
+    application.globalContainerStackChanged.connect.assert_any_call(print_information.clearSliceComparison)
+    print_information.clearSliceComparison()
     assert isForgotten()
 
 
