@@ -4,12 +4,12 @@
 import json
 import math
 import os
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtProperty, pyqtSlot, QTimer
 
 from UM.Logger import Logger
-from UM.Qt.Duration import Duration
+from UM.Qt.Duration import Duration, DurationFormat
 from UM.Scene.SceneNode import SceneNode
 from UM.i18n import i18nCatalog
 from UM.MimeTypeDatabase import MimeTypeDatabase, MimeTypeNotFoundError
@@ -60,6 +60,10 @@ class PrintInformation(QObject):
         self._material_costs: Dict[int, List[float]] = {}
         self._material_names: Dict[int, List[str]] = {}
 
+        # Totals of the latest and the preceding completed manual slice, kept while results are invalidated.
+        self._latest_slice_totals: Dict[int, Dict[str, float]] = {}
+        self._previous_slice_totals: Dict[int, Dict[str, float]] = {}
+
         self._change_timer = QTimer()
         self._change_timer.setInterval(100)
         self._change_timer.setSingleShot(True)
@@ -79,6 +83,9 @@ class PrintInformation(QObject):
         self._application.globalContainerStackChanged.connect(self.setToZeroPrintInformation)
         self._application.fileLoaded.connect(self.setBaseName)
         self._application.workspaceLoaded.connect(self.setProjectName)
+        self._application.globalContainerStackChanged.connect(self._clearSliceComparison)
+        self._application.activityChanged.connect(self._onActivityChanged)
+        self._application.getPreferences().preferenceChanged.connect(self._onPreferenceChanged)
         self._application.getOutputDeviceManager().writeStarted.connect(self._onOutputStart)
 
         self._multi_build_plate_model.activeBuildPlateChanged.connect(self._onActiveBuildPlateChanged)
@@ -175,6 +182,117 @@ class PrintInformation(QObject):
     def materialNames(self):
         return self._material_names[self._active_build_plate]
 
+    sliceComparisonChanged = pyqtSignal()
+
+    @pyqtProperty("QVariantMap", notify = sliceComparisonChanged)
+    def sliceComparison(self) -> Dict[str, Any]:
+        """Formatted totals of the previous manual slice and the changes since then.
+
+        Empty if there is nothing to compare or if automatic slicing is enabled.
+        Each row holds "previous", "change" and "direction" (-1, 0 or 1).
+        """
+        current = self._latest_slice_totals.get(self._active_build_plate)
+        previous = self._previous_slice_totals.get(self._active_build_plate)
+        if current is None or previous is None or int(self.currentPrintTime) <= 0 or self._isAutoSliceEnabled():
+            return {}
+
+        # Compare whole minutes and grams in the panel, since that is the precision shown there.
+        minutes_change = int(current["time"] - previous["time"]) // 60
+        grams_change = int(current["grams"] - previous["grams"])
+        weight_change = round(current["weight"] - previous["weight"], 1)
+        length_change = round(current["length"] - previous["length"], 2)
+
+        def grams(value: Any) -> str:
+            return catalog.i18nc("@label g for grams", "{0}g", value)
+
+        def meters(value: Any) -> str:
+            return catalog.i18nc("@label m for meter", "{0}m", value)
+
+        comparison = {
+            "panelTime": self._createComparisonRow(
+                Duration(int(previous["time"])).getDisplayString(DurationFormat.Format.Long),
+                self._formatMinutesChange(minutes_change), minutes_change),
+            "panelWeight": self._createComparisonRow(
+                grams(int(previous["grams"])), grams(self._formatChange(grams_change, 0)), grams_change),
+            "time": self._createComparisonRow(
+                self._formatHoursMinutes(int(previous["time"]) // 60),
+                self._getSign(minutes_change) + self._formatHoursMinutes(abs(minutes_change)), minutes_change),
+            "weight": self._createComparisonRow(
+                grams("%.1f" % previous["weight"]), grams(self._formatChange(weight_change, 1)), weight_change),
+            "length": self._createComparisonRow(
+                meters("%.2f" % previous["length"]), meters(self._formatChange(length_change, 2)), length_change),
+        }
+
+        if previous["cost"] > 0 and current["cost"] > 0:
+            currency = self._application.getPreferences().getValue("cura/currency")
+            cost_change = round(current["cost"] - previous["cost"], 2)
+            comparison["cost"] = self._createComparisonRow(
+                "%s %.2f" % (currency, previous["cost"]), self._formatChange(cost_change, 2, currency + " "), cost_change)
+        return comparison
+
+    @staticmethod
+    def _createComparisonRow(previous: str, change: str, difference: float) -> Dict[str, Any]:
+        direction = 1 if difference > 0 else -1 if difference < 0 else 0
+        return {"previous": previous, "change": change, "direction": direction}
+
+    @staticmethod
+    def _getSign(change: float) -> str:
+        return "+" if change > 0 else "-" if change < 0 else ""
+
+    def _formatChange(self, change: float, decimals: int, prefix: str = "") -> str:
+        rounded = round(change, decimals)
+        return "%s%s%.*f" % (self._getSign(rounded), prefix, decimals, abs(rounded))
+
+    @staticmethod
+    def _formatHoursMinutes(minutes: int) -> str:
+        return "%02d:%02d" % divmod(minutes, 60)
+
+    def _formatMinutesChange(self, change: int) -> str:
+        days, minutes = divmod(abs(change), 24 * 60)
+        hours, minutes = divmod(minutes, 60)
+        if days > 0:
+            text = catalog.i18nc("@label Short days-hours-minutes format. {0} is days, {1} is hours, {2} is minutes",
+                                 "{0}d {1}h {2}m", days, hours, minutes)
+        elif hours > 0:
+            text = catalog.i18nc("@label Short hours-minutes format. {0} is hours, {1} is minutes", "{0}h {1}m", hours, minutes)
+        else:
+            text = catalog.i18nc("@label Short minutes format. {0} is minutes", "{0}m", minutes)
+        return self._getSign(change) + text
+
+    def _recordSliceTotals(self, build_plate_number: int, material_lengths: List[float],
+                           material_weights: List[float], material_costs: List[float]) -> None:
+        total_time = int(self._current_print_time[build_plate_number])
+        if total_time > 0 and not self._isAutoSliceEnabled():
+            used = [index for index, length in enumerate(material_lengths) if length > 0]
+            if build_plate_number in self._latest_slice_totals:
+                self._previous_slice_totals[build_plate_number] = self._latest_slice_totals[build_plate_number]
+
+            # Store the totals at the precision they are displayed with, so each change matches the difference shown.
+            self._latest_slice_totals[build_plate_number] = {
+                "time": total_time // 60 * 60,
+                "grams": sum(math.floor(material_weights[index] + 0.5) for index in used),
+                "length": float("%.2f" % sum(material_lengths[index] for index in used)),
+                "weight": float("%.1f" % sum(material_weights[index] for index in used)),
+                "cost": float("%.2f" % sum(material_costs[index] for index in used if index < len(material_costs))),
+            }
+        self.sliceComparisonChanged.emit()
+
+    def _clearSliceComparison(self) -> None:
+        self._latest_slice_totals.clear()
+        self._previous_slice_totals.clear()
+        self.sliceComparisonChanged.emit()
+
+    def _onActivityChanged(self) -> None:
+        if not self._application.platformActivity:
+            self._clearSliceComparison()
+
+    def _isAutoSliceEnabled(self) -> bool:
+        return bool(self._application.getPreferences().getValue("general/auto_slice"))
+
+    def _onPreferenceChanged(self, preference: str) -> None:
+        if preference == "general/auto_slice":
+            self._clearSliceComparison()
+
     #   Get all print times (by feature) of the active buildplate.
     def printTimes(self) -> Dict[str, Duration]:
         return self._print_times_per_feature[self._active_build_plate]
@@ -244,6 +362,8 @@ class PrintInformation(QObject):
         self.materialCostsChanged.emit()
         self.materialNamesChanged.emit()
 
+        self._recordSliceTotals(build_plate_number, material_lengths, material_weights, material_costs)
+
     def _onInitialExtruderMessage(self, initial_extruder_nr: int) -> None:
         self._initial_extruder_nr = initial_extruder_nr
 
@@ -287,6 +407,7 @@ class PrintInformation(QObject):
             self.materialCostsChanged.emit()
             self.materialNamesChanged.emit()
             self.currentPrintTimeChanged.emit()
+            self.sliceComparisonChanged.emit()
 
     # Manual override of job name should also set the base name so that when the printer prefix is updated, it the
     # prefix can be added to the manually added name, not the old base name
@@ -340,6 +461,7 @@ class PrintInformation(QObject):
 
     @pyqtSlot(str)
     def setProjectName(self, name: str) -> None:
+        self._clearSliceComparison()
         self.setBaseName(name, is_project_file = True)
 
     baseNameChanged = pyqtSignal()
