@@ -15,6 +15,7 @@ from UM.Logger import Logger
 from UM.Message import Message
 from UM.PluginRegistry import PluginRegistry
 from UM.Settings.ContainerRegistry import ContainerRegistry
+from UM.Settings.SettingFunction import SettingFunction
 
 import os
 import threading
@@ -216,6 +217,8 @@ class WorkspaceDialog(QObject):
         # The project may override the printer definition's default number of extruders.
         if updatable_machines and machine_extruder_count is None:
             machine_extruder_count = updatable_machines[0].definition.getProperty("machine_extruder_count", "value")
+            if isinstance(machine_extruder_count, SettingFunction):  # Definitions may specify it as a formula.
+                machine_extruder_count = machine_extruder_count(updatable_machines[0])
         self._matching_machine_ids = {
             machine.getId() for machine in updatable_machines or []
             if machine.getId() in selectable_ids and machine.getProperty("machine_extruder_count", "value") == machine_extruder_count
