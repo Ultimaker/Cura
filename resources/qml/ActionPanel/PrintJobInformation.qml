@@ -98,7 +98,7 @@ Column
     {
         id: materialSpecification
         width: parent.width
-        bottomPadding: UM.Theme.getSize("default_margin").height
+        bottomPadding: previousSliceSpecification.hasComparison ? 0 : UM.Theme.getSize("default_margin").height
         leftPadding: UM.Theme.getSize("default_margin").width
         rightPadding: UM.Theme.getSize("default_margin").width
 
@@ -188,6 +188,86 @@ Column
             width: parent.width - 2 * UM.Theme.getSize("default_margin").width
             height: childrenRect.height
             textFormat: Text.RichText
+        }
+    }
+
+    Column
+    {
+        id: previousSliceSpecification
+        width: parent.width
+        bottomPadding: UM.Theme.getSize("default_margin").height
+        leftPadding: UM.Theme.getSize("default_margin").width
+        rightPadding: UM.Theme.getSize("default_margin").width
+        visible: hasComparison
+
+        property var comparison: PrintInformation.sliceComparison
+        property bool hasComparison: comparison.time !== undefined
+        property var columnWidthMultipliers: [ 0.3, 0.34, 0.36 ]
+        property var columnHorizontalAligns: [ Text.AlignLeft, Text.AlignRight, Text.AlignRight ]
+
+        function getComparisonTable()
+        {
+            if (!hasComparison)
+            {
+                return []
+            }
+            var rows = [
+                [catalog.i18nc("@label", "Time"), comparison.time],
+                [catalog.i18nc("@label", "Weight"), comparison.weight],
+                [catalog.i18nc("@label", "Length"), comparison.length]
+            ]
+            if (comparison.cost !== undefined)
+            {
+                rows.push([catalog.i18nc("@label", "Cost"), comparison.cost])
+            }
+
+            var headerColor = UM.Theme.getColor("text_medium")
+            var result = [[
+                { text: "", color: headerColor },
+                { text: catalog.i18nc("@label Column with the estimates of the previous slice", "Before"), color: headerColor },
+                { text: catalog.i18nc("@label Column with the difference since the previous slice", "Change"), color: headerColor }
+            ]]
+            var textColor = UM.Theme.getColor("text")
+            for (var index = 0; index < rows.length; index++)
+            {
+                var row = rows[index][1]
+                var changeColor = row.direction > 0 ? UM.Theme.getColor("error") : (row.direction < 0 ? UM.Theme.getColor("success") : textColor)
+                result.push([
+                    { text: rows[index][0] + ": ", color: textColor },
+                    { text: row.previous, color: textColor },
+                    { text: row.change, color: changeColor }
+                ])
+            }
+            return result
+        }
+
+        UM.Label
+        {
+            width: parent.width - 2 * UM.Theme.getSize("default_margin").width
+            text: catalog.i18nc("@label", "Previous slice").toUpperCase()
+            color: UM.Theme.getColor("primary")
+            font: UM.Theme.getFont("default_bold")
+        }
+
+        Repeater
+        {
+            model: previousSliceSpecification.getComparisonTable()
+            Row
+            {
+                Repeater
+                {
+                    model: modelData
+                    UM.Label
+                    {
+                        width: Math.floor((previousSliceSpecification.width - 2 * UM.Theme.getSize("default_margin").width) * previousSliceSpecification.columnWidthMultipliers[index])
+                        height: contentHeight
+                        horizontalAlignment: previousSliceSpecification.columnHorizontalAligns[index]
+                        wrapMode: Text.WrapAnywhere
+                        text: modelData.text
+                        color: modelData.color
+                    }
+                }
+            }
         }
     }
 }

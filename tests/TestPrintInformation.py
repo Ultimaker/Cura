@@ -3,7 +3,13 @@
 
 import functools
 
+from UM.Operations.AddSceneNodeOperation import AddSceneNodeOperation
+from UM.Operations.OperationStack import OperationStack
+from UM.Operations.RemoveSceneNodeOperation import RemoveSceneNodeOperation
 from UM.Qt.Duration import Duration
+from UM.Scene.SceneNode import SceneNode
+from UM.Signal import Signal
+from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
 from cura.UI import PrintInformation
 from cura.Settings.MachineManager import MachineManager
 
@@ -150,3 +156,123 @@ def test_defineAbbreviatedMachineName():
     project_name = ["HelloWorld", ".3mf"]
     print_information.setProjectName(project_name[0] + project_name[1])
     assert printer_name[0] + "_" + project_name[0] == print_information._job_name
+
+
+def getPrintInformationWithPreferences(preferences):
+    print_information = getPrintInformation("ultimaker")
+    print_information._application.getPreferences().getValue.side_effect = preferences.get
+    return print_information
+
+
+def sliceWith(print_information, seconds, weight, length, cost = 0.0):
+    print_information._onPrintDurationMessage(0, {"travel": seconds}, [10], [length], [weight], [cost], ["PLA"])
+
+
+def test_sliceComparison():
+    print_information = getPrintInformationWithPreferences({"cura/currency": "€", "general/auto_slice": False})
+
+    sliceWith(print_information, 3600, 20.2, 6.5, 0.5)
+    assert print_information.sliceComparison == {}
+
+    # Invalidating the result must not lose the previous slice.
+    print_information._onPrintDurationMessage(0, {}, [], [], [], [], [])
+    print_information.setToZeroPrintInformation()
+    sliceWith(print_information, 3600 + 750, 24.5, 8.0, 0.75)
+
+    assert print_information.sliceComparison == {
+        "panelTime": {"previous": "1 hour 0 minutes", "change": "+12m", "direction": 1},
+        "panelWeight": {"previous": "20g", "change": "+5g", "direction": 1},
+        "time": {"previous": "01:00", "change": "+00:12", "direction": 1},
+        "weight": {"previous": "20.2g", "change": "+4.3g", "direction": 1},
+        "length": {"previous": "6.50m", "change": "+1.50m", "direction": 1},
+        "cost": {"previous": "€ 0.50", "change": "+€ 0.25", "direction": 1},
+    }
+
+    sliceWith(print_information, 3600 + 740, 24.4, 8.0)
+    comparison = print_information.sliceComparison
+    assert comparison["panelTime"]["change"] == "0m"
+    assert comparison["panelWeight"] == {"previous": "25g", "change": "-1g", "direction": -1}
+    assert comparison["length"]["direction"] == 0
+    assert "cost" not in comparison
+
+    # The user's time estimation factor applies to the comparison as well.
+    print_information._application.getGlobalContainerStack().getProperty.return_value = 200
+    sliceWith(print_information, 3600 + 720 + 43200, 24.4, 8.0)
+    assert print_information.sliceComparison["panelTime"]["change"] == "+1d 1h 12m"
+
+    print_information.setToZeroPrintInformation()
+    assert print_information.sliceComparison == {}
+
+
+def test_sliceComparisonReset():
+    print_information = getPrintInformationWithPreferences({"cura/currency": "€", "general/auto_slice": False})
+    application = print_information._application
+
+    def isForgotten():
+        sliceWith(print_information, 600, 5.0, 1.0)
+        forgotten = print_information.sliceComparison == {}
+        sliceWith(print_information, 900, 6.0, 1.2)
+        assert print_information.sliceComparison != {}
+        return forgotten
+
+    root = SceneNode()
+    application.getController().getScene().getRoot.return_value = root
+    application.getOperationStack().changed.connect.assert_any_call(print_information._onOperationStackChanged)
+    operation_stack = OperationStack(MagicMock())
+    operation_stack.changed = Signal(type = Signal.Direct)  # Other types are only delivered with a running application.
+    operation_stack.changed.connect(print_information._onOperationStackChanged)
+    group = SceneNode(parent = root)
+    model, grouped_model = SceneNode(), SceneNode()
+    model.addDecorator(SliceableObjectDecorator())
+    grouped_model.addDecorator(SliceableObjectDecorator())
+
+    # The comparison stays as long as there is a model on the build plate.
+    operation_stack.push(AddSceneNodeOperation(model, root))
+    isForgotten()
+    operation_stack.push(AddSceneNodeOperation(grouped_model, group))
+    assert not isForgotten()
+    operation_stack.push(RemoveSceneNodeOperation(model))
+    assert not isForgotten()
+
+    # An empty build plate is noticed even if the next model follows right away.
+    operation_stack.push(RemoveSceneNodeOperation(grouped_model))
+    operation_stack.push(AddSceneNodeOperation(model, root))
+    assert isForgotten()
+    operation_stack.undo()
+    operation_stack.undo()
+    assert group.getChildren() == [grouped_model]
+    assert isForgotten()
+
+    # The signal for a changed printer is also emitted for the same printer.
+    application.globalContainerStackChanged.connect.assert_any_call(print_information._onGlobalContainerStackChanged)
+    print_information._onGlobalContainerStackChanged()
+    assert not isForgotten()
+    application.getGlobalContainerStack.return_value = MagicMock()
+    application.getGlobalContainerStack().getProperty.return_value = None
+    print_information._onGlobalContainerStackChanged()
+    assert isForgotten()
+
+
+def test_sliceComparisonDisabledWithAutoSlice():
+    preferences = {"cura/currency": "€", "general/auto_slice": False}
+    print_information = getPrintInformationWithPreferences(preferences)
+    print_information._application.getPreferences().preferenceChanged.connect.assert_any_call(print_information._onPreferenceChanged)
+
+    sliceWith(print_information, 600, 5.0, 1.0)
+    sliceWith(print_information, 900, 6.0, 1.2)
+    assert print_information.sliceComparison != {}
+
+    preferences["general/auto_slice"] = True
+    print_information._onPreferenceChanged("general/auto_slice")
+    assert print_information.sliceComparison == {}
+    sliceWith(print_information, 1200, 7.0, 1.4)
+    sliceWith(print_information, 1500, 8.0, 1.6)
+    assert print_information.sliceComparison == {}
+
+    # Automatic slices are not used once manual slicing resumes.
+    preferences["general/auto_slice"] = False
+    print_information._onPreferenceChanged("general/auto_slice")
+    sliceWith(print_information, 1800, 9.0, 1.8)
+    assert print_information.sliceComparison == {}
+    sliceWith(print_information, 2400, 10.0, 2.0)
+    assert print_information.sliceComparison["time"] == {"previous": "00:30", "change": "+00:10", "direction": 1}

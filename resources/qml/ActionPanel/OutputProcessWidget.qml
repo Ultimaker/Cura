@@ -116,6 +116,101 @@ Column
                 source: UM.Theme.getIcon("Spool")
                 font: UM.Theme.getFont("default")
             }
+
+            Rectangle
+            {
+                id: sliceComparison
+                width: parent.width
+                height: sliceComparisonColumn.implicitHeight + 2 * UM.Theme.getSize("thin_margin").height
+                radius: UM.Theme.getSize("default_radius").width
+                color: UM.Theme.getColor("detail_background")
+                visible: !preSlicedData && hasComparison
+
+                property var comparison: PrintInformation.sliceComparison
+                property bool hasComparison: comparison.panelTime !== undefined
+
+                ColumnLayout
+                {
+                    id: sliceComparisonColumn
+                    anchors
+                    {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: UM.Theme.getSize("default_margin").width
+                        rightMargin: UM.Theme.getSize("default_margin").width
+                    }
+                    spacing: UM.Theme.getSize("narrow_margin").height
+
+                    RowLayout
+                    {
+                        Layout.fillWidth: true
+                        spacing: UM.Theme.getSize("thin_margin").width
+
+                        UM.Label
+                        {
+                            Layout.fillWidth: true
+                            text: catalog.i18nc("@label", "Previous slice").toUpperCase()
+                            color: UM.Theme.getColor("primary")
+                            font: UM.Theme.getFont("default_bold")
+                        }
+
+                        UM.Label
+                        {
+                            wrapMode: Text.NoWrap
+                            text: catalog.i18nc("@label Column with the difference since the previous slice", "Change").toUpperCase()
+                            color: UM.Theme.getColor("primary")
+                            font: UM.Theme.getFont("default_bold")
+                        }
+                    }
+
+                    Repeater
+                    {
+                        model: sliceComparison.hasComparison ? [sliceComparison.comparison.panelTime, sliceComparison.comparison.panelWeight] : []
+
+                        RowLayout
+                        {
+                            id: comparisonRow
+                            Layout.fillWidth: true
+                            spacing: UM.Theme.getSize("thin_margin").width
+
+                            property int direction: modelData.direction
+                            property color changeColor: direction > 0 ? UM.Theme.getColor("error") : (direction < 0 ? UM.Theme.getColor("success") : UM.Theme.getColor("text_medium"))
+
+                            UM.Label
+                            {
+                                Layout.fillWidth: true
+                                text: modelData.previous
+                            }
+
+                            Row
+                            {
+                                spacing: UM.Theme.getSize("thick_lining").width
+
+                                UM.ColorImage
+                                {
+                                    width: UM.Theme.getSize("print_setup_icon").width
+                                    height: width
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: comparisonRow.direction !== 0
+                                    source: UM.Theme.getIcon("ArrowDown")
+                                    rotation: comparisonRow.direction > 0 ? 180 : 0
+                                    color: comparisonRow.changeColor
+                                }
+
+                                UM.Label
+                                {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    wrapMode: Text.NoWrap
+                                    text: modelData.change
+                                    color: comparisonRow.changeColor
+                                    font: UM.Theme.getFont("default_bold")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
