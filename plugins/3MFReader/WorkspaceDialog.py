@@ -215,6 +215,7 @@ class WorkspaceDialog(QObject):
         selectable_ids = {item.get("id") for item in self._updatable_machines_model.items}
 
         # The project may override the printer definition's default number of extruders.
+        # Don't count the extruders in the project instead: projects from before Cura 4.7 also contain unused ones.
         if updatable_machines and machine_extruder_count is None:
             machine_extruder_count = updatable_machines[0].definition.getProperty("machine_extruder_count", "value")
             if isinstance(machine_extruder_count, SettingFunction):  # Definitions may specify it as a formula.

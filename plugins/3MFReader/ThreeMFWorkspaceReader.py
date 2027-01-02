@@ -1401,6 +1401,10 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         container_tree = ContainerTree.getInstance()
 
         machine_manager.setActiveMachine(global_stack.getId())
+        if self._resolve_strategies.get("definition_changes") == "keep":
+            # The project determines which extruders are enabled, but the kept definition changes contain their number.
+            # Activating the machine doesn't update that number if the machine was active already.
+            machine_manager.updateNumberExtrudersEnabled()
 
         # Set metadata fields that are missing from the global stack
         if not is_ucp:
