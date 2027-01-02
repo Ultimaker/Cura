@@ -260,7 +260,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         # Read definition containers
         #
         machine_definition_id = None
-        updatable_machines = None if self._is_ucp else []
         machine_definition_container_count = 0
         extruder_definition_container_count = 0
         definition_container_files = [name for name in cura_file_names if name.endswith(self._definition_container_suffix)]
@@ -277,10 +276,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
             definition_container_type = definition_container.get("type")
             if definition_container_type == "machine":
                 machine_definition_id = container_id
-                machine_definition_containers = self._container_registry.findDefinitionContainers(id = machine_definition_id)
-                if machine_definition_containers and updatable_machines is not None:
-                    updatable_machines = [machine for machine in self._container_registry.findContainerStacks(type = "machine") if machine.definition == machine_definition_containers[0]]
-                machine_type = definition_container["name"]
                 variant_type_name = definition_container.get("variants_name", variant_type_name)
 
                 machine_definition_container_count += 1
@@ -416,6 +411,14 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         id_list = self._getContainerIdListFromSerialized(serialized)
         if id_list[7] != machine_definition_id:
             machine_definition_id = id_list[7]
+
+        # Only now it's known which printers are of the same type as the project's printer.
+        updatable_machines = None if self._is_ucp else []
+        machine_definition_containers = self._container_registry.findDefinitionContainers(id = machine_definition_id)
+        if machine_definition_containers:
+            machine_type = machine_definition_containers[0].getName()
+            if updatable_machines is not None:
+                updatable_machines = [machine for machine in self._container_registry.findContainerStacks(type = "machine") if machine.definition == machine_definition_containers[0]]
 
         stacks = self._container_registry.findContainerStacks(name = machine_name, type = "machine")
         existing_global_stack = None
