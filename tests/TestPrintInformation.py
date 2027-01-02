@@ -221,6 +221,11 @@ def test_sliceComparisonReset():
     print_information.setProjectName("Other.3mf")
     assert isForgotten()
 
+    # Opening G-code replaces all models at once, so the build plate is never reported as empty.
+    print_information.setPreSliced(True)
+    print_information.setPreSliced(False)
+    assert isForgotten()
+
     application.globalContainerStackChanged.connect.assert_any_call(print_information._clearSliceComparison)
     print_information._clearSliceComparison()
     assert isForgotten()

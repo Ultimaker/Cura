@@ -151,6 +151,9 @@ class PrintInformation(QObject):
     def setPreSliced(self, pre_sliced: bool) -> None:
         if self._pre_sliced != pre_sliced:
             self._pre_sliced = pre_sliced
+            if pre_sliced:
+                # G-code replaces all models at once, without the build plate being reported as empty in between.
+                self._clearSliceComparison()
             self._updateJobName()
             self.preSlicedChanged.emit()
 
