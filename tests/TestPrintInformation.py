@@ -3,8 +3,13 @@
 
 import functools
 
+from UM.Operations.AddSceneNodeOperation import AddSceneNodeOperation
+from UM.Operations.OperationStack import OperationStack
+from UM.Operations.RemoveSceneNodeOperation import RemoveSceneNodeOperation
 from UM.Qt.Duration import Duration
-from cura.CuraApplication import CuraApplication
+from UM.Scene.SceneNode import SceneNode
+from UM.Signal import Signal
+from cura.Scene.SliceableObjectDecorator import SliceableObjectDecorator
 from cura.UI import PrintInformation
 from cura.Settings.MachineManager import MachineManager
 
@@ -210,24 +215,41 @@ def test_sliceComparisonReset():
         assert print_information.sliceComparison != {}
         return forgotten
 
+    root = SceneNode()
+    application.getController().getScene().getRoot.return_value = root
+    application.getOperationStack().changed.connect.assert_any_call(print_information._onOperationStackChanged)
+    operation_stack = OperationStack(MagicMock())
+    operation_stack.changed = Signal(type = Signal.Direct)  # Other types are only delivered with a running application.
+    operation_stack.changed.connect(print_information._onOperationStackChanged)
+    group = SceneNode(parent = root)
+    model, grouped_model = SceneNode(), SceneNode()
+    model.addDecorator(SliceableObjectDecorator())
+    grouped_model.addDecorator(SliceableObjectDecorator())
+
+    # The comparison stays as long as there is a model on the build plate.
+    operation_stack.push(AddSceneNodeOperation(model, root))
     isForgotten()
-    application.platformActivity = True
-    print_information._onActivityChanged()
+    operation_stack.push(AddSceneNodeOperation(grouped_model, group))
+    assert not isForgotten()
+    operation_stack.push(RemoveSceneNodeOperation(model))
     assert not isForgotten()
 
-    application.platformActivity = False
-    print_information._onActivityChanged()
+    # An empty build plate is noticed even if the next model follows right away.
+    operation_stack.push(RemoveSceneNodeOperation(grouped_model))
+    operation_stack.push(AddSceneNodeOperation(model, root))
+    assert isForgotten()
+    operation_stack.undo()
+    operation_stack.undo()
+    assert group.getChildren() == [grouped_model]
     assert isForgotten()
 
-    # Files that replace all models are loaded right after clearing the build plate, before platformActivity is updated.
-    application.platformActivity = True
-    cura_application = MagicMock(spec = CuraApplication)
-    cura_application.getPrintInformation.return_value = print_information
-    CuraApplication.deleteAll(cura_application)
-    assert isForgotten()
-
-    application.globalContainerStackChanged.connect.assert_any_call(print_information.clearSliceComparison)
-    print_information.clearSliceComparison()
+    # The signal for a changed printer is also emitted for the same printer.
+    application.globalContainerStackChanged.connect.assert_any_call(print_information._onGlobalContainerStackChanged)
+    print_information._onGlobalContainerStackChanged()
+    assert not isForgotten()
+    application.getGlobalContainerStack.return_value = MagicMock()
+    application.getGlobalContainerStack().getProperty.return_value = None
+    print_information._onGlobalContainerStackChanged()
     assert isForgotten()
 
 

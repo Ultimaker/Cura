@@ -10,6 +10,7 @@ from PyQt6.QtCore import QObject, pyqtSignal, pyqtProperty, pyqtSlot, QTimer
 
 from UM.Logger import Logger
 from UM.Qt.Duration import Duration, DurationFormat
+from UM.Scene.Iterator.DepthFirstIterator import DepthFirstIterator
 from UM.Scene.SceneNode import SceneNode
 from UM.i18n import i18nCatalog
 from UM.MimeTypeDatabase import MimeTypeDatabase, MimeTypeNotFoundError
@@ -63,6 +64,7 @@ class PrintInformation(QObject):
         # Totals of the latest and the preceding completed manual slice, kept while results are invalidated.
         self._latest_slice_totals: Dict[int, Dict[str, float]] = {}
         self._previous_slice_totals: Dict[int, Dict[str, float]] = {}
+        self._slice_totals_printer = global_stack
 
         self._change_timer = QTimer()
         self._change_timer.setInterval(100)
@@ -83,8 +85,8 @@ class PrintInformation(QObject):
         self._application.globalContainerStackChanged.connect(self.setToZeroPrintInformation)
         self._application.fileLoaded.connect(self.setBaseName)
         self._application.workspaceLoaded.connect(self.setProjectName)
-        self._application.globalContainerStackChanged.connect(self.clearSliceComparison)
-        self._application.activityChanged.connect(self._onActivityChanged)
+        self._application.globalContainerStackChanged.connect(self._onGlobalContainerStackChanged)
+        self._application.getOperationStack().changed.connect(self._onOperationStackChanged)
         self._application.getPreferences().preferenceChanged.connect(self._onPreferenceChanged)
         self._application.getOutputDeviceManager().writeStarted.connect(self._onOutputStart)
 
@@ -282,8 +284,17 @@ class PrintInformation(QObject):
         self._previous_slice_totals.clear()
         self.sliceComparisonChanged.emit()
 
-    def _onActivityChanged(self) -> None:
-        if not self._application.platformActivity:
+    def _onGlobalContainerStackChanged(self) -> None:
+        # The signal is also emitted for the same printer, for instance after painting a model with another material.
+        global_stack = self._application.getGlobalContainerStack()
+        if global_stack is not self._slice_totals_printer:
+            self._slice_totals_printer = global_stack
+            self.clearSliceComparison()
+
+    def _onOperationStackChanged(self) -> None:
+        # Don't rely on platformActivity: its update is delayed, so it misses a build plate that is filled again soon.
+        root = self._application.getController().getScene().getRoot()
+        if not any(node.callDecoration("isSliceable") for node in DepthFirstIterator(root)):
             self.clearSliceComparison()
 
     def _isAutoSliceEnabled(self) -> bool:
