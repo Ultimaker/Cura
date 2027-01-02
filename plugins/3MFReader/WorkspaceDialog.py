@@ -42,6 +42,7 @@ class WorkspaceDialog(QObject):
             "material": self._default_strategy,
         }
         self._override_machine = None
+        self._matching_machine_ids: set[str] = set()
         self._dialog_closed_event = dialog_closed_event
 
         self._has_quality_changes_conflict = False
@@ -95,6 +96,7 @@ class WorkspaceDialog(QObject):
     intentNameChanged = pyqtSignal()
     machineNameChanged = pyqtSignal()
     updatableMachinesChanged = pyqtSignal()
+    canKeepMachineSettingsChanged = pyqtSignal()
     isAbstractMachineChanged = pyqtSignal()
     isNetworkedChanged = pyqtSignal()
     materialLabelsChanged = pyqtSignal()
@@ -206,9 +208,23 @@ class WorkspaceDialog(QObject):
             self._current_machine_pos_index = 0
         return cast(MachineListModel, self._updatable_machines_model)
 
-    def setUpdatableMachines(self, updatable_machines: List[GlobalStack]) -> None:
+    def setUpdatableMachines(self, updatable_machines: Optional[List[GlobalStack]],
+                             machine_extruder_count: Optional[int]) -> None:
         self._updatable_machines_model.set_machines_filter(updatable_machines)
+        selectable_ids = {item.get("id") for item in self._updatable_machines_model.items}
+
+        # The project may override the printer definition's default number of extruders.
+        if updatable_machines and machine_extruder_count is None:
+            machine_extruder_count = updatable_machines[0].definition.getProperty("machine_extruder_count", "value")
+        self._matching_machine_ids = {
+            machine.getId() for machine in updatable_machines or []
+            if machine.getId() in selectable_ids and machine.getProperty("machine_extruder_count", "value") == machine_extruder_count
+        }
         self.updatableMachinesChanged.emit()
+
+    @pyqtProperty(bool, notify = canKeepMachineSettingsChanged)
+    def canKeepMachineSettings(self) -> bool:
+        return self._result.get("machine") == "override" and self._override_machine in self._matching_machine_ids
 
     @pyqtProperty(bool, notify = isAbstractMachineChanged)
     def isAbstractMachine(self) -> bool:
@@ -321,6 +337,8 @@ class WorkspaceDialog(QObject):
     def setResolveStrategy(self, key: str, strategy: Optional[str]) -> None:
         if key in self._result:
             self._result[key] = strategy
+            if key == "machine":
+                self.canKeepMachineSettingsChanged.emit()
 
     def getMachineToOverride(self) -> str:
         return self._override_machine
@@ -328,6 +346,7 @@ class WorkspaceDialog(QObject):
     @pyqtSlot(str)
     def setMachineToOverride(self, machine_name: str) -> None:
         self._override_machine = machine_name
+        self.canKeepMachineSettingsChanged.emit()
         self.updateCompatibleMachine()
 
     def updateCompatibleMachine(self):

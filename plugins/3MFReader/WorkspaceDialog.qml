@@ -17,7 +17,8 @@ UM.Dialog
     title: manager.isUcp? catalog.i18nc("@title:window Don't translate 'Universal Cura Project'", "Open Universal Cura Project (UCP)"): catalog.i18nc("@title:window", "Open Project")
 
     margin: UM.Theme.getSize("default_margin").width
-    minimumWidth: UM.Theme.getSize("modal_window_minimum").width
+    // Widen the dialog when translated footer buttons do not fit.
+    minimumWidth: Math.max(UM.Theme.getSize("modal_window_minimum").width, keepMachineSettingsButton.footerWidth)
     minimumHeight: UM.Theme.getSize("modal_window_minimum").height
 
     backgroundColor: UM.Theme.getColor("detail_background")
@@ -398,6 +399,35 @@ UM.Dialog
 
                 Row
                 {
+                    id: replaceMachineSettingsWarning
+                    width: parent.width
+                    height: childrenRect.height
+                    spacing: UM.Theme.getSize("default_margin").width
+                    visible: manager.canKeepMachineSettings
+
+                    UM.ColorImage
+                    {
+                        id: replaceMachineSettingsIcon
+                        width: Math.round(replaceMachineSettingsMetrics.height)
+                        height: width
+                        source: UM.Theme.getIcon("Information")
+                        color: UM.Theme.getColor("text")
+                    }
+                    FontMetrics
+                    {
+                        id: replaceMachineSettingsMetrics
+                        font: UM.Theme.getFont("default")
+                    }
+                    UM.Label
+                    {
+                        id: replaceMachineSettingsLabel
+                        width: parent.width - replaceMachineSettingsIcon.width - parent.spacing - UM.Theme.getSize("default_margin").width
+                        text: catalog.i18nc("@action:warning", "This project will replace your machine settings, including start and end G-code, unless you choose to keep them.")
+                    }
+                }
+
+                Row
+                {
                     id: clearBuildPlateWarning
                     width: parent.width
                     height: childrenRect.height
@@ -466,6 +496,22 @@ UM.Dialog
             visible: !warning
             text: catalog.i18nc("@action:button", "Cancel")
             onClicked: reject()
+        },
+        Cura.SecondaryButton
+        {
+            id: keepMachineSettingsButton
+            readonly property int footerWidth: visible && parent && parent.parent ? Math.ceil(parent.parent.implicitWidth) + 2 * workspaceDialog.margin : 0
+            visible: manager.canKeepMachineSettings
+            text: catalog.i18nc("@action:button", "Open and keep my machine settings")
+            onClicked:
+            {
+                if (warning)
+                {
+                    manager.showMissingMaterialsWarning()
+                }
+                manager.setResolveStrategy("definition_changes", "keep")
+                accept()
+            }
         },
         Cura.PrimaryButton
         {

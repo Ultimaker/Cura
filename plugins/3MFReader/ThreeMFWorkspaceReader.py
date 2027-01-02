@@ -664,7 +664,7 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         dialog.setNumSettingsOverriddenByQualityChanges(num_settings_overridden_by_quality_changes)
         dialog.setNumUserSettings(num_user_settings)
         dialog.setActiveMode(active_mode)
-        dialog.setUpdatableMachines(updatable_machines)
+        dialog.setUpdatableMachines(updatable_machines, machine_extruder_count)
         dialog.setMaterialLabels(material_labels)
         dialog.setMachineType(machine_type)
         dialog.setExtruders(extruders)
@@ -717,9 +717,10 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         self._missing_packages = dialog.missingPackages
         self._resolve_strategies = dialog.getResult()
         #
-        # There can be 3 resolve strategies coming from the dialog:
+        # Resolve strategies coming from the dialog:
         #  - new:       create a new container
         #  - override:  override the existing container
+        #  - keep:      retain the selected printer's machine and extruder definition changes
         #  - None:      There is no conflict, which means containers with the same IDs may or may not be there already.
         #               If there is an existing container, there is no conflict between them, and default to "override"
         #               If there is no existing container, default to "new"
@@ -1141,7 +1142,6 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
     def _clearStack(stack):
         application = CuraApplication.getInstance()
 
-        stack.definitionChanges.clear()
         stack.variant = application.empty_variant_container
         stack.material = application.empty_material_container
         stack.quality = application.empty_quality_container
@@ -1149,6 +1149,10 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
         stack.userChanges.clear()
 
     def _applyDefinitionChanges(self, global_stack: GlobalStack, extruder_stack_dict: Dict[str, ExtruderStack]):
+        if self._resolve_strategies.get("definition_changes") == "keep":
+            return
+
+        global_stack.definitionChanges.clear()
         values_to_set_for_extruders = {}
         if self._machine_info.definition_changes_info is not None:
             parser = self._machine_info.definition_changes_info.parser
@@ -1160,6 +1164,7 @@ class ThreeMFWorkspaceReader(WorkspaceReader):
                         global_stack.definitionChanges.setProperty(key, "value", value)
 
         for position, extruder_stack in extruder_stack_dict.items():
+            extruder_stack.definitionChanges.clear()
             if position not in self._machine_info.extruder_info_dict:
                 continue
 
